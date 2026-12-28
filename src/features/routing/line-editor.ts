@@ -109,6 +109,9 @@ function center(p: RoutePoint): RoutePoint {
  */
 function endpointAt(lines: LineRoute[], p: RoutePoint, radius: number, exclude?: Cell): RoutePoint {
   // 明示的に選んだ記号は格子交点も含めて位置と接続先を維持する。
+  if (p.stationEntrance) {
+    return p;
+  }
   if (p.regionId || p.landmarkId) {
     return nearest(lines, p, 0, exclude) ?? p;
   }
@@ -155,7 +158,7 @@ export class LineEditor {
   }
   private preview?: Cell;
   private hover?: Cell;
-  private drag?: { origin: Cell; index: number; vertex?: Cell; insert?: Cell; lines?: LineRoute[] };
+  private drag?: { origin: RoutePoint; index: number; vertex?: Cell; insert?: RoutePoint; lines?: LineRoute[] };
   /**
    * 図面切替時の設定を反映する。
    * @param book 作業対象
@@ -220,7 +223,7 @@ export class LineEditor {
   /**
    * 全体を検証してから新規配置または共有点を含む形状変更を一度で反映する。
    * @param doc 図面
-   * @param connect ワールドの共有頂点に接続先を反映する処理
+   * @param connect 共有頂点に接続先を反映する処理
    * @returns 確定できない理由、成功時は空文字
    */
   confirm(doc: MapDrawing, connect?: (routes: LineRoute[], targets: RoutePoint[]) => void): string {
@@ -292,7 +295,7 @@ export class LineEditor {
       return true;
     }
     const vertex = nearest([hit.line], p, Math.min(0.45, 7 / step));
-    this.drag = { origin: p, vertex, index: hit.index, insert: !vertex ? hit.at : undefined };
+    this.drag = { origin: p, vertex, index: hit.index, insert: !vertex ? (p.stationEntrance ? p : hit.at) : undefined };
     return true;
   }
 
@@ -337,9 +340,11 @@ export class LineEditor {
     }
     const candidates = this.selected ? source : lines;
     const exclude = this.selected ? d.vertex : undefined;
-    const target = endpoint
-      ? endpointAt(candidates, p, radius, exclude)
-      : (nearest(candidates, p, radius, exclude) ?? p);
+    const target = p.stationEntrance
+      ? p
+      : endpoint
+        ? endpointAt(candidates, p, radius, exclude)
+        : (nearest(candidates, p, radius, exclude) ?? p);
     // ドラッグ中は動かす点を持つルートの配列だけを複製する。
     const next = source.slice();
     if (d.vertex) {
@@ -377,12 +382,24 @@ export class LineEditor {
     this.drag = this.hover = undefined;
     if (!drag.lines) {
       const line = pending.lines[pending.index];
-      if (drag.insert) {
+      if (drag.vertex && drag.origin.stationEntrance && !lengthOf(drag.vertex, drag.origin)) {
+        // 以前に切断され、同じ位置に残った頂点を記号の再指定で接続する。
+        for (const route of pending.lines) {
+          for (const point of route.points) {
+            if (!lengthOf(point, drag.origin)) {
+              point.stationEntrance = drag.origin.stationEntrance;
+            }
+          }
+        }
+        pending.error = undefined;
+      } else if (drag.insert) {
         if (nearest([line], drag.insert, 0)) {
           warn('同じルートの点は重ねられません。');
         } else {
           const existing = nearest(this.selected ? pending.lines : this.book.routes, drag.insert, 0);
-          line.points.splice(drag.index, 0, { ...(existing ?? drag.insert) });
+          line.points.splice(drag.index, 0, {
+            ...(drag.insert.stationEntrance ? drag.insert : (existing ?? drag.insert)),
+          });
           pending.error = undefined;
         }
       }
@@ -494,7 +511,14 @@ export class LineEditor {
       info.textContent = 'ルート設定・終点を選択中';
       return;
     }
-    const modes = this.book.modes;
+    const modes = this.book.modes.filter(
+      /**
+       * 通常ルートに割り当てられる手段に絞る。
+       * @param candidate 登録手段
+       * @returns 通常用か
+       */
+      candidate => !candidate.railEligible,
+    );
     const editor = this;
     const mode =
       modes.find(
@@ -596,7 +620,7 @@ export class LineEditor {
      * @param draft 仮線
      * @returns なし
      */
-    const paint = (points: Cell[], active: boolean, draft = false) => {
+    const paint = (points: RoutePoint[], active: boolean, draft = false) => {
       const color = active ? '#0077c7' : ROUTE_COLOR;
       drawRouteStroke(ctx, points, step, color, active, draft);
       if (draft || show) {
@@ -604,8 +628,16 @@ export class LineEditor {
           ctx.fillStyle = '#fff';
           ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.arc(p.x * step, p.y * step, p === this.hover ? 6 : active ? 4 : 3, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.arc(
+            p.x * step,
+            p.y * step,
+            p.stationEntrance ? 9 : p === this.hover ? 6 : active ? 4 : 3,
+            0,
+            Math.PI * 2,
+          );
+          if (!p.stationEntrance) {
+            ctx.fill();
+          }
           ctx.stroke();
         }
       }

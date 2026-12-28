@@ -1,3 +1,7 @@
+/**
+ * @file 通常ルートと移動手段の定義、探索に使う距離と時間を扱う。
+ * @see [関連仕様](../../../docs/specs/L5/editor.route-search.md)
+ */
 import type { Cell, CellKey } from '../../models/map.ts';
 import { cell, key } from '../../utils/grid.ts';
 import { closestTrackPoint } from '../track/line-geometry.ts';
@@ -7,6 +11,7 @@ export interface TravelMode {
   id: string;
   name: string;
   instant: boolean;
+  railEligible?: boolean;
   speeds: number[];
 }
 export const walking: TravelMode = { id: 'walk', name: '徒歩', instant: false, speeds: [3, 4, 5] };
@@ -97,6 +102,7 @@ export function adjustSpeeds(speeds: readonly number[], index: number, value: nu
 }
 
 export interface RoutePoint extends Cell {
+  stationEntrance?: { stationId: string; entranceId: string };
   regionId?: string;
   landmarkId?: string;
 }
@@ -149,8 +155,59 @@ export function nearLine(lines: LineRoute[], point: Cell, radius: number) {
   return hit;
 }
 
+export interface RouteMarker {
+  at: Cell;
+  lines: LineRoute[];
+}
+
+/**
+ * 端点と複数ルートが実際に共有する頂点を、探索網と同じ座標でまとめる。
+ * @param lines 設定ルート
+ * @returns 経由地にできる点
+ */
+export function routeMarkers(lines: LineRoute[]): RouteMarker[] {
+  const vertices = new Map<CellKey, RouteMarker>();
+  const markers = new Set<RouteMarker>();
+  for (const line of lines) {
+    for (const [index, at] of line.points.entries()) {
+      const key = routeKey(at);
+      let vertex = vertices.get(key);
+      if (!vertex) {
+        vertex = { at, lines: [] };
+        vertices.set(key, vertex);
+      }
+      if (vertex.lines.at(-1) !== line) {
+        vertex.lines.push(line);
+      }
+      if (index === 0 || index === line.points.length - 1 || vertex.lines.length > 1) {
+        markers.add(vertex);
+      }
+    }
+  }
+  return [...markers];
+}
+
+/**
+ * 最も近い経由点を選ぶ。共有点はどの接続ルートからも同じ探索頂点になる。
+ * @param lines 設定ルート
+ * @param point 指定座標
+ * @param radius 許容距離
+ * @returns 経由点と接続ルート
+ */
+export function nearRouteMarker(lines: LineRoute[], point: Cell, radius: number) {
+  let hit: { at: Cell; line: LineRoute } | undefined;
+  for (const marker of routeMarkers(lines)) {
+    const distance = lengthOf(marker.at, point);
+    if (distance <= radius) {
+      hit = { at: marker.at, line: marker.lines[0] };
+      radius = distance;
+    }
+  }
+  return hit;
+}
+
 // 同一座標でも道路と線分途中は別の頂点。共有頂点だけを同じオブジェクトにする。
-export type WalkNode = CellKey | { at: CellKey };
+export type WalkNode = CellKey | { at: CellKey; stationId?: string };
 export type Links = Map<WalkNode, (Omit<WalkEdge, 'from' | 'to'> & { to: WalkNode })[]>;
 /**
  * 探索頂点の位置を得る。
@@ -168,6 +225,7 @@ export function coordinate(node: WalkNode): CellKey {
  * @param lines 設定ルート
  * @param stops 全地点
  * @param stopRouteIds 各地点で選択した設定ルートのID（道路・地下は未指定）
+ * @param vertices 出入り口の明示接続に使う通常ルートの共有頂点
  * @returns 通過順の探索頂点
  */
 export function connectLines(
@@ -176,8 +234,8 @@ export function connectLines(
   lines: LineRoute[],
   stops: CellKey[],
   stopRouteIds: (string | undefined)[],
+  vertices = new Map<CellKey, WalkNode>(),
 ): WalkNode[] {
-  const vertices = new Map<CellKey, WalkNode>();
   /**
    * 共有点を登録する。
    * @param at 座標
@@ -325,6 +383,57 @@ export function routeSpeed(speed: number, percent: number): number {
 }
 
 /**
+ * 鉄道と構内歩行では折れ線、それ以外は区間の両端から実長を求める。
+ * @param edge 移動区間
+ * @returns 分割セル単位の長さ
+ */
+export function edgeLength(edge: WalkEdge): number {
+  if (!edge.path) {
+    return lengthOf(cell(edge.from), cell(edge.to));
+  }
+  let total = 0;
+  for (let i = 1; i < edge.path.length; i++) {
+    total += lengthOf(cell(edge.path[i - 1]), cell(edge.path[i]));
+  }
+  return total;
+}
+
+/**
+ * 探索の比較と移動時間の表示に使う区間単位の所要時間を計算する。
+ * @param book 移動設定
+ * @param meters 単位長のメートル数
+ * @returns 区間の分数を求める処理
+ */
+export function journeyClock(book: RouteBook, meters: number) {
+  const modes = new Map<string, TravelMode>();
+  for (const mode of book.modes) {
+    modes.set(mode.id, mode);
+  }
+  const lines = new Map<string, LineRoute>();
+  for (const route of book.routes) {
+    lines.set(route.id, route);
+  }
+  /**
+   * 時間を伴わない手段でも、停車と乗り換えは別に加算する。
+   * @param edge 移動区間
+   * @param distance 分割セル単位の長さ
+   * @param level 速度の段階
+   * @returns 丸め前の分数
+   */
+  return function minutes(
+    edge: Pick<WalkEdge, 'routeId' | 'ride' | 'waitMinutes'>,
+    distance: number,
+    level: number,
+  ): number {
+    const line = edge.routeId ? lines.get(edge.routeId) : undefined;
+    const id = edge.ride?.travelModeId ?? line?.travelModeId;
+    const mode = (id && modes.get(id)) || walking;
+    const speed = routeSpeed(mode.speeds[level], line?.speedPercent ?? 100);
+    return (edge.waitMinutes ?? 0) + (mode.instant ? 0 : (((distance * meters) / 1000) * 60) / speed);
+  };
+}
+
+/**
  * 実際の利用部分だけを速度別に合算する。
  * @param edges 行程
  * @param meters 単位長のメートル数
@@ -333,32 +442,11 @@ export function routeSpeed(speed: number, percent: number): number {
  */
 export function travelMinutes(edges: WalkEdge[], meters: number, book: RouteBook): number[] {
   const totals = [0, 0, 0];
+  const minutes = journeyClock(book, meters);
   for (const edge of edges) {
-    const line = edge.routeId
-      ? book.routes.find(
-          /**
-           * 対象を照合する。
-           * @param r ルート
-           * @returns 一致
-           */
-          r => r.id === edge.routeId,
-        )
-      : undefined;
-    const mode =
-      book.modes.find(
-        /**
-         * 速度を参照する。
-         * @param m 登録手段
-         * @returns 一致
-         */
-        m => m.id === line?.travelModeId,
-      ) ?? walking;
-    if (mode.instant) {
-      continue;
-    }
-    const km = (lengthOf(cell(edge.from), cell(edge.to)) * meters) / 1000;
+    const distance = edgeLength(edge);
     for (let i = 0; i < 3; i++) {
-      totals[i] += (km * 60) / routeSpeed(mode.speeds[i], line?.speedPercent ?? 100);
+      totals[i] += minutes(edge, distance, i);
     }
   }
   return totals.map(

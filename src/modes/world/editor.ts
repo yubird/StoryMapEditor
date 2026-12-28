@@ -4,6 +4,7 @@
  * @see [地域と間取りの入場制限](../../../docs/specs/L4/ui.region-entry.md)
  * @see [ワールド](../../../docs/specs/L5/editor.world.md)
  */
+import { saveRailRoutes } from '../../features/routing/rail-persistence.ts';
 import { tileDrawing } from '../../models/tile-layer.ts';
 import { cloneDrawing } from '../../models/tile-layer.ts';
 import { RouteFeedback } from '../../features/routing/feedback.ts';
@@ -606,6 +607,11 @@ export class WorldEditor {
    */
   private contextMenu(event: MouseEvent): void {
     event.preventDefault();
+    if (!this.storage.saving && this.tool === 'route' && this.route.stops.length) {
+      this.canvas.focus();
+      this.route.removeWaypoint(null, this.at(event), this.scale, this.update.bind(this));
+      return;
+    }
     if (
       !this.storage.saving &&
       !excluded.has('set-route') &&
@@ -2478,10 +2484,16 @@ export class WorldEditor {
     /**
      * ワールドと各地域で指定の移動手段を使う本数を調べる。
      * @param id 移動手段ID
+     * @param railOnly 軌道用の解除だけを行うか
      * @param changes 削除を取り消すための地域別の参照記録
      * @returns 使用箇所。未検証の地域があればnull
      */
-    function usages(id: string, changes?: TravelReference[]): string[] | null {
+    function usages(
+      id: string,
+      railOnly: boolean,
+      changes?: TravelReference[],
+    ): { places: string[]; rails: string[] } | null {
+      const rails: string[] = [];
       const places: string[] = [];
       let count = 0;
       for (const line of editor.state.drawing.routes ?? []) {
@@ -2489,7 +2501,7 @@ export class WorldEditor {
           count++;
         }
       }
-      if (count) {
+      if (count && !railOnly) {
         places.push(`ワールド　${count}本`);
       }
       for (const region of editor.state.regions) {
@@ -2497,6 +2509,17 @@ export class WorldEditor {
         const current = active?.id === region.id ? active.doc : undefined;
         if (!current && (state?.status !== 'ready' || !state.routeModes)) {
           return null;
+        }
+        const railRoutes = current ? saveRailRoutes(current.railRoutes ?? []) : (state?.railRoutes ?? []);
+        for (const [index, route] of railRoutes.entries()) {
+          if (route.travelModeId !== id) {
+            continue;
+          }
+          rails.push(`地域「${current?.name ?? region.name ?? state?.name ?? region.id}」　${route.name}`);
+          changes?.push({ regionId: region.id, routeId: route.id, modeId: id, rail: { index, route } });
+        }
+        if (railOnly) {
+          continue;
         }
         const routes = current ? new Map<string, string>() : state!.routeModes!;
         for (const line of current?.routes ?? []) {
@@ -2513,7 +2536,7 @@ export class WorldEditor {
           places.push(`地域「${current?.name ?? region.name ?? state?.name ?? region.id}」　${count}本`);
         }
       }
-      return places;
+      return { places, rails };
     }
     /**
      * プリセットと全図面の割り当てを一つの履歴として反映する。
@@ -2524,22 +2547,23 @@ export class WorldEditor {
       const removed = new Set<string>();
       const travelReferences: TravelReference[] = [];
       for (const mode of editor.travelModes) {
-        if (
-          next.some(
-            /**
-             * 確定後の一覧に残るか調べる。
-             * @param entry 候補
-             * @returns IDの一致
-             */
-            entry => entry.id === mode.id,
-          )
-        ) {
+        const remaining = next.find(
+          /**
+           * 確定後も同じ手段があるか確認する。
+           * @param entry 候補
+           * @returns IDの一致
+           */
+          entry => entry.id === mode.id,
+        );
+        if (remaining && (!mode.railEligible || remaining.railEligible)) {
           continue;
         }
-        if (mode.id === walking.id || !usages(mode.id, travelReferences)) {
+        if (mode.id === walking.id || !usages(mode.id, !!remaining, travelReferences)) {
           return;
         }
-        removed.add(mode.id);
+        if (!remaining) {
+          removed.add(mode.id);
+        }
       }
       const drawing = editor.state.drawing;
       const before = { ...editor.state, drawing: { ...drawing, routes: structuredClone(drawing.routes) } };
@@ -2554,7 +2578,13 @@ export class WorldEditor {
           line.travelModeId = walking.id;
         }
       }
+      if (active) {
+        editor.storage.rememberActiveRailRoutes(active.id, active.doc);
+      }
       editor.storage.changeTravelModes(travelReferences, false);
+      if (active) {
+        editor.storage.applyRailRoutes(active.id, active.doc);
+      }
       (editor.workHistory ?? editor.history).record({ kind: 'world', travelReferences }, before, editor.state);
       editor.update();
       refresh?.();
@@ -2918,12 +2948,9 @@ export class WorldEditor {
     if (this.tool === 'route') {
       selectionInfo.style.whiteSpace = 'pre-line';
       selectionInfo.replaceChildren(this.route.description(doc));
-      if (this.route.walk) {
-        const via = themedButton(
-          this.route.addingWaypoint ? '経由地を選択中' : '経由地を追加',
-          this.waypoint.bind(this),
-        );
-        via.disabled = this.route.addingWaypoint || this.route.stops.length >= 12;
+      if (this.route.walk || this.route.addingWaypoint) {
+        const via = themedButton(this.route.waypointAction, this.waypoint.bind(this));
+        via.disabled = !this.route.addingWaypoint && this.route.waypointLimitReached;
         actions.append(via);
       }
       actions.append(themedButton('ルート探索を解除', this.endRoute.bind(this)));
@@ -3718,12 +3745,12 @@ export class WorldEditor {
   }
 
   /**
-   * 経由地入力に移る。
+   * 経由地の連続入力を切り替える。
    * @param なし
    * @returns なし
    */
   private waypoint() {
-    this.route.beginWaypoint();
+    this.route.toggleWaypoints();
     this.update();
     this.canvas.focus();
   }

@@ -124,7 +124,13 @@ async function selectionFilterWindow():Promise<void> {
     await expect(panel.getByText('柱',{exact:true}).locator('.filter-icon')).toHaveAttribute('data-icon','square');
     await expect(panel.getByText('砂利',{exact:true}).locator('.filter-icon svg')).toHaveAttribute('stroke-width','1');
     await expect(panel.getByText('土',{exact:true}).locator('.filter-icon svg')).toHaveAttribute('stroke-width','2');
-    await expect(panel.locator('.filter-icon[data-icon=road] .road-badge')).toHaveText(['主','副']);
+    for (const [name, icon] of [['街道','road'], ['その他の道','road-curved']]) {
+      const entry = panel.getByText(name,{exact:true}).locator('.filter-icon');
+      await expect(entry).toHaveAttribute('data-icon',icon);
+      await expect(entry.locator('.tool-badge')).toHaveCount(0);
+      expect(await entry.locator('svg').innerHTML()).toBe(await page.locator('#map-tools [data-icon=' + icon + '] svg').innerHTML());
+    }
+    await expect(panel.getByText('土間',{exact:true}).locator('.filter-icon svg rect')).toHaveCount(1);
     await expect(panel.getByRole('checkbox',{name:'その他の道',exact:true})).toBeChecked();
     const tooltip = panel.getByRole('tooltip');
     const water = panel.getByText('水域',{exact:true}), mountain = panel.getByText('山',{exact:true});
@@ -266,6 +272,8 @@ async function selectionFilterWindow():Promise<void> {
     await expect(header).toHaveCSS('-webkit-app-region','drag');
     expect((await lock.boundingBox())!.y).toBe((await header.boundingBox())!.height);
     await panel.screenshot({path:pngPath('selection-filter-lock.png'),animations:'disabled'});
+    await page.keyboard.press('Escape');
+    await expect(panel.getByText('編集作業中')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(panel.getByText('編集作業中')).toBeHidden();
     await expect(confirm).toBeEnabled();
@@ -423,6 +431,7 @@ test('コメント一覧から移動するとコメントだけをオンに戻�
     const page = await app.firstWindow();
     await page.locator('#file').setInputFiles({name:'comments.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(region))});
     await expect(page.locator('.world-name')).toBeVisible();
+    await focusPage(app,page);
     await waitForNativeMenu(app,'selection-filter');
     const opened = app.waitForEvent('window');
     await app.evaluate(invokeMenu,'selection-filter');

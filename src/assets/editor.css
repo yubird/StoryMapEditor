@@ -43,7 +43,6 @@ input, select { border: 1px solid; border-radius: 5px; padding: 7px; min-width: 
 .inspector { border-right: 0; border-left: 1px solid; }
 h3 { font-size: 10px; color: #b4c0b1; letter-spacing: 1px; margin: 0 0 10px; font-weight: 600; }
 .tool { width: 100%; text-align: left; display: flex; align-items: center; gap: 10px; margin-bottom: 6px; padding: 9px; }
-.swatch { width: 15px; height: 15px; border: 1px solid #0005; border-radius: 2px; flex-shrink: 0; }
 .section { margin-bottom: 22px; }
 .hint { font-size: 11px; line-height: 1.8; color: #b0b8c2; margin: 10px 0; }
 .brush-size { width: 100%; padding: 0; margin: 10px 0 3px; accent-color: #466b50; cursor: pointer; }
@@ -123,7 +122,6 @@ wa-button.icon-tool:is(.active, [aria-pressed=true])::part(base) {
   border-color: var(--wa-color-brand-border-normal);
   color: var(--wa-color-brand-on-normal);
 }
-.icon-tool .swatch { position: absolute; width: 8px; height: 8px; right: 2px; bottom: 2px; border: 1px solid #1118; }
 .canvas-tool-overlays {
   position: absolute;
   z-index: 4;
@@ -157,11 +155,9 @@ wa-button.icon-tool:is(.active, [aria-pressed=true])::part(base) {
 @media (prefers-reduced-motion: reduce) { .tool-tooltip { transition: none; } }
 
 .tool-badge { position: absolute; right: 2px; bottom: 1px; min-width: 12px; height: 13px; padding: 0 2px; border-radius: 3px; background-color: var(--wa-color-surface-default); color: #ffe598; font-size: 10px; font-weight: 700; line-height: 13px; text-align: center; pointer-events: none; }
-.has-tool-badge .swatch { left: 2px; right: auto; }
+.icon-tool[aria-haspopup=menu] .tool-badge { left: 2px; right: auto; }
 .tool-tooltip-icon { position: relative; display: flex; flex-shrink: 0; }
-.tool-tooltip-icon .tool-badge { right: -3px; bottom: -2px; min-width: 9px; height: 10px; padding: 0 1px; font-size: 8px; line-height: 10px; background: #343e37; }
-
-.tool-badge.road-badge { color: #f1f4f7; }
+.tool-tooltip-icon .tool-badge { left: -3px; right: auto; bottom: -2px; min-width: 9px; height: 10px; padding: 0 1px; font-size: 8px; line-height: 10px; background: #343e37; }
 
 /* 未作成時は右ペインの領域まで中央の作成画面を広げる。 */
 .workspace:has(> .inspector[hidden]) > .map-area { grid-column: 2 / -1; }
@@ -217,6 +213,7 @@ dialog input[type=color] { width: 100%; height: 38px; padding: 3px; }
 .fixture-preset-preview { height: 260px; max-width: 100%; justify-self: center; }
 .fixture-preset-detail label { display: grid; gap: 4px; }
 .fixture-ceiling-toggle, .travel-instant-toggle { margin-block: 6px; }
+.travel-rail-toggle { margin-block-start: 6px; }
 .fixture-preset-dimensions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 8px; }
 .fixture-trial-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px; }
 .fixture-trial-heading .section-heading { margin: 0; }
@@ -308,7 +305,11 @@ dialog input[type=color] { width: 100%; height: 38px; padding: 3px; }
 .paste-guide-status{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);max-width:calc(100% - 32px);padding:10px 14px;border-radius:6px;background:#205f48ed;color:#fff;pointer-events:none;z-index:5;font-size:12px;}
 .paste-guide-status.invalid{background:#943333ed;}
 
-.plan-validation-spinner { display: inline-block; width: 15px; height: 15px; border: 3px solid #c9d3dc; border-top-color: #28639a; border-radius: 50%; animation: plan-validation-spin .9s linear infinite; }
+.plan-validation { width: var(--marker-size); height: var(--marker-size); font-size: calc(var(--marker-size) * .85); line-height: 1; z-index: 1; }
+.plan-validation:is(:focus, :hover) { z-index: 2; }
+.plan-validation-leader { position: absolute; height: 1.5px; margin-top: -.75px; background: #704900; box-shadow: 0 0 0 1px #fff; transform-origin: left center; pointer-events: none; }
+.plan-validation-leader::before { content: ""; position: absolute; left: -2px; top: 50%; transform: translateY(-50%); width: 4px; height: 4px; border-radius: 50%; border: 1px solid #704900; background: #ffdc68; }
+.plan-validation-spinner { display: inline-block; width: calc(var(--marker-size) * .75); aspect-ratio: 1; border: calc(var(--marker-size) * .15) solid #c9d3dc; border-top-color: #28639a; border-radius: 50%; animation: plan-validation-spin .9s linear infinite; }
 @keyframes plan-validation-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .plan-validation-spinner { animation: none; } }
 
@@ -386,6 +387,8 @@ dialog input[type=color] { width: 100%; height: 38px; padding: 3px; }
 .extension-panel .fixture-preset-preview { height: min(220px, 32vh); }
 @media (max-width: 1050px) { .workspace, .world-main { --tools-width: 132px; --inspector-width: 185px; } }
 @media (max-width: 760px) {
+  .icon-tool[aria-haspopup=menu] .tool-badge { left: 1px; min-width: 10px; height: 11px; padding: 0 1px; font-size: 9px; line-height: 11px; }
+  .icon-tool[aria-haspopup=menu] svg { width: 20px; height: 20px; transform: translateY(-2px); }
   .workspace, .world-main { --tools-width: 105px; --inspector-width: 140px; }
   .workspace:has(> .extension-panel:not([hidden])), .world-main:has(> .extension-panel:not([hidden])) { --extension-width: min(270px, 40vw); }
 }
@@ -505,7 +508,7 @@ wa-button.palette-row::part(label) { display: grid; grid-template-columns: 28px 
 .shape-pen { margin-top:10px; border-top:1px solid #505862; }
 .world-shape-actions:empty { display:none; }
 .world-main.shape-editing .inspector-actions > :not(.world-shape-actions) { display:none; }
-.icon-tool[data-brush-menu]::part(base)::after {
+.icon-tool[aria-haspopup=menu]::part(base)::after {
   position:absolute;
   right:3px;
   bottom:3px;
@@ -513,7 +516,7 @@ wa-button.palette-row::part(label) { display: grid; grid-template-columns: 28px 
   border-right-color:currentColor;
   border-bottom-color:currentColor;
   content:'';
-  opacity:.7;
+  opacity:.85;
   pointer-events:none;
 }
 
@@ -538,9 +541,9 @@ wa-button.palette-row::part(label) { display: grid; grid-template-columns: 28px 
 .light-preset-row:has(wa-button[disabled]) span { color: var(--wa-color-text-quiet); }
 
 /* ルート探索の仮線と処理中表示 */
-.route-busy { cursor: progress; }
 .route-guide, .route-progress { position: absolute; pointer-events: none; }
 .route-guide { top: -1px; left: 0; transform-origin: left center; border-top: 2px dashed #216b41; filter: drop-shadow(0 0 1px white); }
 .route-progress:not([hidden]) { z-index: 3; top: 50%; left: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 10px; padding: 10px 16px; color: white; background: #202328eb; border-radius: 8px; box-shadow: 0 3px 12px #0003; font-size: 14px; }
 .route-progress::before { content: ""; width: 14px; height: 14px; border: 2px solid #ffffff55; border-top-color: white; border-radius: 50%; animation: plan-validation-spin .9s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .route-progress::before { animation: none; } }
+.route-priority { width: 100%; grid-column: 1 / -1; margin-bottom: 8px; }

@@ -22,6 +22,8 @@
 
 3モードともポインティング中は `tool` が `pointing` になる。例えば `"pointing": [{"label":"A","x":2.5,"y":1.25}]` は図面左上から右へ2.5セル、下へ1.25セルの点を示す。点は `selection` と独立しており、表示範囲外に移っても座標は変わらない。`render_map` の画像には含めない。
 
+地域で駅を単独選択したときは `selection.kind` が `station`、一般施設なら `facility` になる。[地域の行程](mcp.get-region-route.md)で駅の選択IDを `stationId` として渡すと軌道での経由、`facilityId` として渡すと道路側の出入り口を指定する。
+
 地域トンネルの選択は `selection.kind: "tunnel"` と作品内のIDを返す。`part` は入口なら `start`、出口なら `end`、名称・補足からの選択なら `whole`。
 
 ワールド・地域で確定ルートを選択しているときの `selection` は `kind: "route"` と `id` を持つ。選択中の線と探索結果は別に照会する。[ワールドの行程](mcp.get-world-route.md)・[地域の行程](mcp.get-region-route.md)

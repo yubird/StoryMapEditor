@@ -71,7 +71,10 @@ export async function floorBytesForSave(
   let changed = false;
   for (const floor of floorDrawings(saved).values()) {
     checkObjectFormat(floor, format);
-    if (floor.routes !== undefined) {
+    if ('trackGraph' in floor) {
+      throw new Error('間取りには線路の接続網を設定できません。');
+    }
+    if (floor.routes !== undefined || floor.railRoutes !== undefined) {
       throw new Error('間取りにルートは保存できません。');
     }
     if (floor.lights === undefined) {
@@ -103,7 +106,7 @@ export class PackageStore {
   private readonly zip: PackageZip;
   private readonly regionId?: string;
   private workTiles?: WorkTileArchive;
-  private workFormat?: PackageFormat;
+  workFormat?: PackageFormat;
   private workGrids?: ReadonlyMap<string, DrawingGrid>;
   private readonly ids: Set<string>;
   private readonly furnitureNames: Map<string, string[]>;
@@ -442,7 +445,10 @@ export class PackageStore {
     const plan = object(await readJson(this.zip, path));
     if (this.workTiles) {
       for (const floor of floorDrawings(plan).values()) {
-        if (floor.routes !== undefined) {
+        if ('trackGraph' in floor) {
+          throw new Error('間取りには線路の接続網を設定できません。');
+        }
+        if (floor.routes !== undefined || floor.railRoutes !== undefined) {
           throw new Error('間取りにルートは保存できません。');
         }
         checkObjectFormat(floor, this.workFormat);

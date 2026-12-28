@@ -1,8 +1,12 @@
+/**
+ * @file 地域単体と作品の形式番号および追加項目の受理条件を管理する。
+ * @see [関連仕様](../../../docs/specs/L1/io.package-file.md)
+ */
 /** 地域単体の内部形式。作品全体の保存形式とは独立する。 */
 export const PACKAGE_FORMAT = { formatVersion: 5, subsetVersion: 1 } as const;
 /** 作品全体の書き出し形式と、本体・地域検証Workerが直接読める形式。 */
-export const TILED_WORK_FORMAT = { formatVersion: 14, subsetVersion: 1 } as const;
-export const READABLE_WORK_FORMATS = [{ formatVersion: 14, subsetVersion: 0 }, TILED_WORK_FORMAT] as const;
+export const TILED_WORK_FORMAT = { formatVersion: 15, subsetVersion: 0 } as const;
+export const READABLE_WORK_FORMATS = [TILED_WORK_FORMAT] as const;
 
 export interface PackageFormat {
   formatVersion: number;
@@ -72,7 +76,16 @@ export function isReadableWorkFormat(format: PackageFormat): boolean {
  * @returns 追加項目を使用できるか
  */
 export function supportsDimensionSettings(format: PackageFormat): boolean {
-  return format.formatVersion === 14 && format.subsetVersion === 1;
+  return (format.formatVersion === 14 && format.subsetVersion === 1) || supportsRailRoutes(format);
+}
+
+/**
+ * 軌道用の移動手段と地域の軌道ルートを使用できる形式を照合する。
+ * @param format 元の作品形式
+ * @returns 軌道ルート対応の有無
+ */
+export function supportsRailRoutes(format: PackageFormat): boolean {
+  return format.formatVersion === 15 && format.subsetVersion === 0;
 }
 
 /**
@@ -81,7 +94,11 @@ export function supportsDimensionSettings(format: PackageFormat): boolean {
  * @returns 下書き対応の有無
  */
 export function supportsDraftImages(format: PackageFormat): boolean {
-  return (format.formatVersion === 13 && format.subsetVersion === 1) || isReadableWorkFormat(format);
+  return (
+    (format.formatVersion === 13 && format.subsetVersion === 1) ||
+    (format.formatVersion === 14 && (format.subsetVersion === 0 || format.subsetVersion === 1)) ||
+    isReadableWorkFormat(format)
+  );
 }
 
 /**

@@ -1,3 +1,7 @@
+/**
+ * @file 地域の編集文書とワールドと共有する描画データの型を定義する。
+ * @see [関連仕様](../../docs/specs/architecture.md)
+ */
 import type { Light } from '../features/lights/model.ts';
 import type { Floorplan } from '../features/floorplan/model.ts';
 
@@ -27,6 +31,8 @@ export interface DirectionMarker {
   warning: boolean;
 }
 export interface FacilityEntrance {
+  /** 地域の駅で通常ルートの接続先となった出入り口の固定ID。 */
+  id?: string;
   side: Edge;
   x: number;
   y: number;
@@ -96,6 +102,7 @@ export interface MapDrawing {
 }
 /** 地域文書は基準セル8mに固定する。 */
 export interface MapDocument extends MapDrawing {
+  railRoutes?: import('../features/routing/rail-draft.ts').RailRoute[];
   lights?: Light[];
   workComments?: {
     regionId: string;

@@ -54,6 +54,7 @@
 ### 画像内の位置と経路
 
 - 基準セル座標を保ち、対象に応じて `pixelBounds`、`centerPixel`、`startPixel`・`endPixel`、文字の `namePixelBounds`・`subtitlePixelBounds` を付ける。座標は元PNG基準。登録中心は画像外にある場合や、外周だけが描かれる対象の内側にある場合がある。単純に最寄りの画素に直しても同じ対象を照会できるとは限らない。
+- 地域の駅は `kind: "station"` の `id` を [get_place](mcp.get-place.md#地域の駅と軌道ルート) に渡し、`details: true` で停車・通過路線や出入り口を確認する。線路のIDと軌道ルートのIDは異なる。
 - 設定ルートは `kind: "route"`、`id`、`name`、`color`、`travelModeId`、`travelModeName`、`speedPercent` と登録経路全体の `startPixel`・`endPixel` を返す。全区間、接続、所要時間は同じIDの [get_place](mcp.get-place.md#設定ルートの登録経路) で調べる。
 - 設定ルートと折れ線の線路では、照会範囲に掛かる各区間を `segments` に返す。`fromVertexIndex`・`toVertexIndex` は始点を0とした頂点番号。線路は描画用に補間した経路の番号を使う。
 - 各区間の `startPixel`・`endPixel` は元画像の枠で切り、`startClipped`・`endClipped` で切断を示す。画像から出て再び入る場合も区間ごとに返す。右端と下端の交点は `x = width` や `y = height` になり得るため、そのまま一点照会には使えない。線幅だけが画像に入る場合は端点の代わりに `strokeOnly: true` が付く。

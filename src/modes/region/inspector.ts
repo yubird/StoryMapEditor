@@ -22,13 +22,14 @@ export function renderRegionInspector(host: RegionHost, info: HTMLElement, actio
   actions.replaceChildren();
   if (tool === 'route') {
     info.replaceChildren(route.description(doc));
+    actions.append(route.priorityControl(doc, host.update));
     info.style.whiteSpace = 'pre-line';
-    if (route.walk) {
+    if (route.walk || route.addingWaypoint) {
       host.actionButton(
         actions,
         'route-waypoint',
-        route.addingWaypoint ? '経由地を選択中' : '経由地を追加',
-        route.busy || route.addingWaypoint || route.stops.length >= 12,
+        route.waypointAction,
+        !route.addingWaypoint && route.waypointLimitReached,
       );
     }
     host.actionButton(actions, 'route-clear', 'ルート探索を解除');
@@ -68,7 +69,9 @@ export function renderRegionInspector(host: RegionHost, info: HTMLElement, actio
       host.planAction(actions, object);
       host.actionButton(actions, 'object-name', '表示を設定');
       host.actionButton(actions, 'center-name', '名称を中央に戻す');
-      host.actionButton(actions, 'palette-select', '色を選択');
+      if (object.kind !== 'station') {
+        host.actionButton(actions, 'palette-select', '色を選択');
+      }
       host.actionButton(actions, 'shape', '形状を変更');
       host.actionButton(actions, 'entrance-settings', '出入り口の設定');
       host.actionButton(actions, 'delete', object.kind === 'station' ? '駅を削除' : '施設を削除');

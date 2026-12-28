@@ -25,8 +25,8 @@ test('v12.0の移行・一括変換と段階変換でワールド・地域・間
   await assert.rejects(WorkPackage.open(source), /StoryMapConverter/);
   const original = (await openForConversion(source)).drawingBase();
   const migrated = await buildCandidate(source, { ...options, scale: 2 });
-  assert.equal((await inspect(migrated)).version, 14);
-  assert.equal((await inspect(migrated)).subsetVersion, 1);
+  assert.equal((await inspect(migrated)).version, 15);
+  assert.equal((await inspect(migrated)).subsetVersion, 0);
   assert.deepEqual((await WorkPackage.open(migrated)).drawingBase(), original);
   const direct = await buildCandidate(source, options);
   const result = (await WorkPackage.open(direct)).drawingBase();
@@ -61,14 +61,14 @@ test('v12.0の移行・一括変換と段階変換でワールド・地域・間
   }
 });
 
-test('v13.0を縮尺維持でv14.1に更新し、目録と開閉項目以外の内容を維持する', /** 公式サンプルを照合し形式維持と再変換も検査する。@param なし @returns 完了 */ async () => {
+test('v13.0を縮尺維持でv15.0に更新し、線路の接続と開閉状態以外の建具設定を保つ', /** 公式サンプルを照合し形式維持と再変換も検査する。@param なし @returns 完了 */ async () => {
   const source = new Blob([await readFile(officialSamplePath({ formatVersion: 13, subsetVersion: 0 }))]);
   const summary = await inspect(source), config = { ...options, scale: summary.cellKilometers };
   assert.equal(summary.subsetVersion, 0);
   await assert.rejects(buildCandidate(source, { ...config, migrate: false }), /形式更新/);
   const output = await buildCandidate(source, config);
   const before = await PackageZip.open(source), after = await PackageZip.open(output);
-  assert.deepEqual(await inspect(output), { ...summary, version: 14, subsetVersion: 1 });
+  assert.deepEqual(await inspect(output), { ...summary, version: 15, subsetVersion: 0 });
   assert.equal('draftImages' in (await WorkPackage.open(output)).world, false);
   for (const path of before.names()) if (path !== 'manifest.json') await compareEntry(before, after, path);
   await assert.rejects(buildCandidate(output, config), /変更がありません/);
@@ -88,7 +88,7 @@ test('v13.1の細分化でワールドの下書きだけを同じ実距離に保
   const factor = (await inspect(source)).cellKilometers;
   assert.ok(factor > 1);
   const output = await buildCandidate(source, options);
-  assert.equal((await inspect(output)).subsetVersion, 1);
+  assert.equal((await inspect(output)).subsetVersion, 0);
   assert.deepEqual((await WorkPackage.open(output)).drawingBase().draftImages, { images, placements: [
     { ...p, target: 'world', x: p.x * factor, y: p.y * factor, baseWidth: p.baseWidth * factor }, region, floor,
   ] });
@@ -118,6 +118,13 @@ test('全縮尺のタイル端と広域承認を保存往復で検証する', /*
 
 /** 開閉値以外の全項目を旧作品と比較する。@param before 元ZIP @param after 変換後ZIP @param path 作品内のパス @returns 完了 */
 async function compareEntry(before: PackageZip, after: PackageZip, path: string): Promise<void> {
+  if(path.endsWith('/region.json')){
+    const {restoreRegionGraph}=await import('../../../../src/features/track/graph-file.ts');
+    const restored=JSON.parse(new TextDecoder().decode(await after.read(path)));
+    restoreRegionGraph(restored);
+    assert.deepEqual(restored,JSON.parse(new TextDecoder().decode(await before.read(path))),path);
+    return;
+  }
   if (!path.startsWith('regions/') || !path.includes('/floorplans/') || !path.endsWith('.json')) {
     assert.deepEqual(await after.readForSave(path), await before.readForSave(path), path);
     return;
@@ -160,10 +167,10 @@ test('v14.0の形式だけを更新しても建具に取っ手を追加せず全
   const source = new Blob([await readFile(officialSamplePath({ formatVersion: 14, subsetVersion: 0 }))]);
   const summary = await inspect(source);
   const output = await buildCandidate(source, { ...options, scale: summary.cellKilometers });
-  assert.deepEqual(await inspect(output), { ...summary, subsetVersion: 1 });
+  assert.deepEqual(await inspect(output), { ...summary, version:15, subsetVersion: 0 });
   const before = await PackageZip.open(source), after = await PackageZip.open(output);
   assert.deepEqual([...after.names()].sort(), [...before.names()].sort());
-  for (const path of before.names()) if (path !== 'manifest.json') assert.deepEqual(await after.read(path), await before.read(path), path);
+  for (const path of before.names()) if(path.endsWith('/region.json')) await compareEntry(before,after,path); else if (path !== 'manifest.json') assert.deepEqual(await after.read(path), await before.read(path), path);
 });
 
 test('v14.1公式サンプルの縮尺変更と本体での再保存で全階とプリセットの取っ手を維持する',
@@ -171,8 +178,8 @@ test('v14.1公式サンプルの縮尺変更と本体での再保存で全階と
   async () => {
     const path = officialSamplePath({ formatVersion: 14, subsetVersion: 1 });
     const bytes = await readFile(path), input = new Blob([bytes]);
-    const original = await WorkPackage.open(input);
-    const converted = await buildCandidate(input, { ...options, migrate: false });
+    const original = await openForConversion(input);
+    const converted = await buildCandidate(input, { ...options, migrate: true });
     const work = await WorkPackage.open(converted);
     assert.equal(work.drawingBase().info.cellKilometers, 1);
     const saved = await work.encodeWorld(work.drawingBase(), new Date().toISOString());

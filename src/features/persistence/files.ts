@@ -8,6 +8,8 @@ import { readRoutes } from '../routing/persistence.ts';
 import { walking, type TravelMode } from '../routing/network.ts';
 import { integer, object, text, readPoint, readCells } from './map-values.ts';
 import { parseTunnels } from '../tunnel/persistence.ts';
+import { readRailRoutes } from '../routing/rail-persistence.ts';
+import { supportsRailRoutes, type PackageFormat } from './package-format.ts';
 import { parseTrackLines, validateTrackLines } from '../track/persistence.ts';
 import { readMapViewport } from './viewport.ts';
 import { readDirectionAppearance } from '../directions/appearance.ts';
@@ -37,12 +39,14 @@ export function parseMapModel(source: string, paletteMaximum: 20 | typeof PRESET
  * @param source 展開済みの保存値
  * @param paletteMaximum 標準色を含む上限
  * @param travelModes 作品から読むときに使う移動手段
+ * @param format 元の作品形式
  * @returns 検証済み地図
  */
 export function parseMapModelValue(
   source: unknown,
   paletteMaximum: 20 | typeof PRESET_LIMIT = PRESET_LIMIT,
   travelModes?: readonly TravelMode[],
+  format?: PackageFormat,
 ): MapDocument {
   const raw = object(source);
   if ('version' in raw) {
@@ -151,7 +155,7 @@ export function parseMapModelValue(
   const ids = new Set<string>();
   for (const item of raw.facilities) {
     const f = object(item);
-    const facility = parsePlacedAsset(f, doc);
+    const facility = parsePlacedAsset(f, doc, 'map', !!format && supportsRailRoutes(format));
     if (f.floorplan !== undefined) {
       facility.floorplan = parseFloorplan(f.floorplan);
     }
@@ -210,7 +214,19 @@ export function parseMapModelValue(
   refreshDirectionWarnings(doc);
   validateTrackLines(doc);
   if (travelModes || raw.routes !== undefined) {
-    doc.routes = readRoutes(raw.routes, doc, travelModes ?? [walking]);
+    doc.routes = readRoutes(
+      raw.routes,
+      doc,
+      travelModes ?? [walking],
+      undefined,
+      !!format && supportsRailRoutes(format),
+    );
+  }
+  if (raw.railRoutes !== undefined) {
+    if (!format || !supportsRailRoutes(format)) {
+      throw new Error('この保存形式では軌道ルートを使用できません。');
+    }
+    doc.railRoutes = readRailRoutes(raw.railRoutes, doc, travelModes ?? []);
   }
   const stationIssue = stationOccupancyError(doc);
   if (stationIssue) {

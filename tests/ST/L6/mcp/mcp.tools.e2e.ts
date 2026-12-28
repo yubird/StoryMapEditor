@@ -27,6 +27,8 @@ import { refreshPlanEntrances } from '../../../../src/features/floorplan/entranc
 import { point, rectangle } from '../../../../src/utils/grid.ts';
 import { clickWorld, dragWorld } from '../../../helpers/world-editor.ts';
 import { encodeFixture, makeTestFixture, TEST_REGION_ID } from '../../../helpers/package-codec.ts';
+import {branchedRailJourney} from '../../../helpers/rail-journey.ts';
+import {saveRailRoutes} from '../../../../src/features/routing/rail-persistence.ts';
 import { canvasPoint, enterRegionFromWorld, selectFacility, selectCanvasAt, enterFloorplan } from '../../../helpers/canvas.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { focusPage, approveSave, savedNativeDocument, waitForNativeMenu, invokeMenu, quitApp, replayNativeHistory } from '../../../helpers/desktop-editor.ts';
@@ -215,10 +217,105 @@ async function inspectEditor(): Promise<void> {
         try { return (await (await request('initialize',init)).json()).result.protocolVersion; } catch { return null; }
       }).toBe(init.protocolVersion);
       expect((await context()).isError).toBe(true);
-      if (restart) continue;
+      if (restart) {
+        const {doc,options,ids,branch}=branchedRailJourney();
+        const unused=addFacility(doc,12,4,'station');
+        unused.name='未停車駅';
+        const buffer=await encodeFixture(JSON.stringify({...doc,railRoutes:saveRailRoutes(options.railRoutes)}),{worldRoutes:[],modes:options.modes});
+        await page.locator('#file').setInputFiles({name:'rail.smepkg',mimeType:'application/x-smepkg',buffer});
+        await expect(page.locator('#status')).toContainText('読み込みました');
+        await enterRegionFromWorld(page);
+        const diagram=(await context()).structuredContent.viewport.diagram;
+        const image=(await call('render_map',{diagram,area:{x:4,y:3,width:3,height:3},includeFacilityNames:true})).structuredContent;
+        const legend=(await call('get_map_legend',{renderId:image.renderId,point:{x:image.width/2,y:image.height/2}})).structuredContent;
+        const station=legend.entries.find(/** 画像中央の駅を特定する。@param entry 凡例 @returns 駅か */(entry:{kind:string})=>entry.kind==='station');
+        expect(station).toMatchObject({id:ids[1],name:'中央駅'});
+        const details=(await call('get_place',{diagram,id:station.id,details:true})).structuredContent;
+        expect(details.entrances).toMatchObject([{number:1,side:'bottom',point:{x:5.5,y:5},roadConnected:true,connectedRouteIds:[]}]);
+        expect(details.stoppingRoutes).toMatchObject([
+          {name:'普通列車',stopMinutes:3,nextStop:{name:'東駅'}},
+          {id:branch.id,name:'北直通',stopMinutes:1,previousStop:{name:'西駅'},nextStop:{name:'北駅'}}
+        ]);
+        expect(details.passingRoutes).toMatchObject([{name:'快速',stopType:'pass',stopMinutes:null}]);
+        const lines=(await call('find_places',{diagram,query:'直通',kind:'railRoute'})).structuredContent;
+        expect(lines.places).toMatchObject([{id:details.stoppingRoutes[1].id,name:'北直通',kind:'railRoute'}]);
+        const line=(await call('get_place',{diagram,id:lines.places[0].id})).structuredContent;
+        expect(line).toMatchObject({bidirectional:true,travelMode:{name:'電車'},defaultMinutes:4,
+          stops:[{name:'西駅',stopType:'terminal'},{stationId:station.id,stopMinutes:1},{name:'北駅',stopType:'terminal'}]});
+        const start={x:2.625,y:5.125},end={x:8.625,y:5.125};
+        const direct={diagram,stops:[start,end]};
+        const fast=(await call('get_region_route',direct)).structuredContent;
+        expect(fast).toMatchObject({status:'ready',priority:'distance',sections:[
+          {kind:'stationWalk',station:{kind:'board',name:'西駅'}},
+          {kind:'rail',ride:{name:'快速',trackIds:[doc.trackLines![0].id]}},
+          {kind:'rail',ride:{pass:true},waitMinutes:0},
+          {kind:'rail',ride:{toName:'東駅'}},
+          {kind:'stationWalk',station:{kind:'alight',name:'東駅'}}]});
+        expect(fast.sections[1].ride.id).toBe(details.passingRoutes[0].id);
+        expect(fast).not.toHaveProperty('includeRail');
+        expect(fast).not.toHaveProperty('preferFewerTransfers');
+        await selectFacility(page,doc.facilities[1]);
+        const selected=(await context()).structuredContent.selection;
+        expect(selected).toEqual({kind:'station',id:station.id,name:station.name});
+        const via={diagram,priority:'time',stops:[start,{stationId:selected.id},end]};
+        const unavailable=(await call('get_region_route',{diagram,stops:[start,{stationId:unused.id},end]})).structuredContent;
+        expect(unavailable).toMatchObject({status:'unreachable',reason:'no_stopping_rail_route',stopIndex:1,
+          requestedStop:{stationId:unused.id},message:'経由地「未停車駅」に停車する軌道ルートがありません。'});
+        const slow=(await call('get_region_route',via)).structuredContent;
+        expect(slow.sections[2]).toMatchObject({kind:'rail',ride:{name:'普通列車',pass:false},waitMinutes:3});
+        expect(slow.priority).toBe('time');
+        const paged=(await call('get_region_route',{...via,offset:2,limit:1})).structuredContent;
+        expect(paged).toMatchObject({stopMinutes:3,transferCount:0,transferMinutes:0,railDistanceMeters:40,
+          rides:[{routeId:slow.sections[1].ride.id,route:'普通列車',from:'西駅',to:'東駅'}],sections:[slow.sections[2]],nextOffset:3});
+        expect(paged.rides).toEqual(slow.rides);
+        const firstPage=(await call('get_region_route',{...via,limit:1})).structuredContent;
+        expect(firstPage.sections).toMatchObject([{kind:'stationWalk'}]);
+        const bySummary=(await call('get_place',{diagram,id:firstPage.rides[0].routeId})).structuredContent;
+        const bySection=(await call('get_place',{diagram,id:slow.sections[1].ride.id})).structuredContent;
+        expect(bySummary).toMatchObject({kind:'railRoute',name:'普通列車',stops:[{name:'西駅'},{name:'中央駅'},{name:'東駅'}]});
+        expect(bySummary).toEqual(bySection);
+        const onward={diagram,priority:'time',stops:[end,{stationId:ids[2]},{stationId:station.id},{stationId:branch.stops[2].stationId},{x:5.625,y:2.125}]};
+        const transfer=(await call('get_region_route',onward)).structuredContent;
+        expect(transfer).toMatchObject({status:'ready',roadWalkingMeters:0,transferCount:1,transferMinutes:4,
+          rides:[{route:'普通列車',from:'東駅',to:'中央駅'},{route:branch.name,from:'中央駅',to:'北駅'}]});
+        expect((await call('inspect_region_layers',onward)).structuredContent).toEqual(transfer);
+        const north=(await call('get_region_route',{diagram,priority:'time',stops:[start,{x:5.625,y:2.125}]})).structuredContent;
+        expect(north.sections[1].ride.id).toBe(line.id);
+        expect(north.sections).toMatchObject([
+          {kind:'stationWalk',station:{kind:'board',name:'西駅'}},
+          {kind:'rail',ride:{name:branch.name}},{kind:'rail',ride:{name:branch.name,pass:false},waitMinutes:1},
+          {kind:'rail',ride:{name:branch.name,toName:'北駅'}},{kind:'stationWalk',station:{kind:'alight',name:'北駅'}}
+        ]);
+        expect(slow.travelReference.estimates[1].minutes).toBe(fast.travelReference.estimates[1].minutes+3);
+        expect((await call('inspect_region_layers',via)).structuredContent).toEqual(slow);
+        await page.getByRole('button',{name:'ルート探索',exact:true}).click();
+        for(const at of [start,end]){
+          await page.locator('#map-canvas').click({position:{x:32+at.x*32,y:32+at.y*32}});
+        }
+        await expect(page.locator('#selection-info')).toContainText('快速');
+        expect((await call('get_region_route',{diagram})).structuredContent).toEqual({...fast,source:'editor'});
+        await page.getByRole('radio',{name:'時間優先'}).click();
+        await page.getByRole('button',{name:'経由地を追加',exact:true}).click();
+        await page.locator('#map-canvas').click({position:{x:32+20.5*8,y:32+16.5*8}});
+        await expect(page.locator('#selection-info')).toContainText('普通列車');
+        const displayed=(await call('get_region_route',{diagram})).structuredContent;
+        expect(displayed).toMatchObject({source:'editor',priority:'time',sections:slow.sections,distanceMeters:slow.distanceMeters,travelReference:slow.travelReference});
+        expect(displayed.stops[1].stationId).toBe(ids[1]);
+        continue;
+      }
       expect((await request('tools/list',{}, {Authorization:'Bearer invalid'})).status).toBe(401);
       expect((await request('tools/list',{}, {Origin:'https://example.org'})).status).toBe(403);
       const listing = (await (await request('tools/list')).json()).result.tools;
+      const routeTool=listing.find(/** 地域行程の公開定義を探す。@param tool ツール @returns 地域行程か */
+        (tool:{name:string})=>tool.name==='get_region_route');
+      for(const field of ['rides','railDistanceMeters','stopMinutes','transferMinutes','transferCount','reason','stopIndex']){
+        expect(routeTool.description).toContain(field);
+      }
+      for(const name of ['get_region_route','get_place']){
+        for(const field of ['rides[].routeId','sections[].ride.id']){
+          expect(listing).toContainEqual(expect.objectContaining({name,description:expect.stringContaining(field)}));
+        }
+      }
       expect(listing.map(/** 公開名を取り出す。@param tool ツール定義 @returns 物理名 */ (tool: { name: string }) => tool.name).sort()).toEqual(['find_places','get_comment','get_editor_context','get_fixtures','get_floorplan_overview','get_map_legend','get_place','get_region_route','get_world_route','inspect_region_layers','list_comments','list_nearby','render_fixture','render_map']);
       expect(listing).toContainEqual(expect.objectContaining({name:'get_editor_context',description:expect.stringMatching(/excludedObjects.*種類ID.*objectVisibility/)}));
       expect(listing).toContainEqual(expect.objectContaining({name:'render_map',description:expect.stringMatching(/useEditorVisibility.*diagram・commentId.*renderId.*falseで解除.*rectの範囲.*画素座標/)}));
@@ -350,7 +447,7 @@ async function inspectEditor(): Promise<void> {
       await panel.locator('.fixture-preset-name').filter({hasText:'馬車'}).click();
       for(const instant of [true,false]){
         await panel.getByRole('button',{name:'編集',exact:true}).click();
-        await panel.locator('wa-switch').click();
+        await panel.locator('.travel-instant-toggle').click();
         await panel.getByRole('button',{name:'確定',exact:true}).click();
         const trip=(await call('get_world_route',{...worldQuery,stops:[{landmarkId:landmark.id},{regionId:TEST_REGION_ID}]})).structuredContent;
         expect(trip).toMatchObject({status:'ready',distanceMeters:24000,
@@ -750,7 +847,7 @@ async function inspectEditor(): Promise<void> {
       expect(jump).toMatchObject({status:'ready',travelReference:{estimates:[{minutes:0},{minutes:0},{minutes:0}]},
         sections:[{kind:'route',routeId:branch.id,travelMode:gate,speedPercent:10}]});
       const connected=(await call('get_region_route',{...routeQuery,stops:[{x:3.125,y:9.875},from]})).structuredContent;
-      expect(connected).toMatchObject({status:'ready',sections:[{kind:'road'},{kind:'routeAccess',distanceMeters:.5},
+      expect(connected).toMatchObject({status:'ready',routeAccessMeters:.5,sections:[{kind:'road'},{kind:'routeAccess',distanceMeters:.5},
         {kind:'route',routeId:branch.id,fromVertexIndex:1,toVertexIndex:0,direction:'reverse'},
         {kind:'route',routeId:regional.id,fromVertexIndex:1,toVertexIndex:null,direction:'forward'}]});
       await page.getByRole('button',{name:'選択',exact:true}).click();
@@ -758,7 +855,7 @@ async function inspectEditor(): Promise<void> {
       expect((await context()).structuredContent.selection).toEqual({kind:'route',id:regional.id});
       const mixedStops=[{x:1.125,y:10.125},{x:7.125,y:10.125}];
       const mixed=(await call('get_region_route',{...routeQuery,stops:mixedStops})).structuredContent;
-      expect(mixed).toMatchObject({status:'ready',distanceMeters:56,sections:[{kind:'road'},{kind:'route',routeId:regional.id,
+      expect(mixed).toMatchObject({status:'ready',distanceMeters:56,roadWalkingMeters:16,routeDistanceMeters:40,rides:[],sections:[{kind:'road'},{kind:'route',routeId:regional.id,
         fromVertexIndex:0,toVertexIndex:2,distanceMeters:40},{kind:'road'}]});
       await page.getByRole('button',{name:'ルート探索',exact:true}).click();
       for (const stop of mixedStops) await clickMap(stop);

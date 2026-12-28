@@ -1,4 +1,20 @@
-import { connectLines, coordinate, type LineRoute, type Links, type WalkNode } from '../routing/network.ts';
+/**
+ * @file 地域の道路・通常ルート・軌道ルート・トンネルをたどる行程を求める。
+ * @see [ルート探索](../../../docs/specs/L5/editor.route-search.md)
+ */
+import { connectRail, type JourneyOptions, type Ride, type StationAction } from '../routing/rail-links.ts';
+import { journeyBounds } from '../routing/journey-bounds.ts';
+import { findJourney } from '../routing/journey.ts';
+import { pop, push } from '../routing/frontier.ts';
+import {
+  connectLines,
+  coordinate,
+  edgeLength,
+  lengthOf,
+  type LineRoute,
+  type Links,
+  type WalkNode,
+} from '../routing/network.ts';
 import { RoadGrid, type RoadCell, visibleRoadCandidates } from './road-visibility.ts';
 import type { Cell, CellKey } from '../../models/map.ts';
 import { cell, key } from '../../utils/grid.ts';
@@ -10,6 +26,10 @@ export interface WalkEdge {
   from: CellKey;
   to: CellKey;
   routeId?: string;
+  ride?: Ride;
+  station?: StationAction;
+  path?: CellKey[];
+  waitMinutes?: number;
   access?: boolean;
   tunnelId?: string;
   /** 地下区間の通過方向。道路中心と坑口を結ぶ区間では省略する。 */
@@ -202,67 +222,25 @@ function tunnelLinks(roads: Set<CellKey>, stops: CellKey[], tunnels: readonly En
 }
 
 /**
- * 推定総距離順の二分ヒープへ候補を追加する。
- * @param heap 候補一覧
- * @param entry 新しい候補
- * @returns なし
- */
-function push(heap: Frontier[], entry: Frontier): void {
-  let i = heap.length;
-  heap.push(entry);
-  while (i > 0) {
-    const parent = (i - 1) >> 1;
-    if (heap[parent].estimate <= entry.estimate) {
-      break;
-    }
-    heap[i] = heap[parent];
-    i = parent;
-  }
-  heap[i] = entry;
-}
-/**
- * 推定総距離の最小候補を取り出す。
- * @param heap 空でない候補一覧
- * @returns 最小候補
- */
-function pop(heap: Frontier[]): Frontier {
-  const first = heap[0];
-  const last = heap.pop()!;
-  if (heap.length) {
-    let i = 0;
-    while (i * 2 + 1 < heap.length) {
-      let child = i * 2 + 1;
-      if (child + 1 < heap.length && heap[child + 1].estimate < heap[child].estimate) {
-        child++;
-      }
-      if (heap[child].estimate >= last.estimate) {
-        break;
-      }
-      heap[i] = heap[child];
-      i = child;
-    }
-    heap[i] = last;
-  }
-  return first;
-}
-
-/**
  * 辺でつながる道路内の計測線とトンネルの実距離で、指定順を保つ最短行程を探索する。
- * @param roads 道路
+ * @param source 道路、または探索用に初期化した道路索引
  * @param stops 指定順の頂点
  * @param tunnels 地域トンネル
  * @param lines 設定ルート
  * @param stopRouteIds 各地点で選択した設定ルートのID（道路・地下は未指定）
+ * @param options 地域の探索条件と駅・軌道の接続情報
  * @returns 行程、到達不可はnull
  */
 export function findRegionWalk(
-  roads: Set<CellKey>,
+  source: Set<CellKey> | RoadGrid,
   stops: CellKey[],
   tunnels: readonly EndpointTunnel[] = [],
   lines: LineRoute[] = [],
   stopRouteIds: (string | undefined)[] = [],
+  options?: JourneyOptions,
 ): RegionWalk | null {
-  const grid = new RoadGrid(roads);
+  const grid = source instanceof RoadGrid ? source : new RoadGrid(source);
+  const roads = grid.roads;
   const links = tunnelLinks(
     roads,
     stops.filter(
@@ -272,7 +250,7 @@ export function findRegionWalk(
        * @param i 順番
        * @returns 採否
        */
-      (at, i) => !stopRouteIds[i],
+      (at, i) => !stopRouteIds[i] && !options?.stopStationIds[i],
     ),
     tunnels,
   );
@@ -311,7 +289,16 @@ export function findRegionWalk(
       (x, y) => grid.get(x, y)?.group === region || ++outside <= 1,
     );
   }
-  const nodes = connectLines(links, roads, lines, stops, stopRouteIds);
+  const vertices = new Map<CellKey, WalkNode>();
+  const nodes = connectLines(links, roads, lines, stops, stopRouteIds, vertices);
+  const waypoint = options?.stopStationIds.some(Boolean);
+  const rail = options && options.railRoutes.length > 0;
+  if (waypoint && !rail) {
+    return null;
+  }
+  if (rail) {
+    connectRail(links, roads, vertices, lines, options);
+  }
   /**
    * 道路側の連結成分を返す。
    * @param node 頂点
@@ -320,8 +307,12 @@ export function findRegionWalk(
   function component(node: WalkNode) {
     return typeof node === 'string' ? grid.cells.get(node)?.group : undefined;
   }
-  const edges: WalkEdge[] = [];
-  for (let i = 1; i < stops.length; i++) {
+  const mixed = options && (rail || ((options.priority === 'time' || stops.length > 2) && lines.length > 0));
+  const edges = mixed ? findJourney(grid, links, nodes, lines, stopRouteIds, options, visible) : [];
+  if (!edges) {
+    return null;
+  }
+  for (let i = 1; !mixed && i < stops.length; i++) {
     const start = nodes[i - 1];
     const end = nodes[i];
     const goal = position(coordinate(end));
@@ -329,6 +320,30 @@ export function findRegionWalk(
       return null;
     }
     if (!links.size && component(start) !== component(end)) {
+      return null;
+    }
+    // 目標まで直進できるときは逆探索の準備を省く。短い区間は従来の直線距離だけで十分。
+    const origin = position(coordinate(start));
+    const lower =
+      grid.cells.size >= 256 &&
+      lengthOf(origin, goal) > 32 &&
+      !(component(start) && component(start) === component(end) && visible(origin, goal))
+        ? journeyBounds(
+            grid,
+            links,
+            [start, end],
+            [],
+            [0, 1],
+            /**
+             * 距離優先では地下や設定ルートも実長を使う。
+             * @param _edge 移動区間
+             * @param length 区間長
+             * @returns 比較用の距離
+             */
+            (_edge, length) => length,
+          )
+        : undefined;
+    if (lower?.(1, start) === Infinity) {
       return null;
     }
     const previous = new Map<WalkNode, { node: WalkNode; edge: WalkEdge }>();
@@ -367,7 +382,10 @@ export function findRegionWalk(
         if (cost > old + 1e-9 || (cost >= old - 1e-9 && used <= (preferred.get(to) ?? 0) + 1e-9)) {
           return;
         }
-        const estimate = cost + Math.hypot(q.x - goal.x, q.y - goal.y);
+        const estimate = cost + Math.max(Math.hypot(q.x - goal.x, q.y - goal.y), lower?.(1, to, candidate) ?? 0);
+        if (estimate === Infinity) {
+          return;
+        }
         if (estimate > (costs.get(end) ?? Infinity) + 1e-9 || (!link && !visible(p, q))) {
           return;
         }
@@ -432,8 +450,8 @@ export function findRegionWalk(
   for (const edge of edges) {
     const a = position(edge.from);
     const b = position(edge.to);
-    distance += Math.hypot(b.x - a.x, b.y - a.y);
-    if (edge.routeId || edge.access) {
+    distance += edge.path ? edgeLength(edge) : Math.hypot(b.x - a.x, b.y - a.y);
+    if (edge.routeId || edge.access || edge.ride || edge.station) {
       edge.roadOffset = painted.length;
       continue;
     }

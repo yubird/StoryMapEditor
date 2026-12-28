@@ -17,7 +17,7 @@ export class RouteFeedback {
    * @param canvas 探索対象のキャンバス
    * @returns 一時表示
    */
-  constructor(private readonly canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement) {
     this.guide.className = 'route-guide';
     this.guide.setAttribute('aria-hidden', 'true');
     this.status.className = 'route-progress';
@@ -128,7 +128,6 @@ export class RouteFeedback {
    */
   setBusy(busy: boolean): void {
     this.resetGuide();
-    this.canvas.classList.toggle('route-busy', busy);
     window.clearTimeout(this.timer);
     this.status.hidden = true;
     if (busy) {

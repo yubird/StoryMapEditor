@@ -22,6 +22,7 @@ export class TrackEditor {
     return !!(this.start || this.resize);
   }
   selected: string | null = null;
+  eraseCandidate: string | null = null;
   private start: { point: GridPoint; connection?: TrackConnection } | null = null;
   private preview: TrackSegment | null = null;
   private pending: TrackSegment[] = [];
@@ -46,6 +47,7 @@ export class TrackEditor {
   reset(): void {
     this.cancel();
     this.selected = null;
+    this.eraseCandidate = null;
   }
   /**
    * 仮線や伸縮を中断する。
@@ -279,7 +281,17 @@ export class TrackEditor {
    */
   draw(ctx: CanvasRenderingContext2D, surface: TrackSurface, scale: number, ox: number, oy: number): void {
     const step = scale / surface.division;
-    const selected = this.selection(surface);
+    const erasing = this.eraseCandidate !== null;
+    const selected = erasing
+      ? surface.trackLines?.find(
+          /**
+           * 描画直前の図面で消去候補を照合する。
+           * @param line 線路
+           * @returns 消去候補か
+           */
+          line => line.id === this.eraseCandidate,
+        )
+      : this.selection(surface);
     const transform = ctx.getTransform();
     ctx.save();
     ctx.beginPath();
@@ -331,11 +343,9 @@ export class TrackEditor {
     }
     if (selected) {
       ctx.save();
-      ctx.strokeStyle = '#26734c';
+      ctx.strokeStyle = erasing ? '#e43131' : '#26734c';
       ctx.fillStyle = '#fff';
-      ctx.lineWidth = 2;
-      const a = trackEndpoint(surface, selected, 'start');
-      const b = trackEndpoint(surface, selected, 'end');
+      ctx.lineWidth = erasing ? 5 : 2;
       const path = trackPath(surface, selected);
       ctx.beginPath();
       ctx.moveTo(ox + path[0].x * step, oy + path[0].y * step);
@@ -343,9 +353,11 @@ export class TrackEditor {
         ctx.lineTo(ox + p.x * step, oy + p.y * step);
       }
       ctx.stroke();
-      for (const p of [a, b]) {
-        ctx.fillRect(ox + p.x * step - 4, oy + p.y * step - 4, 8, 8);
-        ctx.strokeRect(ox + p.x * step - 4, oy + p.y * step - 4, 8, 8);
+      if (!erasing) {
+        for (const p of [trackEndpoint(surface, selected, 'start'), trackEndpoint(surface, selected, 'end')]) {
+          ctx.fillRect(ox + p.x * step - 4, oy + p.y * step - 4, 8, 8);
+          ctx.strokeRect(ox + p.x * step - 4, oy + p.y * step - 4, 8, 8);
+        }
       }
       ctx.restore();
     }

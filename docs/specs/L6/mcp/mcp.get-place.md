@@ -27,6 +27,23 @@
 | `position` / `surface` / `presetName` / `equivalentLedWatts` / `heightCm` | object / string / string / number / number | 光源の設置位置・設置面・設置時の名称・同程度の明るさを持つLEDランプの消費電力（W）・高さ（cm）。設置条件により高さの扱いが異なる。 |
 | `verticalContext` | object | 間取りの部屋・光源について全階の同じ平面位置を照合する。部屋では状態別の分割セル数・外接矩形・代表点、光源では各階の床材・壁の囲み・天井の根拠。 |
 
+### 地域の駅と軌道ルート
+
+[画像の凡例](mcp.get-map-legend.md)の駅、または[場所検索](mcp.find-places.md)の `kind: "station"` から駅IDを取得する。同じ地域の `diagram` とその `id` に `details: true` を付けると以下を返す。該当なしは空配列。間取り内の駅は対象外。
+
+| 項目 | 内容 |
+| --- | --- |
+| `entrances[]` | `number` は1始まりで[行程照会](mcp.get-region-route.md)の `entrance` に対応。`point` は基準セル座標、`side` は図面上の辺。`roadConnected` は外側の街道・その他の道との接続、`connectedRouteIds` はこの出入り口を明示した通常ルートのID。駅を横切るだけの線は含めない。 |
+| `stoppingRoutes[]` | 始発・終着と0分停車を含む、当駅で停車する路線。道路や通常ルートに接続していない駅でも登録内容を返す。 |
+| `passingRoutes[]` | 当駅を通過し、その位置では乗降できない路線。 |
+
+各路線に `id`・`name`・`travelMode`・標準停車分 `defaultMinutes`・両端の `firstStop` と `lastStop`・当駅の `index`、`stopType`、`stopMinutes` を返す。`previousStop` と `nextStop` は登録順で通過駅を飛ばした前後の停車駅。両端と前後の駅は `{stationId,name}`、該当なしは null。同一路線が同じ駅を複数回通るときは位置ごとに区別する。
+
+駅の路線一覧の `id`、[地域の行程](mcp.get-region-route.md)の要約の `rides[].routeId`、乗車区間の `sections[].ride.id` のいずれかを同じ地域の `get_place` の `id` に指定すると、`kind: "railRoute"` として `details` なしでも全駅を取得できる。移動手段・標準停車分・両端に加え、双方向を示す `bidirectional: true`、駅構内の走行を含む片道の `distanceMeters`、登録順の `stops[]` を返す。各駅の `stationId` を再び場所IDとして照会できる。
+
+- 各駅の `index` は通過駅も数える0始まり。`name` は駅名、`pass` は通過かどうか。
+- `stopType` は `terminal`（始発・終着）、`default`（標準）、`individual`（個別）、`pass`（通過）。`stopMinutes` は乗り通すときの設定分数。始発・終着は0、通過は null、個別の0分停車は0。実際の乗降・乗り換えを含む行程の加算分は [get_region_route](mcp.get-region-route.md) の `waitMinutes` で確認する。
+
 ### 間取りで対象の種類によって加わる項目
 
 所属を調べる時点と確認待ちの扱いは[建物範囲の参照](mcp.get-floorplan-overview.md#建物範囲の参照)に従う。
@@ -115,6 +132,9 @@
 ```
 
 ## 関連実装・テスト
+
+- [`addRailPlaces`・`stationEntrances`・`routeStops`](../../../../src/features/mcp/rail-places.ts) は駅の出入り口と路線の走行順を照会する。[道路接続判定](../../../../src/features/routing/station-walk.ts)は行程照会と共通。
+- [単体試験](../../../../tests/UT/L6/mcp/mcp.rail-places.test.ts)で「駅の詳細で通過・0分停車と標準時間を区別し、前後の停車駅だけをたどる」「駅の各出入り口は外側の道路と明示接続した通常ルートだけを返す」「軌道ルートを名前とIDで検索し、走行順の全駅と実距離を照会する」を検証する。
 
 - [ツール定義](../../../../src/desktop/mcp/tools.ts)と[応答の組み立て](../../../../src/desktop/mcp/server.ts)で件数とPNGの返却方法を定める。
 - [`fixtureSummary`・`getFixtures`](../../../../src/features/mcp/fixtures.ts) が概要と詳細を分け、[`renderFixture`](../../../../src/features/mcp/render-fixture.ts) が正面図を生成する。

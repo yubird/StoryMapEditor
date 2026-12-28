@@ -1,3 +1,7 @@
+/**
+ * @file 線路の形状、接続、当たり判定と座標移動を扱う。
+ * @see [関連仕様](../../../docs/specs/L5/editor.track-lines.md)
+ */
 import { point, position, cell, key } from '../../utils/grid.ts';
 import type { Cell, Facility } from '../../models/map.ts';
 import type { TrackSegment, TrackConnection, TrackSurface } from './model.ts';
@@ -312,9 +316,9 @@ function stationChanged(before: Facility | undefined, after: Facility, n: number
  * 駅の配置・移動・形状変更に合わせて、隣接する未接続の線路端点を接続する。
  * @param before 編集前の面
  * @param after 編集後の面
- * @returns なし
+ * @returns 駅の配置や線路接続の変更で軌道ルートの再計算が必要か
  */
-export function syncStationConnections(before: TrackSurface, after: TrackSurface): void {
+export function syncStationConnections(before: TrackSurface, after: TrackSurface): boolean {
   const disconnected = new Map<TrackSegment, Set<'start' | 'end'>>();
   for (const line of after.trackLines ?? []) {
     for (const end of ['start', 'end'] as const) {
@@ -328,7 +332,7 @@ export function syncStationConnections(before: TrackSurface, after: TrackSurface
   }
   cleanTrackConnections(after);
   if (before.cols !== after.cols || before.rows !== after.rows) {
-    return;
+    return false;
   }
   const previous = new Map(
     trackStations(before).map(
@@ -350,7 +354,7 @@ export function syncStationConnections(before: TrackSurface, after: TrackSurface
     station => stationChanged(previous.get(station.id), station, after.division),
   );
   if (!changed.length && !disconnected.size) {
-    return;
+    return false;
   }
   for (const line of after.trackLines ?? []) {
     for (const end of ['start', 'end'] as const) {
@@ -385,6 +389,17 @@ export function syncStationConnections(before: TrackSurface, after: TrackSurface
       }
     }
   }
+  return (
+    disconnected.size > 0 ||
+    changed.some(
+      /**
+       * 位置が変わると接続が保たれていても駅間の距離が変わる。
+       * @param item 配置物
+       * @returns 駅か
+       */
+      item => item.kind === 'station',
+    )
+  );
 }
 /**
  * 不成立になった接続だけを外す。
@@ -729,12 +744,13 @@ export function trackSegmentValidator(
  * 線路が通る行列を求める。
  * @param surface 編集面
  * @param axis 軸
- * @param index 基準セル番号
+ * @param index 開始基準セル番号
+ * @param end 終了基準セル番号（含む）
  * @returns 線路がある場合true
  */
-export function trackOccupiesAxis(surface: TrackSurface, axis: 'x' | 'y', index: number): boolean {
+export function trackOccupiesAxis(surface: TrackSurface, axis: 'x' | 'y', index: number, end = index): boolean {
   const min = index * surface.division;
-  const max = min + surface.division;
+  const max = (end + 1) * surface.division;
   for (const line of surface.trackLines ?? []) {
     for (const part of trackParts(surface, line)) {
       const a = part.start[axis];
@@ -749,29 +765,38 @@ export function trackOccupiesAxis(surface: TrackSurface, axis: 'x' | 'y', index:
 /**
  * 直線上で接する2区間を統合し、接続参照を更新する。隣接する並行線は触らない。
  * @param surface 編集面
+ * @param allowed 地域の共有可能な中間点
  * @returns 統合した区間数
  */
-export function connectTracks(surface: TrackSurface): number {
+export function connectTracks(surface: TrackSurface, allowed?: ReadonlySet<string>): number {
   const lines = surface.trackLines ?? [];
   let count = 0;
   let changed = true;
   while (changed) {
     changed = false;
+    // 線路の組ごとに全施設・全線路を検索せず、統合で形状が変わったときだけ作り直す。
+    const endpoints: TrackLine[] = [];
+    for (const line of lines) {
+      endpoints.push({ start: trackEndpoint(surface, line, 'start'), end: trackEndpoint(surface, line, 'end') });
+    }
     outer: for (let i = 0; i < lines.length; i++) {
       for (let j = i + 1; j < lines.length; j++) {
         const a = lines[i];
         const b = lines[j];
         for (const ae of ['start', 'end'] as const) {
           for (const be of ['start', 'end'] as const) {
-            const join = trackEndpoint(surface, a, ae);
-            const other = trackEndpoint(surface, b, be);
+            const join = endpoints[i][ae];
+            if (allowed && !allowed.has(key(join.x, join.y))) {
+              continue;
+            }
+            const other = endpoints[j][be];
             if (Math.hypot(join.x - other.x, join.y - other.y) > 1e-8) {
               continue;
             }
             const farA = ae === 'start' ? 'end' : 'start';
             const farB = be === 'start' ? 'end' : 'start';
-            const p = trackEndpoint(surface, a, farA);
-            const q = trackEndpoint(surface, b, farB);
+            const p = endpoints[i][farA];
+            const q = endpoints[j][farB];
             const ux = p.x - join.x;
             const uy = p.y - join.y;
             const vx = q.x - join.x;

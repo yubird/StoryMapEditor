@@ -10,9 +10,10 @@ import type { LineRoute } from './network.ts';
  * 図面との干渉と自己交差を確認する。
  * @param lines 編集後のルート
  * @param doc 図面
+ * @param allowStations 駅の横断と駅内の頂点を許可するか
  * @returns エラーまたは空文字
  */
-export function routeIssue(lines: LineRoute[], doc: MapDrawing): string {
+export function routeIssue(lines: LineRoute[], doc: MapDrawing, allowStations = true): string {
   if (!lines.length) {
     return '';
   }
@@ -20,6 +21,9 @@ export function routeIssue(lines: LineRoute[], doc: MapDrawing): string {
   const anchors = new Map<string, string>();
   const occupied: Cell[] = [];
   for (const item of doc.facilities) {
+    if (allowStations && item.kind === 'station') {
+      continue;
+    }
     for (const at of facilityCells(item, doc.division)) {
       occupied.push(cell(at));
     }
@@ -33,7 +37,19 @@ export function routeIssue(lines: LineRoute[], doc: MapDrawing): string {
         return '同じルートの点は重ねられません。';
       }
       seen.add(key);
-      const anchor = p.regionId ? 'region/' + p.regionId : p.landmarkId ? 'landmark/' + p.landmarkId : '';
+      if (
+        p.stationEntrance &&
+        (p.x < 0 || p.y < 0 || p.x >= doc.cols * doc.division || p.y >= doc.rows * doc.division)
+      ) {
+        return 'ルートの頂点が図面の範囲外です。';
+      }
+      const anchor = p.stationEntrance
+        ? 'station/' + p.stationEntrance.stationId + '/' + p.stationEntrance.entranceId
+        : p.regionId
+          ? 'region/' + p.regionId
+          : p.landmarkId
+            ? 'landmark/' + p.landmarkId
+            : '';
       if (anchors.has(key) && anchors.get(key) !== anchor) {
         return 'ルートの共有頂点の接続先が一致しません。';
       }
@@ -64,7 +80,7 @@ export function routeIssue(lines: LineRoute[], doc: MapDrawing): string {
       }
       for (const at of occupied) {
         if (trackInCell(part.start, part.end, at)) {
-          return '施設・駅を横切れません。';
+          return allowStations ? '施設を横切れません。' : '施設・駅を横切れません。';
         }
       }
       segments.push(part);

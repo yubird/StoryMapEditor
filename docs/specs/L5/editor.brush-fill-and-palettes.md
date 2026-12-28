@@ -20,7 +20,7 @@
 
 作品共有の地域・間取りパレットでは、使用中の色の削除時に地域名・施設名などの使用箇所を表示し、標準色への置換を確認する。編集中の図面と他地域・施設の退避を優先し、保存済みの未展開部分はタイルを展開せずに色参照を調べる。調査中はその旨を示し、使用箇所が5件以上なら件数でまとめる。削除は一覧の確定までは仮操作で、キャンセルできる。確定後は明示保存で作品ファイルへ反映する。共有色の削除は他地域と未展開の間取りの参照変更も含めて1件の履歴で扱い、保存後もUndo／Redoできる。別地域の参照を復元するときは、必要な退避に成功してから変更を反映する。失敗した場合は[作品の操作を停止](../L4/ui.region-entry.md#作業データの異常による停止)し、履歴位置を保つ。
 
-色の変更は同じIDを参照する全要素へ反映し、Undo／Redoも定義と使用箇所をまとめて復元する。家具・景観・名称範囲の設定ダイアログでは、定義済みの名称と色を併記した共通一覧から選ぶ。右ペインの「色を選択」も同じ一覧を使い、選択中の施設・駅・家具・景観・名称範囲・目印へ適用できる。各ボタンに色見本と名称を表示する。縦の一覧は約10件までの高さとし、ウィンドウが低い場合は縮める。残りの色は一覧内をスクロールして選べる。地形を名称範囲に変換するときもこの一覧を使う。
+色の変更は同じIDを参照する全要素へ反映し、Undo／Redoも定義と使用箇所をまとめて復元する。家具・景観・名称範囲の設定ダイアログでは、定義済みの名称と色を併記した共通一覧から選ぶ。右ペインの「色を選択」も同じ一覧を使い、選択中の施設・家具・景観・名称範囲・目印へ適用できる。地域・間取りの駅は標準色に固定し、混在選択でも駅以外にだけ色を適用する。駅の既存の色参照は保存時に維持する。各ボタンに色見本と名称を表示する。縦の一覧は約10件までの高さとし、ウィンドウが低い場合は縮める。残りの色は一覧内をスクロールして選べる。地形を名称範囲に変換するときもこの一覧を使う。
 
 施設の登場状態を切り替えてもパレットと塗り色は維持する。登場済みの施設は内側に二重の縁取りを描く。地形・床材・建具素材の色はパレット管理の対象外。
 
@@ -43,6 +43,7 @@
 | 実装 | `Editor.sharedPaletteUsages / WorldEditor.sharedPaletteUsages` | 検証状態を調べ、削除確認用の使用箇所を問い合わせる | [編集画面](../../../src/app/editor.ts)・[ワールド](../../../src/modes/world/editor.ts) |
 | 実装 | `WorldWorkStorage.sharedPalettes / sharedPaletteUsages` | 編集中・退避済み・保存済みのデータから共有色定義と使用先を取得する | [work-storage.ts](../../../src/modes/world/work-storage.ts) |
 | 実装 | `regionPaletteUsages / WorkPackage.regionPaletteUsages / PackageStore.floorplanPaletteReferences` | 編集モデルと保存項目から、色を使う要素を調べる | [region-read.ts](../../../src/features/persistence/region-read.ts)・[work-package.ts](../../../src/features/persistence/work-package.ts)・[package-store.ts](../../../src/features/persistence/package-store.ts) |
+| 実装 | `canChooseColor` | 地域・間取りの選択から色を指定できる対象を判定する | [panel.ts](../../../src/features/palette/panel.ts) |
 | 実装 | `applyPalette` | 選択したパレットIDと色を配置要素に適用する | [palette.ts](../../../src/features/palette/palette.ts) |
 | 実装 | `enclosedFill / blankFillBoundary` | 閉塞したセル集合を求め、空白地形では地形や線路などを境界にする | [fill.ts](../../../src/features/brush/fill.ts) |
 | 実装 | `BrushLineTool.plannedFill` | 通常・Shiftの予定範囲を描画とクリックで共用する | [line-tool.ts](../../../src/features/brush/line-tool.ts) |
@@ -57,6 +58,7 @@
 | テスト | 作品用パレット編集は標準色込み40色で追加を止める | 標準色を含む登録数の上限を確認する | [editor.palette.spec.ts](../../../tests/ST/L5/browser/editor.palette.spec.ts) |
 | テスト | 作品目録と地域ポイントの対応を確認し、未展開の地域と間取りを取得する | 色の照会でタイルを展開せず、保存した使用箇所を取得できることを確認する | [model.world.test.ts](../../../tests/UT/L3/model.world.test.ts) |
 | テスト | 共有の間取り色を削除して保存しても他地域の参照をUndoで戻せる | 退避中の地域名を削除確認に反映し、保存後に他地域と未展開間取りの色参照をUndoで戻せることを確認する | [editor.palette.e2e.ts](../../../tests/ST/L5/desktop/editor.palette.e2e.ts) |
+| テスト | 地域と間取りの駅は標準色を使い、混在選択では駅以外にだけ色を適用する | 単独・複数選択、右クリック、文字サイズと旧色の保持を確認する | [editor.multi-selection.spec.ts](../../../tests/ST/L5/browser/editor.multi-selection.spec.ts) |
 | テスト | 名称範囲・施設・景観のShift複数選択と一括文字サイズ・パレット・削除・Undo | 異なる種類を複数選択し、一括の文字サイズ・色・削除とUndoを確認する | [editor.multi-selection.spec.ts](../../../tests/ST/L5/browser/editor.multi-selection.spec.ts) |
 | テスト | Shiftなしで施設・駅・家具・景観・名称範囲を1分割セル移動・Undo | 選択した配置要素や名称範囲の通常ドラッグが1分割セル刻みで動くことを確認する | [editor.movement-step.spec.ts](../../../tests/ST/L5/browser/editor.movement-step.spec.ts) |
 | テスト | 色を選ぶ共通一覧は約10件の高さで残りの色をスクロールできる | 単独の色選択と設定フォームで、一覧の高さと末尾までの選択を確認する | [ui.palette.spec.ts](../../../tests/ST/L4/browser/ui.palette.spec.ts) |

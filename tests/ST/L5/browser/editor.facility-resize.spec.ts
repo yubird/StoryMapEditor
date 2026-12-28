@@ -43,7 +43,7 @@ async function editEntrances({ page }: { page: Page }): Promise<void> {
     await openFixture(page, doc, 'entrances.smepkg');
     await enterRegionFromWorld(page);
     await selectFacility(page, facility, doc.division);
-    await expect(page.locator('#selection-actions wa-button')).toHaveText(['間取りを編集', '表示を設定', '名称を中央に戻す', '色を選択', '形状を変更', '出入り口の設定', kind === 'station' ? '駅を削除' : '施設を削除']);
+    await expect(page.locator('#selection-actions wa-button')).toHaveText(['間取りを編集', '表示を設定', '名称を中央に戻す', ...(kind === 'station' ? [] : ['色を選択']), '形状を変更', '出入り口の設定', ...(kind === 'station' ? ['接続済み軌道ルート', '駅を削除'] : ['施設を削除'])]);
     if (kind === 'station') expect((await saved(page, true)).facilities[0].entrances).toEqual([]);
     const dialog = page.getByRole('dialog'), settings = page.getByRole('button', { name: '出入り口の設定', exact: true });
     const add = dialog.getByRole('button', { name: '出入り口を追加', exact: true }), confirm = dialog.getByRole('button', { name: '確定', exact: true });

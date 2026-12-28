@@ -7,6 +7,8 @@ import { createPackageZip } from '../../../../src/features/persistence/package-z
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 import type { Page } from '@playwright/test';
 import { canvasPoint, selectFacility, enterFloorplan, switchFloor } from '../../../helpers/canvas.ts';
+import { pngPath } from '../../../helpers/evidence.ts';
+import { singleFloorplanFixture } from '../../../helpers/package.ts';
 import { load } from '../../../helpers/editor-workspace.ts';
 import { clickCell } from '../../../helpers/region-editor.ts';
 import { sampleWorkFiles, beginWorld, clickWorld } from '../../../helpers/world-editor.ts';
@@ -14,6 +16,7 @@ import { addFacility, createDocument } from '../../../../src/features/map/docume
 import { CANVAS_METRICS } from '../../../../src/features/canvas/metrics.ts';
 
 test(`編集のツール表示と有効状態をワールド・地域・間取りで切り替える`, /** 各モードで表示される操作を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
+  const floors = ['floor-wood','floor-tatami','floor-earth','floor-stone'];
   const { files } = await sampleWorkFiles(), blob = await createPackageZip(files);
   await page.goto('/');
   const chooser = page.waitForEvent('filechooser');
@@ -30,15 +33,76 @@ test(`編集のツール表示と有効状態をワールド・地域・間取�
     const palette = page.locator('#plan-tools');
     await expect(palette.getByRole('button', { name: '線路の再接続', exact: true })).toBeEnabled();
     await switchFloor(page, '2階');
+    await expectMenus('#plan-tools', ['select','erase','wall',...floors]);
     await expect(palette.getByRole('button', { name: '線路の再接続', exact: true })).toHaveCount(0);
     await expect(palette.getByRole('button', { name: '水域', exact: true })).toHaveCount(0);
     await expect(palette.getByRole('button', { name: '家具', exact: true })).toBeEnabled();
+  }
+
+  /** 実際の副メニュー対象と、ボタン右下の三角の有無を照合する。@param selector パレット @param tools 副メニュー対象 @returns なし */
+  async function expectMenus(selector: string, tools: string[]): Promise<void> {
+    const palette = page.locator(selector);
+    await expect(palette.locator('[data-palette-tool][aria-haspopup=menu]:visible')).toHaveCount(tools.length);
+    await expect(palette.locator('.swatch')).toHaveCount(0);
+    const marked = await palette.locator('[data-palette-tool]:visible').evaluateAll(
+      /** ボタン本体の疑似要素を調べる。@param buttons 表示中のツール @returns 三角があるツール */
+      buttons => buttons.flatMap(
+        /** 表示中の右下三角を抽出する。@param button ツール @returns 該当するID */
+        button => {
+          const style = getComputedStyle(button.shadowRoot!.querySelector('[part~="base"]')!, '::after');
+          return style.content !== 'none' && style.borderRightWidth === '3px' && style.right === '3px' && style.bottom === '3px'
+            ? [button.getAttribute('data-palette-tool')] : [];
+        }));
+    expect(marked).toEqual(tools);
+  }
+
+  /** 通行ツールの実際の並びと各段の位置を調べる。@param selector パレット @returns なし */
+  async function expectTraffic(selector: string): Promise<void> {
+    const buttons = page.locator(selector + ' .section').filter({hasText:'通行'}).locator('[data-palette-tool]:visible');
+    const order = ['road','street','stairs','track','station'];
+    if (selector === '#map-tools') order.push('tunnel','set-route','route');
+    order.push('track-connect');
+    const layout = await buttons.evaluateAll(
+      /** アイコン位置を取得する。@param entries 通行ツール @returns IDと座標 */
+      entries => entries.map(/** 左上の座標を返す。@param entry ツール @returns IDと位置 */ entry => {
+        const {x,y} = entry.getBoundingClientRect();
+        return {id:entry.getAttribute('data-palette-tool'),x,y};
+      }));
+    expect(layout.map(/** 順番を確認する。@param item ツール @returns ID */ item => item.id)).toEqual(order);
+    for (const [i,entry] of layout.entries()) {
+      expect(entry.x).toBe(layout[i % 3].x);
+      expect(entry.y).toBe(layout[i - i % 3].y);
+      if (i >= 3) expect(entry.y).toBeGreaterThan(layout[i - 3].y);
+    }
   }
 
   /** 使用できる共通ツールと編集用ツールの表示を調べる。@param selector パレット @param common 共通ツール @param editTool 編集用の代表ツール @returns 完了 */
   async function expectTools(selector: string, common: string[], editTool: string): Promise<void> {
     const palette = page.locator(selector);
     for (const name of common) await expect(palette.getByRole('button', { name, exact: true })).toBeEnabled();
+    const menus = ['erase','water','forest'];
+    if (selector !== '#plan-tools') menus.push('mountain');
+    menus.push('earth','gravel');
+    if (selector !== '.world-tools') menus.push('stone','road','street');
+    if (selector === '#map-tools') menus.push('track','set-route');
+    if (selector === '#plan-tools') {
+      menus.unshift('select');
+      menus.push('site','wall',...floors);
+      await expect(palette.locator('[data-palette-tool=floor-earth] svg rect')).toHaveCount(1);
+      await expect(palette.locator('[data-palette-tool=earth] svg rect')).toHaveCount(0);
+    }
+    await expectMenus(selector, menus);
+    if (selector !== '.world-tools') {
+      await expectTraffic(selector);
+      const mode = selector === '#map-tools' ? 'region' : 'floorplan';
+      await palette.screenshot({path:pngPath(mode + '-tool-palette.png'),animations:'disabled'});
+      const viewport = page.viewportSize()!;
+      await page.setViewportSize({width:750,height:viewport.height});
+      await expectTraffic(selector);
+      await expectMenus(selector,menus);
+      await palette.screenshot({path:pngPath(mode + '-tool-palette-narrow.png'),animations:'disabled'});
+      await page.setViewportSize(viewport);
+    }
     const pointing = palette.locator('wa-button[data-palette-tool=pointing]');
     await expect(pointing).toHaveAttribute('data-icon', 'hand-click');
     await expect(pointing.locator('svg')).toBeVisible();
@@ -46,6 +110,39 @@ test(`編集のツール表示と有効状態をワールド・地域・間取�
     await expect(palette.getByRole('button', { name: editTool, exact: true })).toBeEnabled();
   }
 });
+
+test('狭い間取りで選択・壁の副メニューを下キーで開き、選択と取消後の入力先を保つ',
+  /** 親ボタンの選択表示、項目移動とフォーカス復帰を照合する。@param fixture 画面 @returns 完了 */
+  async ({page}) => {
+    const {region,facility} = singleFloorplanFixture();
+    await load(page, region);
+    await selectFacility(page,facility);
+    await enterFloorplan(page);
+    await page.setViewportSize({width:750,height:820});
+    for (const [id,name,option] of [['wall','壁の描き方','柱（矩形）'], ['select','選択モード','建物を選択']]) {
+      const parent = page.locator('#plan-tools [data-palette-tool=' + id + ']');
+      const trigger = parent.getByRole('button');
+      const menu = page.getByRole('menu',{name});
+      await trigger.hover();
+      await expect(page.getByRole('tooltip').locator('.tool-tooltip-detail')).toHaveText('長押し / ↓');
+      await trigger.press('ArrowDown');
+      await expect(menu.getByRole('menuitem').first()).toBeFocused();
+      await page.keyboard.press('ArrowUp');
+      await expect(menu.getByRole('menuitem',{name:option})).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(menu).toBeHidden();
+      await expect(trigger).toBeFocused();
+      await page.keyboard.press('ArrowDown');
+      await page.keyboard.press('ArrowDown');
+      await expect(menu.getByRole('menuitem',{name:option})).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(menu).toBeHidden();
+      await expect(parent).toHaveClass(/active/);
+      await expect(page.locator('menu [data-plan-tool=' + (id === 'wall' ? 'pillar' : 'structure') + ']')).toHaveClass(/active/);
+      await expect(id === 'wall' ? trigger : page.locator('#map-canvas')).toBeFocused();
+      await expect(page.locator('#tool-tooltip')).toHaveAttribute('aria-hidden','true');
+    }
+  });
 
 test('色を選ぶ共通一覧は約10件の高さで残りの色をスクロールできる', /** 単独の色選択と設定フォームで表示範囲と選択を確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
   await page.setViewportSize({ width: 1360, height: 1100 });
@@ -157,8 +254,18 @@ test('三つのモードで共通パレットを開き現在のタブだけ編�
   await expect(dialog).toBeVisible();
   await clickWorld(page, 8, 12); await expect(page.getByRole('button', { name: '地域を編集' })).toBeEnabled(); await page.getByRole('button', { name: '地域を編集' }).click();
   await expect(page.locator('#map-tools .section h3')).toHaveText(['操作','地形','通行','設置物']); await expect(page.locator('#map-tools [data-action=comment-tool]')).toHaveAttribute('data-icon','message-circle');
-  await expect(page.locator('#map-tools [data-icon=road] .road-badge')).toHaveText(['主','副']);
-  await expect(page.locator('#map-tools [data-icon=road] .swatch')).toHaveCount(2);
+  for (const [id,name,icon] of [['road','街道','road'], ['street','その他の道','road-curved']]) {
+    const tool = page.locator('#map-tools [data-tool=' + id + ']');
+    await expect(tool).toHaveAttribute('data-icon', icon);
+    await expect(tool.locator('.tool-badge, .swatch')).toHaveCount(0);
+    await expect(tool.getByRole('button')).toHaveAccessibleName(name);
+    await tool.hover();
+    const tooltip = page.getByRole('tooltip');
+    await expect(tooltip.locator('strong')).toHaveText(name);
+    await expect(tooltip.locator('.tool-tooltip-detail')).toHaveText('長押し / ↓');
+    expect(await tooltip.locator('svg').innerHTML()).toBe(await tool.locator('svg').innerHTML());
+  }
+  await expect(page.locator('#map-tools [data-tool=earth] svg')).toHaveAttribute('stroke-width', '2');
   await expect(page.locator('#map-tools [data-tool=gravel] svg')).toHaveAttribute('stroke-width', '1');
   await expectNameTag(page, '#map-tools');
   await expectPanelIcons(page, '.workspace .extension-panel-rail');

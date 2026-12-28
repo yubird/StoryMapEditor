@@ -117,7 +117,7 @@ for (const fail of [false, true]) test(fail ? '地域から戻る際の退避失
     await expect(page.locator('.world-status')).toHaveText('作品を保存しました。');
     if (process.env.STORYMAP_TEST_MEASURE === '1') console.info('[地域作成・作品保存]', JSON.stringify({ enterMs, saveMs: Math.round(performance.now() - saveAt), bytes }));
     const work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(path))]));
-    const manifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(manifest.fileInfo.format).toEqual({ formatVersion: 14, subsetVersion: 1 });
+    const manifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(manifest.fileInfo.format).toEqual({ formatVersion: 15, subsetVersion: 0 });
     expect(work.regions).toHaveLength(2); expect((await work.loadRegion(work.regions[1].id)).document.north).toBe('left'); expect((await work.loadRegion(work.regions[0].id)).document.north).toBe('right'); expect(work.drawingBase().drawing.labels[0]).toMatchObject({ name: '北方', writing: 'vertical', translucent: true });
   } finally { await application.evaluate(quitApp); await application.close(); }
 });
@@ -584,8 +584,8 @@ async function nativePackageOpen(): Promise<void> {
 
 test('製品版でパッケージの保存・取消・アンロード後の再表示・別名保存を行う', nativePackageOpen);
 
-/** 固定テスト用セーブを製品版Workerで検証し、全施設の間取りと復帰を確認する。@param path 検証する作品 @returns 検証完了 */
-async function nativeReferencePackage(path: string): Promise<void> {
+/** 固定テスト用セーブを製品版Workerで検証し、全施設の間取りと復帰を確認する。@param path 検証する作品 @param source 変換前の原本 @returns 検証完了 */
+async function nativeReferencePackage(path: string, source?: string): Promise<void> {
   test.setTimeout(120000);
   const before = await readFile(path);
   const work = await WorkPackage.open(new Blob([before])), regionId = work.regions[0].id, store = await work.regionStore(regionId), doc = packageMapDocument(store);
@@ -603,9 +603,9 @@ async function nativeReferencePackage(path: string): Promise<void> {
   const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
   try {
     const page = await application.firstWindow();
-    if (path !== PUBLIC_SAMPLE_FIXTURE) {
-      await page.locator('#file').setInputFiles(officialSamplePath({ formatVersion: 12, subsetVersion: 0 }));
-      await expect(page.locator('#status')).toContainText('StoryMapConverterで変換してください。対応形式はv14.0・v14.1です。');
+    if (source) {
+      await page.locator('#file').setInputFiles(source);
+      await expect(page.locator('#status')).toContainText('StoryMapConverterで変換してください。対応形式はv15.0です。');
     }
     const started = performance.now();
     await page.locator('#file').setInputFiles(path);
@@ -774,15 +774,13 @@ async function nativeReferencePackage(path: string): Promise<void> {
 
 test('製品版Workerで公式サンプルの全地域を検証し全間取りへの入退場と別名保存を行う', /** 固定セーブで入退場を検証する。@param なし @returns 完了 */ () => nativeReferencePackage(PUBLIC_SAMPLE_FIXTURE));
 
-test('v14.0の公式サンプルを製品版Workerで直接検証しv14.1で別名保存する', /** 旧版の全地域と間取りを保持する。@param なし @returns 完了 */ () => nativeReferencePackage(officialSamplePath({ formatVersion: 14, subsetVersion: 0 })));
-
-test('v12.0の公式サンプルをv14.1に変換して製品版Workerで検証し別名保存する', /** 旧形式の案内と移行後の入退場・保存を検証する。@param fixtures 実行環境 @param info 出力先 @returns 完了 */ async ({}, info) => {
-  const path = officialSamplePath({ formatVersion: 12, subsetVersion: 0 });
+for (const version of [12,14]) test('v'+version+'.0の公式サンプルをv15.0に変換して製品版Workerで検証し別名保存する', /** 旧形式の案内と移行後の入退場・保存を検証する。@param fixtures 実行環境 @param info 出力先 @returns 完了 */ async ({}, info) => {
+  const path = officialSamplePath({ formatVersion: version, subsetVersion: 0 });
   const original = await readFile(path);
   const output = info.outputPath('converted.smepkg');
   const migrated = await buildCandidate(new Blob([original]), { migrate: true, scale: 2, approve: false, check: true });
   await writeFile(output, new Uint8Array(await migrated.arrayBuffer()));
-  await nativeReferencePackage(output);
+  await nativeReferencePackage(output,path);
   expect(await readFile(path)).toEqual(original);
 });
 
@@ -899,3 +897,103 @@ test('地域のルートを退避しワールドから保存して開き直す',
     await expect(page.locator('#selection-info')).toContainText('馬車　120%');
   } finally { await app.evaluate(quitApp); await app.close(); }
 });
+test('退避済みと未入場の地域で軌道ルートを一括削除し、保存を挟んでUndo・Redoする',
+  /** 削除対象の警告、停車設定と並び順、通常ルートの置換と対象外の保持を照合する。@param なし @returns 完了 */
+  async()=>{
+    const {RailNetwork}=await import('../../../../src/features/routing/rail-path.ts');
+    const {point}=await import('../../../../src/utils/grid.ts');
+    const {addEntrance}=await import('../../../../src/features/placed-assets/entrances.ts');
+    const mode={id:crypto.randomUUID(),name:'電車',instant:false,railEligible:true,speeds:[20,40,60]};
+    const keep={...mode,id:crypto.randomUUID(),name:'気動車'};
+    const ship={id:crypto.randomUUID(),name:'渡し船',instant:false,speeds:[6,8,10]};
+    const data=await encodeFixture(JSON.stringify(createDocument(16,16)),{worldRoutes:[],modes:[mode,keep,ship]});
+    const base=await WorkPackage.open(new Blob([data])),state=base.drawingBase();
+    const first=state.regions[0].id,second=crypto.randomUUID();
+    state.regions.push({id:second,position:{X:9,Y:2,SX:0,SY:0,anchor:'center'}});
+    const updates:import('../../../../src/features/persistence/work-package.ts').WorkRegionUpdate[]=[];
+    for(const id of [first,second]){
+      const doc=createDocument(16,16);
+      doc.name=id===first?'北地域':'南地域';
+      const ids:string[]=[];
+      for(const x of [2,5,8]){
+        const station=addFacility(doc,x,4,'station');
+        if(ids.length)doc.trackLines!.push({id:crypto.randomUUID(),start:point((x-2)*4,17,4),end:point(x*4-1,17,4),startConnection:{stationId:ids.at(-1)!},endConnection:{stationId:station.id}});
+        ids.push(station.id);
+      }
+      const station=doc.facilities[0];
+      addEntrance(station,4);
+      const entranceId=station.entrances[0].id=crypto.randomUUID();
+      doc.routes=[{id:crypto.randomUUID(),travelModeId:ship.id,speedPercent:120,points:[{x:10,y:20,stationEntrance:{stationId:station.id,entranceId}},{x:10.5,y:38.5}]}];
+      const {legs}=new RailNetwork(doc).path(ids[0],ids[2])!;
+      const rapid={id:crypto.randomUUID(),name:doc.name+'快速',travelModeId:mode.id,defaultMinutes:3,legs,
+        stops:[{stationId:ids[0],pass:false},{stationId:ids[1],pass:true},{stationId:ids[2],pass:false}]};
+      const local={...structuredClone(rapid),id:crypto.randomUUID(),name:'各駅停車',travelModeId:keep.id,defaultMinutes:2};
+      Object.assign(local.stops[1],{pass:false,minutes:0});
+      doc.railRoutes=id===first?[rapid,local]:[local,rapid];
+      updates.push({id,doc,ids:new Map(),sources:new Map(),thumbnail:await base.thumbnailBytes(first)});
+    }
+    const source=await base.encodeRegions(updates,new Date().toISOString(),new Set(),state);
+    const env:Record<string,string>={};
+    for(const [key,value] of Object.entries(process.env))if(key!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[key]=value;
+    const directory=await mkdtemp(join(tmpdir(),'storymap-rail-history-')),input=join(directory,'input.smepkg');
+    await writeFile(input,new Uint8Array(await source.arrayBuffer()));
+    const app=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
+    try{
+      const page=await app.firstWindow();
+      await expect(page.locator('#empty-map')).toBeVisible();
+      await focusPage(app,page);
+      await app.evaluate(approveOpen,input);await app.evaluate(invokeMenu,'open');
+      await expect(page.locator('#status')).toHaveText('作品を読み込みました。');
+      await expect(page.locator('.world-region-validation.checking')).toHaveCount(0);
+      await expect(page.locator('.world-region-validation.error')).toHaveCount(0);
+      await enterRegionFromWorld(page);
+      await selectChoice(page.locator('#north'),'right');
+      await page.locator('[data-action=world-back]').click();
+      await expect(page.locator('.world-name')).toBeVisible();
+      const toggle=page.locator('[data-panel=travel-modes]'),panel=page.locator('#extension-panel'),dialog=page.locator('dialog:modal');
+      await toggle.click();
+      await panel.locator('.fixture-preset-name').filter({hasText:'渡し船'}).click();
+      await panel.getByRole('button',{name:'編集',exact:true}).click();
+      await panel.locator('.travel-rail-toggle').click();
+      await expect(panel.locator('.travel-rail-toggle')).toHaveJSProperty('checked',false);
+      await expect(panel.getByRole('status')).toContainText(/地域「北地域」\s*1本.*地域「南地域」\s*1本/);
+      await expect(panel.getByRole('button',{name:'確定',exact:true})).toBeDisabled();
+      await panel.getByRole('button',{name:'一覧に戻る',exact:true}).click();
+      await panel.getByRole('button',{name:'電車を削除'}).click();
+      await expect(dialog).toContainText(/地域「北地域」\s*北地域快速/);
+      await expect(dialog).toContainText(/地域「南地域」\s*南地域快速/);
+      await expect(dialog).not.toContainText('各駅停車');
+      await dialog.getByRole('button',{name:'削除',exact:true}).click();
+      await panel.getByRole('button',{name:'確定',exact:true}).click();
+      await expect(panel.locator('.fixture-preset-name')).toHaveText(['徒歩','気動車','渡し船']);
+      await toggle.click();
+      /** 別名保存した両地域のルートを本体で読み直す。@param name 保存先 @param restored 復元後か @returns 完了 */
+      async function checkSave(name:string,restored:boolean){
+        const path=join(directory,name+'.smepkg');
+        await app.evaluate(approveSave,path);await savedNativeDocument(app,path,'save-as');
+        const saved=await WorkPackage.open(new Blob([await readFile(path)]));
+        expect(saved.travelModes.slice(1)).toEqual(restored?[mode,keep,ship]:[keep,ship]);
+        for(const {id,doc} of updates){
+          const actual=(await saved.loadRegion(id)).document;
+          expect(actual.north).toBe(id===first?'right':doc.north);
+          expect(actual.facilities).toEqual(doc.facilities);
+          expect(actual.trackLines).toEqual(doc.trackLines);
+          expect(actual.routes).toEqual(doc.routes);
+          const remaining=doc.railRoutes!.filter(/** 削除対象外の手段だけを残す。@param route 路線 @returns 対象外か */route=>route.travelModeId===keep.id);
+          expect(actual.railRoutes).toEqual(restored?doc.railRoutes:remaining);
+        }
+      }
+      await checkSave('removed',false);
+      await replayNativeHistory(app,page,'undo');
+      await checkSave('restored',true);
+      await replayNativeHistory(app,page,'redo');
+      await checkSave('redone',false);
+      await enterRegionFromWorld(page);
+      await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:2.375,y:4.375})});
+      await page.getByRole('button',{name:'接続済み軌道ルート'}).click();
+      await expect(dialog.locator('select[name=route] option')).toHaveText(['1. 各駅停車']);
+    }finally{
+      await app.evaluate(quitApp);await app.close();
+      await rm(directory,{recursive:true,force:true});
+    }
+  });

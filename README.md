@@ -12,11 +12,12 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 
 ## ダウンロードと保存形式
 
-**[StoryMapEditor 1.9.0 をダウンロード](https://github.com/yubird/StoryMapEditor/releases/tag/v1.9.0)**（Apple Silicon搭載のMac向け）　[インストールと初回起動](#インストールと初回起動)
+**[StoryMapEditor 1.10.0 をダウンロード](https://github.com/yubird/StoryMapEditor/releases/tag/v1.10.0)**（Apple Silicon搭載のMac向け）　[インストールと初回起動](#インストールと初回起動)
 
 <details>
 <summary>過去のバージョンをダウンロード</summary>
 
+- [1.9.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.9.0)
 - [1.8.2](https://github.com/yubird/StoryMapEditor/releases/tag/v1.8.2)　[1.8.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.8.0)
 - [1.5.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.5.0)
 - [1.4.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.4.1)　[1.4.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.4.0)　[1.3.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.3.0)
@@ -32,24 +33,30 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 
 | StoryMapEditor | 直接開ける形式 | 保存する形式 | [StoryMapConverter](#storymapconverter) での変換 |
 | --- | --- | --- | --- |
+| 1.10.0 | v15.0 | v15.0 | v12.0、v13.0、v13.1、v14.0、v14.1 → v15.0 |
 | 1.9.0 | v14.0、v14.1 | v14.1 | v12.0、v13.0、v13.1、v14.0 → v14.1 |
 | 1.8.0〜1.8.2 | v14.0 | v14.0 | v12.0、v13.0、v13.1 → v14.0 |
 | 1.5.0〜1.7.0 | v13.0、v13.1 | v13.1 | v12.0、v13.0 → v13.1 |
 | 1.1.0〜1.4.1 | v13.0 | v13.0 | v12.0 → v13.0 |
 | 1.0.0〜1.0.1 | v12.0 | v12.0 | 同梱なし |
 
+1.10.0では地域の線路を共有接続点と区間で保存するため、本体で開けるのはv15.0です。v12.0・v13.0・v13.1・v14.0・v14.1の作品は[StoryMapConverter](#storymapconverter)で別名のv15.0に変換してください。以前のアプリでも使う場合は元の作品を残してください。
+
 1.9.0でv14.0の作品を開いて保存すると、v14.1になります。**1.8.0〜1.8.2でも使う場合は「名前を付けて保存」でv14.0の原本を残してください。**
 
-v12.0・v13.0・v13.1の作品は、同梱のStoryMapConverterで別名のv14.1に変換してください。戸・窓と雨戸の開閉状態は削除され、雨戸の有無は残ります。
+v12.0・v13.0・v13.1の作品をv15.0やv14.1に変換すると、戸・窓と雨戸の開閉状態は削除され、雨戸の有無は残ります。
 
 1.5.0〜1.7.0でv13.0の作品を開いて保存すると、1.4.1では開けないv13.1になります。**1.4.1でも使う場合は「名前を付けて保存」で原本を残してください。**
 
 ### 保存形式別の公式サンプル
 
+1.10.0では **v15.0** の公式サンプルを直接開けます。岡山城下に3本の軌道ルートを収録しています。
+
 1.9.0では **v14.1とv14.0** の公式サンプルを「作品を開く」で直接開けます。v12.0・v13.0・v13.1のサンプルは、同梱のStoryMapConverterでv14.1に変換してから開いてください。
 
 | 保存形式 | 公式サンプル | 形式の仕様 |
 | --- | --- | --- |
+| v15.0 | [v15.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v15.0/StoryMapEditor-Sample-15.0.smepkg) | [v15.0の仕様](formats/smepkg/v15.0/package.md) |
 | v14.1 | [v14.1をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v14.1/StoryMapEditor-Sample-14.1.smepkg) | [v14.1の仕様](formats/smepkg/v14.1/package.md) |
 | v14.0 | [v14.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v14.0/StoryMapEditor-Sample-14.0.smepkg) | [v14.0の仕様](formats/smepkg/v14.0/package.md) |
 | v13.1 | [v13.1をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v13.1/StoryMapEditor-Sample-13.1.smepkg) | [v13.1の仕様](formats/smepkg/v13.1/package.md) |
@@ -66,14 +73,16 @@ StoryMapEditor 1.1.0以降のDMGに同梱しています。元の作品を残し
 - **ワールドの縮尺変更**　実距離を保ったまま縮尺を細かくできます。たとえば、1セル2kmの地図を1セル1kmにすると、縦横のセル数がそれぞれ2倍になります。広域モードが新たに必要な場合は承認を求め、広域の上限を超える場合は変更できません。
 - **構造チェックと修復**　家具の重なりなど、作品内の問題を検査します。修復する項目を選び、再検証後に承認すると保存できます。修復時は縮尺を維持します。形式の更新をオフにすると、元の保存形式のまま修復できます。
 
+v15.0への変換では、地域の線路の接続点と分岐を引き継ぎます。近くの線路に届いていない端は未接続のままです。変換後に本体で接続状態を確認し、必要に応じて「線路の再接続」を使ってください。軌道ルートは変換後に本体で設定できます。
+
 1.5.0以降では、対応する保存形式の下書き画像の割り当てや調整値も図面ごとに検査・修復できます。端末に画像ファイルがなくても、作品内の設定が正しければ修復は不要です。変換結果の検証に成功すると、保存先を一度だけ尋ねます。
 
 ### インストールと初回起動
 
-GitHub Releasesで同じ版の `.dmg` と `.dmg.sha256` を同じフォルダに保存してください。ターミナルでそのフォルダに移動し、次のコマンドで照合できます。例は1.9.0です。
+GitHub Releasesで同じ版の `.dmg` と `.dmg.sha256` を同じフォルダに保存してください。ターミナルでそのフォルダに移動し、次のコマンドで照合できます。例は1.10.0です。
 
 ```sh
-shasum -a 256 -c StoryMapEditor-1.9.0-arm64.dmg.sha256
+shasum -a 256 -c StoryMapEditor-1.10.0-arm64.dmg.sha256
 ```
 
 `OK` と表示されたらDMGを開き、StoryMapEditorを「アプリケーション」フォルダにドラッグします。作品の変換や修復を行う場合は、同じDMGからStoryMapConverterもコピーしてください。照合に失敗した場合は開かず、入手元とファイルを確認してください。
@@ -92,7 +101,7 @@ StoryMapEditorとStoryMapConverterは、Developer IDによる署名とAppleの�
 
 ### 動作確認済み環境
 
-StoryMapEditor 1.9.0とStoryMapConverter 1.9.0をmacOS 27.2.1、Apple M6、メモリ32GBのMacで確認しました。ほかのApple Silicon搭載Macでの動作や、対応するmacOSの下限は未確認です。
+StoryMapEditor 1.10.0とStoryMapConverter 1.10.0をmacOS 27.2.1、Apple M6、メモリ32GBのMacで確認しました。ほかのApple Silicon搭載Macでの動作や、対応するmacOSの下限は未確認です。
 
 ### 作品の切り替えと上書き保護
 

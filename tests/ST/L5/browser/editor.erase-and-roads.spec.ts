@@ -15,12 +15,12 @@ import { saved, load, openPlan, eraser } from '../../../helpers/editor-workspace
 async function eraserMap({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(); for (let y = 8; y < 12; y++) for (let x = 8; x < 12; x++) { doc.paint[key(x, y)] = 'road'; doc.stairs[key(x, y)] = 'horizontal'; }
   doc.trackLines = [{ id: 'line', start: { X: 2, Y: 2, SX: 0, SY: 0 }, end: { X: 2, Y: 2, SX: 3, SY: 0 } }];
-  await load(page, doc); await eraser(page, ['tracks', 'stairs']); await page.locator('#map-canvas').click({ position: { x: 108, y: 108 } });
-  let result = await saved(page); expect(result.paint).toEqual(doc.paint); expect(result.trackLines).toEqual([]); expect(result.stairs).toEqual({});
+  await load(page, doc); await eraser(page, ['stairs']); await page.locator('#map-canvas').click({ position: { x: 108, y: 108 } });
+  let result = await saved(page); expect(result.paint).toEqual(doc.paint); expect(result.trackLines).toEqual(doc.trackLines); expect(result.stairs).toEqual({});
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect(await saved(page)).toEqual(doc);
-  await page.getByRole('button', { name: '選択', exact: true }).click(); await page.getByRole('button', { name: '消しゴム', exact: true }).click(); await expect(page.locator('[data-erase-target=tracks]').getByRole('switch')).toBeChecked(); await expect(page.locator('[data-erase-target=terrain]').getByRole('switch')).not.toBeChecked();
+  await page.getByRole('button', { name: '選択', exact: true }).click(); await page.getByRole('button', { name: '消しゴム', exact: true }).click(); await expect(page.locator('[data-erase-target=tracks]')).toHaveCount(0); await expect(page.locator('[data-erase-target=terrain]').getByRole('switch')).not.toBeChecked();
   await eraser(page, []); await page.locator('#map-canvas').click({ position: { x: 100, y: 100 } }); expect(await saved(page)).toEqual(doc);
-  await eraser(page, ['road', 'tracks', 'stairs']); await page.locator('#brush-size').fill('1'); await page.locator('#map-canvas').click({ position: { x: 100, y: 100 } }); result = await saved(page); expect(Object.keys(result.paint)).toHaveLength(15); expect(result.trackLines).toHaveLength(0); expect(Object.keys(result.stairs)).toHaveLength(15);
+  await eraser(page, ['road', 'stairs']); await page.locator('#brush-size').fill('1'); await page.locator('#map-canvas').click({ position: { x: 100, y: 100 } }); result = await saved(page); expect(Object.keys(result.paint)).toHaveLength(15); expect(result.trackLines).toHaveLength(1); expect(Object.keys(result.stairs)).toHaveLength(15);
   await page.screenshot({ path: pngPath('region-eraser.png') });
 }
 

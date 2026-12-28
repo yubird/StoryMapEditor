@@ -7,7 +7,7 @@
 | 項目名 | 型 | 必須 | 意味・制約 |
 | --- | --- | --- | --- |
 | `diagram` | object | 必須 | 表示中の作品の `workId` と `mode: "world"`。 |
-| `stops` | array | 任意 | 出発、経由、到着の順に2〜12地点。省略すると画面の探索状態を読む。 |
+| `stops` | array | 任意 | 出発、経由、到着の順に2〜32地点。省略すると画面の探索状態を読む。 |
 | `offset` | integer | 任意 | 区間一覧の開始位置。0始まり、既定0。 |
 | `limit` | integer | 任意 | 1ページの区間数。1〜100、既定30。 |
 
@@ -27,7 +27,7 @@
 
 ## 設定ルートの区間と時間
 
-`get_world_route` と [get_region_route](mcp.get-region-route.md) は、地点の指定順を守り、距離を優先して探索する。移動手段と速度比率は行程の選択には使わない。設定ルート間の乗り換えは共有頂点に限る。座標指定では最も近い線を採用し、等距離なら描画順で後の線を選ぶ。出発・到着・経由地点で採用したルートIDを探索に渡すため、交差した線分の途中や片側だけの頂点では乗り換えられない。[探索と計測の仕様](../../L5/editor.route-search.md)
+`get_world_route` は、地点の指定順を守り、距離を優先して探索する。移動手段と速度比率は行程の選択には使わない。地域での時間優先と軌道の条件は [get_region_route](mcp.get-region-route.md) を参照する。設定ルート間の乗り換えは共有頂点に限る。座標指定では最も近い線を採用し、等距離なら描画順で後の線を選ぶ。出発・到着・経由地点で採用したルートIDを探索に渡すため、交差した線分の途中や片側だけの頂点では乗り換えられない。[探索と計測の仕様](../../L5/editor.route-search.md)
 
 - `kind: "route"` は同じ `routeId` と進行方向 `direction`（始点からは `forward`、逆は `reverse`）が続く部分をまとめる。`from`・`to`、実際に通る順の折れ線 `path`、区間長 `distanceMeters` を返す。`fromVertexIndex`・`toVertexIndex` は元のルートの始点を0とした頂点番号で、線分の途中なら `null`。
 - `travelModeId` と `speedPercent` はルートに保存した手段のIDと速度比率。`travelMode` は `id`・`name`・`instant`（真偽値）・`speeds`（低速・標準・高速の順の3値、km/h）を返す。[get_place](mcp.get-place.md) の設定ルートも同じ構造を使う。

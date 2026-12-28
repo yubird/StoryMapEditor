@@ -44,3 +44,27 @@ async function floorWorkflow({page}:{page:Page}):Promise<void>{
 }
 test('地域のShift列選択・外周切詰め・キャンセル・Undo/Redo',mapWorkflow);
 test('間取りのShift行列選択と一括削除',floorWorkflow);
+
+test('駅・線路を含む外周は確認画面を出さずに削除を拒否し履歴を増やさない',
+  /** 端の駅と線路は別々の範囲に置いて調べる。@param fixture 画面 @returns 完了 */
+  async({page})=>{
+    const {point}=await import('../../../../src/utils/grid.ts');
+    const doc=createDocument(20,20);
+    addFacility(doc,0,6,'station').name='西駅';
+    doc.trackLines=[{id:crypto.randomUUID(),start:point(74,4,4),end:point(78,4,4)}];
+    doc.paint['0,0']='water';
+    await load(page,doc);
+    for(const [start,end,message] of [[0,1,'駅「西駅」'],[18,19,'線路']] as const){
+      await header(page,'x',start);
+      await header(page,'x',end,true);
+      await page.keyboard.press('Delete');
+      await expect(page.locator('#toast')).toContainText(message+'があるため');
+      await expect(page.locator('dialog:modal')).toHaveCount(0);
+      await expect(page.locator('#undo').getByRole('button')).toBeDisabled();
+    }
+    const after=await saved(page);
+    expect(after.cols).toBe(20);
+    expect(after.trackLines).toEqual(doc.trackLines);
+    expect(after.facilities[0].name).toBe('西駅');
+    expect(after.paint).toEqual(doc.paint);
+  });

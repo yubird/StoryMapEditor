@@ -46,6 +46,8 @@ import {
 import { cell, columnName, key, position } from '../../utils/grid.ts';
 import { facilityCells } from '../map/document.ts';
 
+const HIGHLIGHTED_STATION_COLOR = '#41e2ff';
+
 /**
  * セル集合の外周を描く。
  * @param ctx 描画先
@@ -419,6 +421,7 @@ export function drawGrid(
  * @param selectedTunnelId 選択中の地域トンネルID
  * @param filter 薄く表示する種類
  * @param draft 編集用の下書き
+ * @param highlightedStations 軌道ルート上の駅と入力候補
  * @returns なし
  */
 export function drawDocument(
@@ -433,6 +436,7 @@ export function drawDocument(
   selectedTunnelId?: string,
   filter?: ReadonlySet<string>,
   draft?: DraftLayer,
+  highlightedStations?: ReadonlySet<string>,
 ): void {
   const content = typeof display === 'boolean' ? undefined : display;
   const grid = content?.includeGrid ?? display === true;
@@ -446,6 +450,18 @@ export function drawDocument(
   }
   if (display === true && scale < 2 && !hiddenShapeId) {
     drawOverview(ctx, doc, scale, ox, oy, filter);
+    if (highlightedStations?.size) {
+      // 駅の候補が変わるたびに概観のキャッシュを作り直さない。
+      const facilities = doc.facilities.filter(
+        /**
+         * 強調する駅だけを概観に重ねる。
+         * @param item 施設または駅
+         * @returns 強調対象か
+         */
+        item => highlightedStations.has(item.id),
+      );
+      drawPlacedAssets(ctx, { division: doc.division, facilities }, scale, ox, oy, true, filter, highlightedStations);
+    }
     drawMarkers();
     return;
   }
@@ -487,7 +503,16 @@ export function drawDocument(
   ctx.globalAlpha = alpha * (filter?.has('track') ? filteredOpacity : 1);
   drawTrackLines(ctx, doc, scale, ox, oy);
   ctx.globalAlpha = alpha;
-  drawPlacedAssets(ctx, hiddenShapeId ? { ...visible, facilities } : visible, scale, ox, oy, false, filter);
+  drawPlacedAssets(
+    ctx,
+    hiddenShapeId ? { ...visible, facilities } : visible,
+    scale,
+    ox,
+    oy,
+    false,
+    filter,
+    highlightedStations,
+  );
   if (grid) {
     drawGrid(ctx, doc, scale, ox, oy);
   }
@@ -654,6 +679,7 @@ function facilityOpacity(item: Facility, filter?: ReadonlySet<string>): number {
  * @param oy 縦原点
  * @param overview 概観用の細線で描くか
  * @param filter 対象外の種類
+ * @param highlightedStations 軌道ルート上の駅と入力候補
  * @returns なし
  */
 export function drawPlacedAssets(
@@ -664,6 +690,7 @@ export function drawPlacedAssets(
   oy: number,
   overview = false,
   filter?: ReadonlySet<string>,
+  highlightedStations?: ReadonlySet<string>,
 ): void {
   const step = gridPixels(scale, doc.division);
   const alpha = ctx.globalAlpha;
@@ -673,7 +700,12 @@ export function drawPlacedAssets(
     ctx.save();
     ctx.translate(ox + origin.x * step, oy + origin.y * step);
     ctx.scale(step, step);
-    ctx.fillStyle = facility.fillColor ?? (facility.kind === 'station' ? STATION_COLOR : '#fff');
+    const highlighted = facility.kind === 'station' && highlightedStations?.has(facility.id);
+    ctx.fillStyle = highlighted
+      ? HIGHLIGHTED_STATION_COLOR
+      : facility.kind === 'station'
+        ? STATION_COLOR
+        : (facility.fillColor ?? '#fff');
     ctx.fill(overview ? shapePaths(facility.cells).fill : facilityFillPath(facility.cells, step));
     ctx.restore();
     if (facility.kind === 'station' && doc.tracks) {
@@ -685,7 +717,11 @@ export function drawPlacedAssets(
       }
       drawTracks(ctx, { division: doc.division, tracks, paint: doc.paint ?? {} }, scale, ox, oy, true);
     }
-    drawFacilityOutline(ctx, facility, step, ox + origin.x * step, oy + origin.y * step, overview);
+    if (highlighted) {
+      outlineShape(ctx, facility, doc.division, step, ox, oy, overview ? HIGHLIGHTED_STATION_COLOR : '#00546c');
+    } else {
+      drawFacilityOutline(ctx, facility, step, ox + origin.x * step, oy + origin.y * step, overview);
+    }
   }
   ctx.globalAlpha = alpha;
 }

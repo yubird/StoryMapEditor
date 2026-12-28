@@ -1,18 +1,23 @@
+/**
+ * @file 移動手段と通常ルートの保存項目を検証する。
+ * @see [関連仕様](../../../docs/specs/L1/io.package-file.md)
+ */
+import { supportsRailRoutes, TILED_WORK_FORMAT, type PackageFormat } from '../persistence/package-format.ts';
 import { matchesWorldPoint } from '../world/position.ts';
 import { validateUserPresetCount } from '../../models/presets.ts';
 import type { MapDrawing } from '../../models/map.ts';
 import type { WorldState } from '../world/editing.ts';
+import { syncRouteEntrances } from './station-entrances.ts';
 import { routeIssue } from './geometry.ts';
 import { isPresetSpeed, isSpeedRatio, walking, type TravelMode, type LineRoute, type RoutePoint } from './network.ts';
-
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+import { uuid } from '../persistence/map-values.ts';
 
 /**
  * 配列やnullを除外し保存オブジェクトを得る。
  * @param value 保存項目
  * @returns オブジェクト
  */
-function record(value: unknown): Record<string, unknown> {
+export function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error('移動手段またはルートの保存項目が不正です。');
   }
@@ -20,11 +25,41 @@ function record(value: unknown): Record<string, unknown> {
 }
 
 /**
+ * 旧形式の地域を未展開のまま変換・再保存する前に新しい参照の混入を拒否する。
+ * @param drawing 地域の描画データ
+ * @returns なし
+ */
+export function checkLegacyRoutes(drawing: Record<string, unknown>): void {
+  if ('railRoutes' in drawing) {
+    throw new Error('この保存形式では軌道ルートを使用できません。');
+  }
+  if (Array.isArray(drawing.facilities)) {
+    for (const facility of drawing.facilities) {
+      for (const entrance of facility.entrances ?? []) {
+        if (entrance.id !== undefined) {
+          throw new Error('この保存形式では駅の出入り口IDを使用できません。');
+        }
+      }
+    }
+  }
+  if (Array.isArray(drawing.routes)) {
+    for (const route of drawing.routes) {
+      for (const point of route.points ?? []) {
+        if (point.stationEntrance !== undefined) {
+          throw new Error('この保存形式ではルートに駅の出入り口を指定できません。');
+        }
+      }
+    }
+  }
+}
+
+/**
  * 作品の追加手段を検証しアプリの標準に続ける。
  * @param value 作品のプリセットファイル
+ * @param format 元の作品形式
  * @returns 表示順の一覧
  */
-export function readTravelPresets(value: unknown): TravelMode[] {
+export function readTravelPresets(value: unknown, format: PackageFormat = TILED_WORK_FORMAT): TravelMode[] {
   const { presets } = record(value);
   const ids = new Set<string>();
   if (!Array.isArray(presets)) {
@@ -33,7 +68,10 @@ export function readTravelPresets(value: unknown): TravelMode[] {
   validateUserPresetCount(presets.length, '移動手段');
   const modes = [structuredClone(walking)];
   for (const raw of presets) {
-    const { id, name, instant, speeds } = record(raw);
+    const { id, name, instant, speeds, railEligible } = record(raw);
+    if (railEligible !== undefined && (!supportsRailRoutes(format) || typeof railEligible !== 'boolean')) {
+      throw new Error('移動手段の軌道用設定が不正です。');
+    }
     if (typeof id !== 'string' || !uuid.test(id) || ids.has(id)) {
       throw new Error('移動手段のIDが不正または重複しています。');
     }
@@ -54,7 +92,7 @@ export function readTravelPresets(value: unknown): TravelMode[] {
       previous = speed;
     }
     ids.add(id);
-    modes.push({ id, name, instant, speeds: [...speeds] });
+    modes.push({ id, name, instant, ...(railEligible === undefined ? {} : { railEligible }), speeds: [...speeds] });
   }
   return modes;
 }
@@ -79,6 +117,7 @@ export function saveTravelPresets(modes: TravelMode[]) {
  * @param doc 対象図面
  * @param modes 作品の移動手段
  * @param world ワールドの場合の接続先
+ * @param allowStations 地域で駅の横断と出入り口への接続を受理するか
  * @returns 検証済みルート
  */
 export function readRoutes(
@@ -86,23 +125,28 @@ export function readRoutes(
   doc: MapDrawing,
   modes: readonly TravelMode[],
   world?: Pick<WorldState, 'regions' | 'landmarks'>,
+  allowStations = false,
 ): LineRoute[] {
   if (!Array.isArray(value)) {
     throw new Error('ルート一覧が不正です。');
   }
   const ids = new Set<string>();
-  const available = new Set<string>();
+  const available = new Map<string, TravelMode>();
   const routes: LineRoute[] = [];
   for (const mode of modes) {
-    available.add(mode.id);
+    available.set(mode.id, mode);
   }
   for (const raw of value) {
     const { id, points, travelModeId, speedPercent } = record(raw);
     if (typeof id !== 'string' || !uuid.test(id) || ids.has(id)) {
       throw new Error('ルートのIDが不正または重複しています。');
     }
-    if (typeof travelModeId !== 'string' || !available.has(travelModeId)) {
+    const mode = typeof travelModeId === 'string' ? available.get(travelModeId) : undefined;
+    if (!mode) {
       throw new Error('ルートの移動手段が見つかりません。');
+    }
+    if (mode.railEligible) {
+      throw new Error('通常ルートに軌道用の移動手段は設定できません。');
     }
     if (!isSpeedRatio(speedPercent)) {
       throw new Error('ルートの速度比率が不正です。');
@@ -113,7 +157,7 @@ export function readRoutes(
     ids.add(id);
     const vertices: RoutePoint[] = [];
     for (const item of points) {
-      const { x, y, regionId, landmarkId } = record(item);
+      const { x, y, regionId, landmarkId, stationEntrance } = record(item);
       if (
         typeof x !== 'number' ||
         !Number.isFinite(x) ||
@@ -127,6 +171,20 @@ export function readRoutes(
         throw new Error('ルートの頂点が図面の範囲外です。');
       }
       const point: RoutePoint = { x, y };
+      if (stationEntrance !== undefined) {
+        const { stationId, entranceId } = record(stationEntrance);
+        if (
+          world ||
+          !allowStations ||
+          typeof stationId !== 'string' ||
+          !stationId ||
+          typeof entranceId !== 'string' ||
+          !uuid.test(entranceId)
+        ) {
+          throw new Error('ルートの駅の出入り口指定が不正です。');
+        }
+        point.stationEntrance = { stationId, entranceId };
+      }
       if (regionId !== undefined || landmarkId !== undefined) {
         if (!world || (regionId !== undefined && landmarkId !== undefined)) {
           throw new Error('ルートの接続先が不正です。');
@@ -160,9 +218,12 @@ export function readRoutes(
       }
       vertices.push(point);
     }
-    routes.push({ id, points: vertices, travelModeId, speedPercent });
+    routes.push({ id, points: vertices, travelModeId: mode.id, speedPercent });
   }
-  const error = routeIssue(routes, doc);
+  if (allowStations) {
+    syncRouteEntrances(doc, routes, true);
+  }
+  const error = routeIssue(routes, doc, allowStations);
   if (error) {
     throw new Error(error);
   }

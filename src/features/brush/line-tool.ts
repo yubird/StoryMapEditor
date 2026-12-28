@@ -1,4 +1,8 @@
-import WaButtonGroup from '@awesome.me/webawesome/dist/components/button-group/button-group.js';
+/**
+ * @file 図面と形状編集の描き方メニュー、ブラシの入力とプレビューを管理する。
+ * @see [ブラシとカラーパレット](../../../docs/specs/L5/editor.brush-fill-and-palettes.md)
+ */
+import { ToolChoiceMenu } from '../../components/tool-choice-menu.ts';
 import { outline } from '../canvas/render.ts';
 import { CANVAS_METRICS } from '../canvas/metrics.ts';
 import { brushPointer } from './replay.ts';
@@ -53,7 +57,6 @@ export class BrushLineTool {
   private palette: HTMLElement;
   private shapePen: HTMLElement;
   private drag: { pointer: number; last: Cell } | null = null;
-  private menuTrigger: HTMLElement | null = null;
   private context: () => LineBrushContext | null;
   private pending: { key: string; start: Cell; end: Cell; shift: boolean } | null = null;
   private hover: PointerEvent | null = null;
@@ -64,7 +67,8 @@ export class BrushLineTool {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private held: HTMLButtonElement | null = null;
   private suppressed: HTMLButtonElement | null = null;
-  private readonly menu = new WaButtonGroup();
+  private readonly choices = new ToolChoiceMenu('ブラシの描き方');
+  private readonly menu = this.choices.group;
 
   /**
    * イベントを登録する。
@@ -111,13 +115,6 @@ export class BrushLineTool {
     const overlays = canvas.closest('.map-area')!.querySelector('.canvas-tool-overlays')!;
     overlays.querySelector('.floating-controls')!.append(this.shapePen);
     overlays.prepend(this.palette);
-    this.menu.className = 'brush-mode-menu';
-    this.menu.orientation = 'vertical';
-    this.menu.disableRole = true;
-    this.menu.setAttribute('role', 'menu');
-    this.menu.setAttribute('aria-label', 'ブラシの描き方');
-    this.menu.hidden = true;
-    document.body.append(this.menu);
     document.addEventListener('pointerdown', this.hold.bind(this), { capture: true, signal: this.events.signal });
     document.addEventListener('pointerup', this.release.bind(this), { capture: true, signal: this.events.signal });
     document.addEventListener('pointercancel', this.cancelHold.bind(this), {
@@ -149,7 +146,6 @@ export class BrushLineTool {
       if (!this.eligible(button)) {
         continue;
       }
-      button.dataset.brushMenu = '';
       button.setAttribute('aria-haspopup', 'menu');
     }
   }
@@ -531,54 +527,11 @@ export class BrushLineTool {
     if (context.rectangle) {
       modes.push('rectangle');
     }
-    this.menu.replaceChildren();
-    const current = this.mode(context);
-    const options = [];
-    for (const mode of modes) {
-      const { label, icon } = BRUSH_MODES[mode];
-      const option = themedButton(label);
-      option.innerHTML = icon;
-      option.append(label);
-      const glyph = option.querySelector('svg')!;
-      glyph.setAttribute('slot', 'start');
-      glyph.setAttribute('aria-hidden', 'true');
-      option.dataset.brushMode = mode;
-      const checked = String(current === mode);
-      option.setAttribute('aria-checked', checked);
-      this.menu.append(option);
-      options.push(
-        option.updateComplete.then(
-          /**
-           * シャドウDOMの実ボタンにメニュー内の役割を設定する。
-           * @param なし
-           * @returns なし
-           */
-          () => {
-            option.button.setAttribute('role', 'menuitemradio');
-            option.button.setAttribute('aria-checked', checked);
-          },
-        ),
-      );
+    const items = [];
+    for (const id of modes) {
+      items.push({ id, ...BRUSH_MODES[id] });
     }
-    this.menuTrigger = button;
-    this.menu.hidden = false;
-    const selected = this.menu.querySelector<HTMLElement>('[aria-checked=true]')!;
-    void Promise.all(options).then(
-      /**
-       * ボタン描画後の寸法で位置を決め、現在の描き方にフォーカスする。
-       * @param なし
-       * @returns なし
-       */
-      () => {
-        if (this.menu.hidden || !this.menu.contains(selected)) {
-          return;
-        }
-        const rect = button.getBoundingClientRect();
-        this.menu.style.left = `${Math.min(rect.right + 4, window.innerWidth - this.menu.offsetWidth)}px`;
-        this.menu.style.top = `${Math.max(0, Math.min(rect.top, window.innerHeight - this.menu.offsetHeight))}px`;
-        selected.focus();
-      },
-    );
+    void this.choices.open(button, items, this.mode(context), 'brushMode');
     return true;
   }
   /**
@@ -604,9 +557,7 @@ export class BrushLineTool {
       this.pen.cancel();
       document.dispatchEvent(new Event('pen-brush-change'));
       this.pending = null;
-      this.menu.hidden = true;
-      this.menuTrigger?.focus();
-      ToolTooltip.shared().hide();
+      this.choices.close();
       event.stopImmediatePropagation();
       this.refresh();
       return;
@@ -648,23 +599,7 @@ export class BrushLineTool {
     ) {
       return;
     }
-    if (!this.menu.hidden && (this.menu.contains(target) || event.key === 'Escape')) {
-      if (event.key === 'Escape') {
-        this.menu.hidden = true;
-        this.menuTrigger?.focus();
-      } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        const buttons = Array.from(this.menu.querySelectorAll('wa-button'));
-        const index = buttons.indexOf(target as (typeof buttons)[number]);
-        buttons[(index + (event.key === 'ArrowDown' ? 1 : buttons.length - 1)) % buttons.length]?.focus();
-      } else if (event.key === 'Tab') {
-        this.menu.hidden = true;
-        this.menuTrigger?.focus();
-        return;
-      } else {
-        return;
-      }
-      event.preventDefault();
-      event.stopImmediatePropagation();
+    if (this.choices.key(event)) {
       return;
     }
     const button = target.closest<HTMLButtonElement>('button, wa-button');

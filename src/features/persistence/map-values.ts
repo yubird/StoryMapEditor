@@ -1,6 +1,8 @@
 import type { CellKey, GridPoint, MapDocument } from '../../models/map.ts';
 import { cell } from '../../utils/grid.ts';
 
+export const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
 /**
  * 値を整数範囲で検証する。
  * @param value 値

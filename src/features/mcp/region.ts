@@ -8,9 +8,15 @@ import type { RegionWalk } from '../map/route-path.ts';
 import type { RegionRoute } from '../map/route.ts';
 import type { TrackSurface } from '../track/model.ts';
 
-export type Stop = Cell | { facilityId: string; entrance?: number } | { regionId: string } | { landmarkId: string };
+export type Stop =
+  | Cell
+  | { stationId: string }
+  | { facilityId: string; entrance?: number }
+  | { regionId: string }
+  | { landmarkId: string };
 export interface RegionArgs {
   stops?: Stop[];
+  priority?: 'distance' | 'time';
   point?: Cell;
   area?: Bounds;
   limit?: number;
@@ -19,8 +25,17 @@ export interface RegionArgs {
 export interface RegionRequest {
   name: string;
   args: RegionArgs;
-  surface: TrackSurface & RouteBook & { cellMeters: number; facilities: Facility[] };
-  current: { stops: CellKey[]; walk: RegionWalk | null; busy: boolean; warning: string; active: boolean };
+  surface: TrackSurface &
+    RouteBook & { cellMeters: number; facilities: Facility[]; railRoutes?: MapDocument['railRoutes'] };
+  current: {
+    priority?: RegionArgs['priority'];
+    stopStationIds?: (string | undefined)[];
+    stops: CellKey[];
+    walk: RegionWalk | null;
+    busy: boolean;
+    warning: string;
+    active: boolean;
+  };
 }
 export type RegionMessage = { request: RegionRequest } | { paint: MapDocument['paint'] } | { finish: true };
 
@@ -47,6 +62,9 @@ export async function readRouteOrLayers(
   }
   const needed = new Set<string>();
   for (const stop of args.stops ?? []) {
+    if ('stationId' in stop) {
+      needed.add(stop.stationId);
+    }
     if ('facilityId' in stop) {
       needed.add(stop.facilityId);
     }
@@ -69,6 +87,7 @@ export async function readRouteOrLayers(
     }
   }
   const surface = {
+    railRoutes: (doc as MapDocument).railRoutes,
     routes: doc.routes ?? [],
     modes: route.book?.modes ?? [],
     cols: doc.cols,
@@ -82,7 +101,15 @@ export async function readRouteOrLayers(
   const current =
     args.stops || args.point || args.area
       ? { stops: [], walk: null, busy: false, warning: '', active: false }
-      : { stops: route.stops, walk: route.walk, busy: route.busy, warning: route.warning, active };
+      : {
+          priority: route.priority,
+          stopStationIds: route.stopStationIds,
+          stops: route.stops,
+          walk: route.walk,
+          busy: route.busy,
+          warning: route.warning,
+          active,
+        };
   const worker = new Worker(new URL('./region.worker.ts', import.meta.url), { type: 'module' });
   let next: ReturnType<typeof setTimeout> | undefined;
   try {

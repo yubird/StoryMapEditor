@@ -1,3 +1,7 @@
+/**
+ * @file 地域と間取りの線路・トンネルの編集操作を処理する。
+ * @see [地域・間取りの線路編集](../../docs/specs/L5/editor.track-lines.md)
+ */
 import type { InputDialog } from '../components/dialog.ts';
 import { inspectorSelection } from '../components/inspector-details.ts';
 import { CANVAS_METRICS, canvasToGrid } from '../features/canvas/metrics.ts';
@@ -7,6 +11,8 @@ import { editSnapshot } from '../features/history/edit-snapshot.ts';
 import { nameSettingsFields } from '../features/labels/settings-fields.ts';
 import { selectedWriting } from '../features/labels/writing.ts';
 import { MIN_FONT_SIZE } from '../features/labels/defaults.ts';
+import { hitTrack } from '../features/track/geometry.ts';
+import { repairTrackEnds } from '../features/track/reconnect.ts';
 import { TrackEditor } from '../features/track/editor.ts';
 import type { TrackSegment, TrackSurface } from '../features/track/model.ts';
 import { validateTrackLines } from '../features/track/persistence.ts';
@@ -41,7 +47,7 @@ interface RailToolHost {
   actionButton(parent: HTMLElement, action: string, text: string, disabled?: boolean): void;
   clearSelection(): void;
   restoreDocument(doc: MapDocument): void;
-  commit(before: MapDocument): void;
+  commit(before: MapDocument, trackId?: string): void;
   update(): void;
   requestRender(): void;
   message(message: string, error?: boolean): void;
@@ -489,6 +495,17 @@ export class RailTools {
     inspectorSelection(element('#selection-info'), '線路');
     const actions = element('#selection-actions');
     actions.replaceChildren();
+    this.trackActions(actions);
+  }
+  /**
+   * 選択中の線路に対する操作を右ペインと文脈メニューに配置する。
+   * @param actions 操作の表示先
+   * @returns なし
+   */
+  trackActions(actions: HTMLElement): void {
+    if (!this.host.floorplan.plan() && this.host.tool === 'select') {
+      this.host.actionButton(actions, 'track-edit', '線路を編集');
+    }
     this.host.actionButton(actions, 'track-delete', '線路を削除');
   }
   /**
@@ -555,6 +572,67 @@ export class RailTools {
     return true;
   }
   /**
+   * 伸縮を開始せず線路だけを選択する。
+   * @param event ポインタ
+   * @returns 線路が見つかったか
+   */
+  selectTrack(event: MouseEvent): boolean {
+    const line = this.targetTrack(event);
+    this.trackEditor.selected = line?.id ?? null;
+    if (!line) {
+      return false;
+    }
+    this.host.clearSelection();
+    this.host.canvas.focus();
+    return true;
+  }
+  /**
+   * 右クリックと消去候補・削除で同じ線分を特定し、定規と図面外を除く。
+   * @param event ポインタ位置
+   * @returns 対象の線分
+   */
+  private targetTrack(event: MouseEvent): TrackSegment | undefined {
+    const surface = this.trackSurface();
+    const rect = this.host.canvas.getBoundingClientRect();
+    const at = this.trackPointer(event);
+    if (
+      event.clientX - rect.left < CANVAS_METRICS.rulerPx ||
+      event.clientY - rect.top < CANVAS_METRICS.rulerPx ||
+      at.x < 0 ||
+      at.y < 0 ||
+      at.x >= surface.cols * surface.division ||
+      at.y >= surface.rows * surface.division
+    ) {
+      return;
+    }
+    return hitTrack(surface, at, Math.min(0.45, 6 / (this.host.scale() / surface.division)));
+  }
+  /**
+   * 消去対象が変わったときだけ赤い予告線を更新する。
+   * @param event ポインタ位置
+   * @returns なし
+   */
+  previewErase(event: PointerEvent): void {
+    const id = this.targetTrack(event)?.id ?? null;
+    if (this.trackEditor.eraseCandidate !== id) {
+      this.trackEditor.eraseCandidate = id;
+      this.host.requestRender();
+    }
+  }
+  /**
+   * クリックした線分だけを下書きから削除する。
+   * @param event ポインタ位置
+   * @returns なし
+   */
+  eraseTrack(event: PointerEvent): void {
+    this.host.canvas.focus();
+    const line = this.targetTrack(event);
+    if (line) {
+      this.trackEditor.selected = line.id;
+      this.deleteTrack();
+    }
+  }
+  /**
    * 線路の伸縮または仮線を更新する。
    * @param event ポインタ
    * @returns 操作中か
@@ -605,15 +683,21 @@ export class RailTools {
   applyTrackCandidates(candidates: TrackSegment[]): boolean {
     const before = editSnapshot(this.host.doc, this.host.floorplan.activeId ?? undefined);
     try {
+      const surface = this.trackSurface();
+      const edited = new Set<string>();
       for (const candidate of candidates) {
-        this.trackEditor.apply(this.trackSurface(), candidate);
+        this.trackEditor.apply(surface, candidate);
+        edited.add(candidate.id);
       }
-      validateTrackLines(this.trackSurface());
+      if (surface === this.host.doc) {
+        repairTrackEnds(surface, edited);
+      }
+      validateTrackLines(surface);
       const root = this.host.floorplan.facility()?.floorplan;
       if (root) {
         validateLevels(root);
       }
-      this.host.commit(before);
+      this.host.commit(before, candidates[0]?.id);
       return true;
     } catch (error) {
       this.host.restoreDocument(before);
@@ -629,9 +713,13 @@ export class RailTools {
    * @returns なし
    */
   deleteTrack(): void {
+    const selected = this.trackEditor.selected;
+    if (!selected || this.trackEditor.editing) {
+      return;
+    }
     const before = editSnapshot(this.host.doc, this.host.floorplan.activeId ?? undefined);
     if (this.trackEditor.remove(this.trackSurface())) {
-      this.host.commit(before);
+      this.host.commit(before, selected);
     }
   }
 

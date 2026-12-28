@@ -58,3 +58,26 @@ test('外周の内容削除と残る座標・間取りの保持',cropLeft);
 test('行列の一括削除失敗は文書を変更しない',atomicMap);
 test('外周の施設削除と中間の空白削除',emptyAndWhole);
 test('間取りの複数列削除は原子的',atomicFloor);
+
+test('端の範囲に含まれる駅・線路を一部でも失う場合は地形も施設も削除しない',
+  /** 駅と線路の全体・一部、境界外の線路、移動後の再試行を検証する。@param なし @returns なし */
+  ()=>{
+    for(const kind of ['station','track']){
+      for(const crossing of [false,true]){
+        const doc=createDocument(24,24);
+        doc.paint['0,0']='water';
+        addFacility(doc,1,1);
+        if(kind==='station')addFacility(doc,3,8,'station').cells.push(crossing?'4,0':'1,0');
+        else doc.trackLines=[{id:'rail',start:point(2,2,4),end:point(crossing?16:15,2,4)}];
+        const before=structuredClone(doc);
+        assert.throws(/** 内容ごと削除を指定する。@param なし @returns なし */ ()=>deleteMapLines(doc,'x',0,3,true),kind==='station'?/駅/:/線路/);
+        assert.deepEqual(doc,before);
+        if(kind==='station')doc.facilities[1].origin.X=4;
+        else doc.trackLines=[{id:'rail',start:point(16,2,4),end:point(18,2,4)}];
+        deleteMapLines(doc,'x',0,3,true);
+        assert.equal(doc.cols,20);
+        assert.equal(doc.facilities.length,kind==='station'?1:0);
+        assert.equal(doc.trackLines!.length,kind==='station'?0:1);
+      }
+    }
+  });

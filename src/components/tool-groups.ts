@@ -3,7 +3,7 @@
  * @see [モード一覧](../../docs/specs/L4/ui.modes.md)
  */
 import { FLOOR_MATERIALS } from '../features/floorplan/model.ts';
-import { PAINTS, STATION_COLOR, TRACK_COLOR, type Paint } from '../models/map.ts';
+import { PAINTS, type Paint } from '../models/map.ts';
 import type { EditorButton } from './themed-button.ts';
 
 type ToolPaletteMode = 'world' | 'region' | 'floorplan';
@@ -24,7 +24,6 @@ interface PaletteTool {
   label: string;
   modes: readonly ToolPaletteMode[];
   action?: string;
-  color?: string;
   draggable?: boolean;
   floor?: 'ground' | 'basement' | 'above-ground';
   requiresFloor?: boolean;
@@ -45,13 +44,13 @@ const states: Record<ToolPaletteState, { mode: ToolPaletteMode; disabled?: boole
 };
 
 /**
- * 地形の名前と色を使うパレット項目を作る。
+ * 地形の名前を使うパレット項目を作る。
  * @param id 地形
  * @param modes 掲載する図面
  * @returns ツール定義
  */
 function terrain(id: Paint, modes: readonly ToolPaletteMode[]): PaletteTool {
-  return { id, label: PAINTS[id].name, modes, color: PAINTS[id].color, floor: 'ground' };
+  return { id, label: PAINTS[id].name, modes, floor: 'ground' };
 }
 
 const groups: readonly [string, readonly PaletteTool[]][] = [
@@ -81,9 +80,9 @@ const groups: readonly [string, readonly PaletteTool[]][] = [
     [
       terrain('road', local),
       terrain('street', local),
-      { id: 'track', label: '線路', modes: local, color: TRACK_COLOR, floor: 'ground' },
       { id: 'stairs', label: '段差', modes: local, floor: 'ground' },
-      { id: 'station', label: '駅', modes: local, color: STATION_COLOR, draggable: true, floor: 'ground' },
+      { id: 'track', label: '線路', modes: local, floor: 'ground' },
+      { id: 'station', label: '駅', modes: local, draggable: true, floor: 'ground' },
       { id: 'tunnel', label: 'トンネル', modes: ['region'] },
       { id: 'set-route', label: 'ルート設定', modes: ['world', 'region'] },
       { id: 'route', label: 'ルート探索', modes: ['world', 'region'] },
@@ -110,7 +109,7 @@ const groups: readonly [string, readonly PaletteTool[]][] = [
     '床材',
     Object.entries(FLOOR_MATERIALS).map(
       /**
-       * 床材の名前と色を使う。
+       * 床材の名前を使う。
        * @param entry 床材の定義
        * @returns ツール定義
        */
@@ -118,7 +117,6 @@ const groups: readonly [string, readonly PaletteTool[]][] = [
         id: `floor-${id}`,
         label: material.name,
         modes: plan,
-        color: material.color,
       }),
     ),
   ],
@@ -213,12 +211,6 @@ export function mountToolPalette(root: HTMLElement, mode: ToolPaletteMode): void
         button.draggable = true;
         button.id = `${mode === 'floorplan' ? 'plan-' : ''}${tool.id}-palette`;
       }
-      if (tool.color) {
-        const swatch = document.createElement('span');
-        swatch.className = 'swatch';
-        swatch.style.background = tool.color;
-        button.append(swatch);
-      }
       button.append(tool.label);
       section.append(button);
     }
@@ -263,7 +255,7 @@ export function canUsePaletteTool(root: HTMLElement, button: HTMLElement, contex
 }
 
 /**
- * パレットの並びと色を保って全図面の選択対象を取り出す。
+ * パレットの並びを保って全図面の選択対象を取り出す。
  * @param なし
  * @returns グループと選択項目
  */

@@ -2,15 +2,19 @@ import type { Cell, CellKey } from '../../models/map.ts';
 import { cell, key } from '../../utils/grid.ts';
 
 export interface RoadCell extends Cell {
+  index: number;
   at: CellKey;
   group: number;
   /** costが属する経由区間。別区間の探索では無効。 */
   leg: number;
   cost: number;
+  /** 乗り直しを制限する直前の降車駅。 */
+  exited?: string;
 }
 
 /** 探索ごとの道路索引。密な地域は配列で引き、広く疎な地域では道路だけを保持する。 */
 export class RoadGrid {
+  readonly roads: Set<CellKey>;
   readonly cells = new Map<CellKey, RoadCell>();
   private readonly grid?: (RoadCell | undefined)[];
   readonly left: number;
@@ -25,13 +29,14 @@ export class RoadGrid {
    * @returns 道路索引
    */
   constructor(roads: Set<CellKey>) {
+    this.roads = roads;
     let left = Infinity;
     let right = -Infinity;
     let top = Infinity;
     let bottom = -Infinity;
     for (const at of roads) {
       const { x, y } = cell(at);
-      this.cells.set(at, { x, y, at, group: 0, leg: 0, cost: Infinity });
+      this.cells.set(at, { x, y, at, index: this.cells.size, group: 0, leg: 0, cost: Infinity });
       left = Math.min(left, x);
       right = Math.max(right, x);
       top = Math.min(top, y);
@@ -78,6 +83,35 @@ export class RoadGrid {
         add(this.get(x, y + 1));
       }
     }
+  }
+
+  /**
+   * 地域の再探索では全道路の座標と順序が一致したときだけ索引を使い、前回の費用を破棄する。
+   * @param coordinates 新しい探索の道路座標を横・縦の順に並べた列
+   * @returns 索引が再利用できるか
+   */
+  reuse(coordinates: Uint16Array): boolean {
+    if (coordinates.length !== this.cells.size * 2) {
+      return false;
+    }
+    for (const p of this.cells.values()) {
+      if (coordinates[p.index * 2] !== p.x || coordinates[p.index * 2 + 1] !== p.y) {
+        return false;
+      }
+      p.leg = 0;
+      p.cost = Infinity;
+      p.exited = undefined;
+    }
+    return true;
+  }
+
+  /**
+   * 座標から直接セルを引けるか確認する。
+   * @param なし
+   * @returns 密な索引の有無
+   */
+  get dense(): boolean {
+    return this.grid !== undefined;
   }
 
   /**

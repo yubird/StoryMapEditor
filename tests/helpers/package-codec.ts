@@ -1,3 +1,8 @@
+/**
+ * @file 試験用の地域・作品ファイルを組み立て、比較用モデルを読み戻す。
+ * @see [保存と読み込み](../../docs/specs/L1/io.package-file.md)
+ */
+import { writeRegionGraph } from '../../src/features/track/graph-file.ts';
 import type { WorldLandmark } from '../../src/features/world/landmarks.ts';
 import type { LineRoute, TravelMode } from '../../src/features/routing/network.ts';
 import { crc32, deflateSync } from 'node:zlib';
@@ -63,6 +68,12 @@ export function currentSampleFiles(files: TileFiles): TileFiles {
 export function upgradeFixtureFiles(files: TileFiles): TileFiles {
   const decoder = new TextDecoder(), encoder = new TextEncoder();
   for (const [path, bytes] of files) {
+    if (path.endsWith('/region.json')) {
+      const region = JSON.parse(decoder.decode(bytes));
+      writeRegionGraph(region);
+      files.set(path, encoder.encode(JSON.stringify(region)));
+      continue;
+    }
     if (path !== 'manifest.json' && !(path.startsWith('regions/') && path.includes('/floorplans/') && path.endsWith('.json'))) continue;
     const data = JSON.parse(decoder.decode(bytes));
     if (path === 'manifest.json') data.fileInfo.format = TILED_WORK_FORMAT;
@@ -128,6 +139,7 @@ export async function encodeFixture(source: string | Uint8Array, routing: {world
   region.drawingData.routes ??= [];
   checkWorkTunnels(region.drawingData.tunnels, true);
   await saveDrawingTiles(entries, regionPath, region.drawingData, region.mapInfo, 'region');
+  writeRegionGraph(region);
   write(regionPath + '/region.json', region);
   entries.set(regionPath + '/thumbnail.png', new Uint8Array(solidPng(raw.cols, raw.rows)));
   for (const planId of regionManifest.floorplans) {

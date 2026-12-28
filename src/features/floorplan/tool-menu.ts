@@ -1,3 +1,7 @@
+/**
+ * @file 間取りの選択と壁の副メニューを長押しまたはキーボードで操作する。
+ * @see [間取り編集](../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
 import { excluded } from '../selection-filter/model.ts';
 import { ToolTooltip } from '../../components/tool-tooltip.ts';
 
@@ -17,6 +21,7 @@ export class FloorplanToolMenu {
    */
   constructor(tool: string, name: string, options: readonly [string, string][]) {
     this.button = document.querySelector<HTMLElement>(`#plan-tools [data-plan-tool="${tool}"]`)!;
+    this.button.setAttribute('aria-haspopup', 'menu');
     this.menu.className = 'context';
     this.menu.hidden = true;
     this.menu.setAttribute('role', 'menu');
@@ -43,7 +48,7 @@ export class FloorplanToolMenu {
    * @returns なし
    */
   private press(event: PointerEvent): void {
-    if (event.button !== 0) {
+    if (event.button !== 0 || this.button.hasAttribute('disabled')) {
       return;
     }
     this.release();
@@ -62,19 +67,22 @@ export class FloorplanToolMenu {
 
   /**
    * ボタンの右側にメニューを開く。
-   * @param なし
+   * @param keyboard キーボード操作で項目にフォーカスするか
    * @returns なし
    */
-  private open(): void {
+  private open(keyboard = false): void {
     for (const option of this.menu.querySelectorAll('button')) {
       option.disabled = excluded.has(option.dataset.planTool!);
     }
     const rect = this.button.getBoundingClientRect();
     ToolTooltip.shared().hide();
-    this.suppressClick = true;
+    this.suppressClick = !keyboard;
     this.menu.style.left = `${rect.right + 4}px`;
     this.menu.style.top = `${Math.min(rect.top, window.innerHeight - 100)}px`;
     this.menu.hidden = false;
+    if (keyboard) {
+      this.menu.querySelector<HTMLButtonElement>('button:enabled')?.focus();
+    }
   }
 
   /**
@@ -92,24 +100,43 @@ export class FloorplanToolMenu {
       event.stopImmediatePropagation();
       return;
     }
-    if (button?.dataset.planTool || !this.menu.contains(target)) {
-      this.close();
+    this.close();
+    if (this.menu.contains(target)) {
+      this.button.focus();
+      ToolTooltip.shared().hide();
     }
   }
 
   /**
-   * Escapeでメニューを閉じる。
+   * 親ボタンから開き、有効な項目間の移動と親ボタンへの復帰を扱う。
    * @param event キー入力
    * @returns なし
    */
   private key(event: KeyboardEvent): void {
-    if (event.key !== 'Escape' || this.menu.hidden) {
+    const target = event.target as HTMLElement;
+    if (this.menu.hidden) {
+      if (target !== this.button || this.button.hasAttribute('disabled') || event.key !== 'ArrowDown') {
+        return;
+      }
+      this.release();
+      this.open(true);
+    } else if (event.key === 'Escape' || event.key === 'Tab') {
+      this.close();
+      this.button.focus();
+      ToolTooltip.shared().hide();
+      if (event.key === 'Tab') {
+        return;
+      }
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      const items = Array.from(this.menu.querySelectorAll<HTMLElement>('button:enabled'));
+      const index = items.indexOf(target);
+      const next = event.key === 'ArrowDown' ? (items[index + 1] ?? items[0]) : (items[index - 1] ?? items.at(-1));
+      next?.focus();
+    } else {
       return;
     }
     event.preventDefault();
     event.stopImmediatePropagation();
-    this.close();
-    this.button.focus();
   }
 
   /**

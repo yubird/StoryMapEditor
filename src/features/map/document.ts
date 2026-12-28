@@ -1,3 +1,7 @@
+/**
+ * @file 地域の初期状態、施設の作成と行列編集を扱う。
+ * @see [関連仕様](../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
 import { facilityCells } from '../placed-assets/facility-cells.ts';
 import { editDrawingGrid, extendDrawingGrid } from '../canvas/drawing-grid.ts';
 import { shiftComments } from '../comments/grid.ts';
@@ -8,7 +12,7 @@ import { DEFAULT_FONT_SIZE } from '../labels/defaults.ts';
 import { defaultPalettes } from '../palette/palette.ts';
 import { MAP_CELL_METERS, MAP_MIN_SIZE, MAP_MAX_SIZE, MAP_INITIAL_SIZE } from './limits.ts';
 import type { Landscape } from '../brush/environment.ts';
-import type { CellKey, Division, Edge, Facility, GridPoint, MapDocument } from '../../models/map.ts';
+import type { Cell, CellKey, Division, Edge, Facility, GridPoint, MapDocument } from '../../models/map.ts';
 import { bounds, cell, center, columnName, key, point, position, rectangle } from '../../utils/grid.ts';
 import { defaultEntrance, refreshEntrances } from '../placed-assets/entrances.ts';
 import { createPlacementCheck } from '../brush/tracks.ts';
@@ -192,7 +196,7 @@ function shiftDocument(doc: MapDocument, axis: 'x' | 'y', threshold: number, del
     }
     next[key(p.x, p.y)] = paint;
   }
-  shiftRoutes(doc, axis, threshold * doc.division, delta * doc.division);
+  shiftRegionRoutes(doc, axis, threshold * doc.division, delta * doc.division);
   doc.paint = next;
   shiftTrackLines(doc, axis, threshold, delta);
   shiftTunnels(doc, axis, threshold * doc.division, delta * doc.division);
@@ -407,4 +411,34 @@ export function resample(
     }
   }
   return result;
+}
+
+/**
+ * 通常ルートの頂点と軌道ルートの描画点を分割セル単位で移動する。
+ * @param doc 地域
+ * @param axis 移動軸
+ * @param threshold 移動開始座標
+ * @param delta 移動量
+ * @returns なし
+ */
+export function shiftRegionRoutes(doc: MapDocument, axis: 'x' | 'y', threshold: number, delta: number): void {
+  shiftRoutes(doc, axis, threshold, delta);
+  if (!doc.railRoutes?.length) {
+    return;
+  }
+  // 変更前の履歴と区間を共有する場合がある。隣の区間と共有する端点も移動は一度だけ。
+  doc.railRoutes = structuredClone(doc.railRoutes);
+  const moved = new Set<Cell>();
+  for (const route of doc.railRoutes) {
+    for (const leg of route.legs) {
+      for (const section of leg) {
+        for (const p of section.points) {
+          if (p[axis] >= threshold && !moved.has(p)) {
+            p[axis] += delta;
+            moved.add(p);
+          }
+        }
+      }
+    }
+  }
 }

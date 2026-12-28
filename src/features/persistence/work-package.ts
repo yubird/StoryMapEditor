@@ -12,7 +12,9 @@ import {
   type DraftImages,
 } from '../draft-images/model.ts';
 import type { WorldPosition } from '../world/position.ts';
-import { readRoutes, readTravelPresets, saveTravelPresets } from '../routing/persistence.ts';
+import { regionRouteReferences, restoreRegionGraph, writeRegionGraph } from '../track/graph-file.ts';
+import { readRailRoutes, saveRailRoutes } from '../routing/rail-persistence.ts';
+import { checkLegacyRoutes, readRoutes, readTravelPresets, saveTravelPresets } from '../routing/persistence.ts';
 import type { TravelMode, LineRoute } from '../routing/network.ts';
 import { checkWorkTunnels } from '../tunnel/persistence.ts';
 import { readLightPresets, saveLightPresets } from '../lights/persistence.ts';
@@ -21,6 +23,7 @@ import { isCompressedEntry, unpackEntry } from './work-compression.ts';
 import type { DrawingGrid } from '../canvas/drawing-grid.ts';
 import { createPackageZip, PackageZip } from './package-zip.ts';
 import {
+  supportsRailRoutes,
   isReadableWorkFormat,
   readPackageFormat,
   supportsDimensionSettings,
@@ -114,9 +117,9 @@ function requireWorkFormat(value: unknown): void {
   const guidance =
     format.formatVersion >= TILED_WORK_FORMAT.formatVersion
       ? '対応する新しいStoryMapEditorへ更新してください。'
-      : ['v12.0', 'v13.0', 'v13.1'].includes(label)
-        ? 'StoryMapConverterで変換してください。対応形式はv14.0・v14.1です。'
-        : '対応形式はv14.0・v14.1です。';
+      : ['v12.0', 'v13.0', 'v13.1', 'v14.0', 'v14.1'].includes(label)
+        ? 'StoryMapConverterで変換してください。対応形式はv15.0です。'
+        : '対応形式はv15.0です。';
   throw new Error(`対応していない作品の保存形式 ${label} です。${guidance}`);
 }
 
@@ -620,13 +623,19 @@ export class WorkPackage {
     const parsed = parseCommentData(world.scenarioLayers, comments, floorplans, info.cols, info.rows);
     const rawFixtures = object(await readJson(zip, 'fixture-presets.json'));
     const format = readPackageFormat(fileInfo.format);
-    if (!isReadableWorkFormat(format)) {
+    if (format.formatVersion < 14) {
       checkLegacyPresets?.(rawFixtures);
     }
     const fixturePresets = parsePresets(rawFixtures, undefined, supportsDimensionSettings(format));
     const rawLights = object(await readJson(zip, 'light-presets.json'));
     const lightPresets = readLightPresets(rawLights);
-    const travelModes = readTravelPresets(await readJson(zip, 'travel-presets.json'));
+    if ('trackGraph' in drawing) {
+      throw new Error('ワールドには線路の接続網を設定できません。');
+    }
+    if ('railRoutes' in drawing) {
+      throw new Error('ワールドには軌道ルートを設定できません。');
+    }
+    const travelModes = readTravelPresets(await readJson(zip, 'travel-presets.json'), format);
     const routes = readRoutes(drawing.routes, worldState(info as unknown as WorldDocument).drawing, travelModes, {
       regions,
       landmarks,
@@ -840,6 +849,11 @@ export class WorkPackage {
     }
     const path = `regions/${id}`;
     const region = object(await readJson(this.zip, path + '/region.json'));
+    if (supportsRailRoutes(this.format)) {
+      restoreRegionGraph(region);
+    } else if ('trackGraph' in object(region.drawingData)) {
+      throw new Error('この保存形式では線路の接続網を使用できません。');
+    }
     checkWorkTunnels(object(region.drawingData).tunnels);
     if (hydrate) {
       await this.tiles.restore(path, object(region.drawingData), object(region.mapInfo), 'region', capture);
@@ -1017,6 +1031,10 @@ export class WorkPackage {
   ): Promise<Map<string, Uint8Array<ArrayBuffer>>> {
     const files: TileFiles = new Map();
     for (const name of this.zip.names()) {
+      if (!supportsRailRoutes(this.format) && name.endsWith('/region.json')) {
+        const region = object(await readJson(this.zip, name));
+        checkLegacyRoutes(object(region.drawingData));
+      }
       const floor = name.startsWith('regions/') && name.includes('/floorplans/') && name.endsWith('.json');
       files.set(name, floor ? await floorBytesForSave(this.zip, name, this.format) : await this.zip.readForSave(name));
     }
@@ -1078,6 +1096,12 @@ export class WorkPackage {
     const changed = new Set<string>();
     const grids = new Map(this.grids);
     for await (const update of updates) {
+      if (update.doc.routes?.length) {
+        readRoutes(update.doc.routes, update.doc, state?.travelModes ?? this.travelModes, undefined, true);
+      }
+      if (update.doc.railRoutes?.length) {
+        readRailRoutes(saveRailRoutes(update.doc.railRoutes), update.doc, state?.travelModes ?? this.travelModes);
+      }
       files ??= await this.copyFilesForSave(state?.lightPresets, state?.travelModes);
       await this.writeRegionFiles(files, grids, update, savedTimestamp, removedFloorplan, state);
       changed.add(update.id);
@@ -1252,6 +1276,7 @@ export class WorkPackage {
     const original = files.get(regionName);
     layers.attach(drawing);
     drawing.routes = doc.routes ?? [];
+    writeRegionGraph(data);
     checkWorkTunnels(drawing.tunnels, true);
     const savedPlanIds = packageFloorplanIds(data);
     for (const facility of doc.facilities) {
@@ -1364,6 +1389,7 @@ export class WorkPackage {
    * @param savedTimestamp 保存日時
    * @param archived Undo用の地域保存元
    * @param assignments 地域ごとのルート割り当て差分
+   * @param railAssignments 移動手段変更に伴う地域別の軌道ルート一覧
    * @returns 検証済み作品パッケージ
    */
   async encodeWorld(
@@ -1371,6 +1397,7 @@ export class WorkPackage {
     savedTimestamp: string,
     archived: ReadonlyMap<string, WorkPackage> = new Map(),
     assignments?: ReadonlyMap<string, ReadonlyMap<string, string>>,
+    railAssignments?: ReadonlyMap<string, readonly import('../routing/rail-persistence.ts').SavedRailRoute[]>,
   ): Promise<Blob> {
     const expected = new Set(
       state.regions.map(
@@ -1477,11 +1504,20 @@ export class WorkPackage {
         entry => entry.id === id,
       );
       const routes = assignments?.get(id);
-      if (region?.name !== undefined || routes?.size) {
+      const railRoutes = railAssignments?.get(id);
+      if (region?.name !== undefined || routes?.size || railRoutes) {
         const path = `regions/${id}/region.json`;
         const data = object(JSON.parse(decoder.decode(await unpackEntry(files.get(path)!))));
         if (region?.name !== undefined) {
           object(data.mapInfo).name = region.name;
+        }
+        if (railRoutes) {
+          const drawing = object(data.drawingData);
+          if (railRoutes.length) {
+            drawing.railRoutes = regionRouteReferences(data, railRoutes);
+          } else {
+            delete drawing.railRoutes;
+          }
         }
         if (routes?.size) {
           const saved = object(data.drawingData).routes;

@@ -1,6 +1,6 @@
 /** 作品を表示するレンダラーごとに保持する。作品データ・出力設定とは共有しない。 */
 export const excluded = new Set<string>();
-/** 通常は選択条件と共通。下書き画像の調整中だけ作図用の表示条件を分離する。 */
+/** 通常は選択条件と共通。下書き画像や線路の編集中は作図用の表示条件を分離する。 */
 export let displayExcluded = excluded;
 export const filteredOpacity = 0.2;
 export interface FilterState {
@@ -34,7 +34,7 @@ export function resetSelectionFilter(): void {
 }
 
 /**
- * 下書き画像を調整する間だけ表示条件を別にし、通常の選択フィルターをロックする。
+ * 下書き画像や線路の編集中だけ表示条件を別にし、通常の選択フィルターをロックする。
  * @param temporary 全種類のIDを含む一時設定
  * @returns 表示条件を通常に戻す処理
  */

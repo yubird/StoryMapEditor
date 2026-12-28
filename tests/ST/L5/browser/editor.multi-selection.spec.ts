@@ -49,3 +49,70 @@ async function multiple({ page }: { page: Page }): Promise<void> {
   }
 }
 test('名称範囲・施設・景観のShift複数選択と一括文字サイズ・パレット・削除・Undo', multiple);
+
+/** 色指定済みの駅と通常の駅を選択し、一括変更を色の対象だけに適用する。@param fixture 画面 @returns 完了 */
+async function fixedStationColors({page}:{page:Page}):Promise<void>{
+  for(const scope of ['map','floorplan'] as const){
+    const floor=scope==='floorplan';
+    const doc=createDocument(),facility=addFacility(doc,2,2);
+    const source=floor?createDocument():doc;
+    const a=addFacility(source,4,4,'station'),b=addFacility(source,7,4,'station');
+    if(floor){
+      const plan=createFloorplan(doc,facility,false);
+      facility.floorplan=plan;
+      plan.entrances=[];
+      plan.site=rectangle({x:0,y:0},{x:63,y:63});
+      plan.stations.push(a,b);
+      plan.objects.push(makeObject('landscape',2,2,4));
+    }
+    doc.palettes[scope].push({id:'old',name:'旧指定',color:'#aa2255'},{id:'new',name:'一括色',color:'#1256ab'});
+    applyPalette(doc,scope,a,'old');
+    await page.goto('/');
+    await page.locator('#file').setInputFiles({name:'stations.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});
+    await enterRegionFromWorld(page);
+    if(floor){await selectFacility(page,facility,doc.division);await enterFloorplan(page);}
+    await page.locator('#stage').evaluate(
+      /** 原点へ戻す。@param stage 領域 @param margin 余白 @returns なし */
+      (stage,margin)=>{stage.scrollLeft=margin;stage.scrollTop=margin;},VIEW_MARGIN);
+    const canvas=page.locator('#map-canvas'),color=page.getByRole('button',{name:'色を選択',exact:true});
+    await clickCell(page,[18,18]);
+    await expect(page.locator('#selection-info')).toContainText('駅');
+    await expect(color).toHaveCount(0);
+    await canvas.hover({position:{x:176,y:176}});
+    await expect(canvas).not.toHaveAttribute('title','旧指定');
+    await expect.poll(
+      /** 旧指定がある駅も標準の黄色で塗られる。@param なし @returns 黄色の画素数 */
+      async()=>canvas.evaluate(
+        /** 駅の内側の画素を読む。@param node 図面 @returns 黄色の画素数 */
+        node=>{
+          const surface=node as HTMLCanvasElement;
+          const scale=surface.width/surface.clientWidth;
+          const {data}=surface.getContext('2d')!.getImageData(162*scale,162*scale,28*scale,28*scale);
+          let count=0;
+          for(let i=0;i<data.length;i+=4)if(data[i]===255&&data[i+1]===192&&data[i+2]===0)count++;
+          return count;
+        })
+    ).toBeGreaterThan(80);
+    await clickCell(page,[30,18],true);
+    await expect(page.locator('#selection-info')).toHaveText('2件を選択');
+    await expect(color).toHaveCount(0);
+    await canvas.click({position:{x:176,y:176},button:'right'});
+    await expect(page.locator('#context')).toBeVisible();
+    await expect(color).toHaveCount(0);
+    await page.locator('#context').getByRole('button',{name:'文字サイズを統一'}).click();
+    await page.getByLabel(`フォントサイズ（${floor?4:8}〜72）`,{exact:true}).fill('20');
+    await page.getByRole('dialog').getByRole('button',{name:'確定',exact:true}).click();
+    await clickCell(page,[10,10],true);
+    await expect(page.locator('#selection-info')).toHaveText('3件を選択');
+    await color.click();
+    await page.getByRole('dialog').getByRole('button',{name:'一括色',exact:true}).click();
+    await page.getByRole('dialog').getByRole('button',{name:'確定',exact:true}).click();
+    const result=await saved(page);
+    const stations=floor?result.facilities[0].floorplan!.stations:result.facilities.slice(1);
+    expect(stations[0]).toMatchObject({paletteId:'old',fontSize:20});
+    expect(stations[1].paletteId).toBeUndefined();
+    expect(stations[1].fontSize).toBe(20);
+    expect((floor?result.facilities[0].floorplan!.objects[0]:result.facilities[0]).paletteId).toBe('new');
+  }
+}
+test('地域と間取りの駅は標準色を使い、混在選択では駅以外にだけ色を適用する',fixedStationColors);

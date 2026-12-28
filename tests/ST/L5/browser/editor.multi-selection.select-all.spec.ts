@@ -20,13 +20,14 @@ async function saved(page: Page): ReturnType<typeof saveDocument> {
 /** 全選択がUI文字を含まず、両モードの削除・復元と入力欄を区別するか確認する。@param fixture 画面 @returns 検証完了 */
 async function selectAllWorkflow({ page }: { page: Page }): Promise<void> {
   const doc = createDocument(), facility = addFacility(doc, 2, 2); doc.paint['4,4'] = 'water'; doc.trackLines = [{ id: 'line', start: { X: 1, Y: 1, SX: 0, SY: 0 }, end: { X: 1, Y: 1, SX: 2, SY: 0 } }];
+  const station = addFacility(doc, 6, 6, 'station');
   const plan = createFloorplan(doc, facility, true); facility.floorplan = plan; plan.floors['8,8'] = 'tatami'; sortFixtureMasks(plan);
   await load(page, doc); await page.locator('#browser-edit').click(); await page.locator('#context').getByRole('button', { name: 'すべて選択', exact: true }).click();
   await expect(page.locator('#selection-info')).toHaveText('編集領域内をすべて選択'); expect(await page.evaluate(
     /** 文書テキストの選択を返す。@param なし @returns 選択文字列 */
     () => window.getSelection()?.toString()
   )).toBe(''); expect(await saved(page)).toEqual(doc);
-  await page.keyboard.press('Delete'); const cleared = await saved(page); expect(cleared.facilities).toEqual([]); expect(cleared.paint).toEqual({}); expect(cleared.trackLines).toEqual([]); expect(cleared.cols).toBe(doc.cols);
+  await page.keyboard.press('Delete'); const cleared = await saved(page); expect(cleared.facilities).toEqual([station]); expect(cleared.paint).toEqual({}); expect(cleared.trackLines).toEqual(doc.trackLines); expect(cleared.cols).toBe(doc.cols);
   await page.keyboard.press('Meta+z'); expect(await saved(page)).toEqual(doc);
   await page.locator('#map-canvas').focus(); await page.keyboard.press('Meta+a'); await page.keyboard.press('Escape'); await expect(page.locator('#selection-info')).not.toHaveText('編集領域内をすべて選択');
   await page.locator('#map-name [data-action=rename]').click(); const input = page.getByRole('dialog').getByLabel('名前', { exact: true }); await input.fill('名称の全選択'); await input.press('Meta+a'); expect(await input.evaluate(

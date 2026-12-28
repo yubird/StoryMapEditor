@@ -100,9 +100,14 @@ export function refreshEntrances(facility: Facility, n: number): void {
    * @returns 調整後
    */
   function adjust(entrance: FacilityEntrance, index: number): FacilityEntrance {
-    return index === 0 && entrance.automatic
-      ? defaultEntrance(facility, n)
-      : nearestEntrance(facility, n, entrance, entrance.side);
+    const adjusted =
+      index === 0 && entrance.automatic
+        ? defaultEntrance(facility, n)
+        : nearestEntrance(facility, n, entrance, entrance.side);
+    if (entrance.id) {
+      adjusted.id = entrance.id;
+    }
+    return adjusted;
   }
 }
 

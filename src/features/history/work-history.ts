@@ -8,7 +8,12 @@ import { amendPosition, difference, type Delta } from './history.ts';
 import type { Floorplan } from '../floorplan/model.ts';
 
 export type HistoryDirection = 'undo' | 'redo';
-export type TravelReference = { regionId: string; routeId: string; modeId: string };
+export type TravelReference = {
+  regionId: string;
+  routeId: string;
+  modeId: string;
+  rail?: { index: number; route: import('../routing/rail-persistence.ts').SavedRailRoute };
+};
 export type WorkPosition =
   | { kind: 'world'; palette?: true; travelReferences?: TravelReference[] }
   | { kind: 'presets' }

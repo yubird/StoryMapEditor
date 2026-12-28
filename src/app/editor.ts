@@ -7,8 +7,16 @@
 import { tileDrawing } from '../models/tile-layer.ts';
 import { cloneDrawing } from '../models/tile-layer.ts';
 import { RouteFeedback } from '../features/routing/feedback.ts';
+import type { RailRoute } from '../features/routing/rail-draft.ts';
+import { RailEditor } from '../features/routing/rail-editor.ts';
+import { RouteMenu } from '../features/routing/route-menu.ts';
 import { LineEditor } from '../features/routing/line-editor.ts';
-import type { LineRoute } from '../features/routing/network.ts';
+import type { LineRoute, RoutePoint } from '../features/routing/network.ts';
+import {
+  connectStationVertices,
+  StationRouteDraft,
+  syncRouteEntrances,
+} from '../features/routing/station-entrances.ts';
 import { routeIssue } from '../features/routing/geometry.ts';
 import { reconcileMountainTunnels } from '../features/tunnel/terrain-edit.ts';
 import { focusToolCanvas } from '../components/tool-tooltip.ts';
@@ -49,6 +57,8 @@ import { RegionPointerEditing } from '../modes/region/pointer-editing.ts';
 import { PlacementClipboard } from './placement-clipboard.ts';
 import { ExtensionPanels, type MountPanel, type PanelId } from './extension-panels.ts';
 import { WorkHistoryController } from './work-history.ts';
+import { TrackEdit, TrackMenu, reviewRailRoutes } from './track-edit.ts';
+import { drawTrackConnections } from '../features/track/render.ts';
 import { RailTools } from './rail-tools.ts';
 import { drawFloorplanViewport } from '../modes/floorplan/viewport.ts';
 import { ProjectFiles } from './project-files.ts';
@@ -88,6 +98,7 @@ import {
 } from '../features/comments/editing.ts';
 import { pruneUnusedScenarioItems, type WorkComment } from '../features/comments/model.ts';
 import { drawCommentMarker, hitCommentMarker } from '../features/comments/marker.ts';
+import { regionReconnection } from '../features/track/reconnect.ts';
 import { cleanTrackConnections, connectTracks, syncStationConnections } from '../features/track/geometry.ts';
 import { PackageValidation, type ValidationState } from '../features/persistence/package-validation.ts';
 import { normalizeFurnitureNames } from '../features/placed-assets/name-history.ts';
@@ -104,7 +115,7 @@ import {
 } from '../features/canvas/metrics.ts';
 import { Pointing, pointingLimitMessage } from '../features/canvas/pointing.ts';
 import { drawMeasurementOverlay, formatMeasurement } from '../features/canvas/measurement.ts';
-import { deleteMapLines, mapLinesOccupied } from '../features/map/line-edit.ts';
+import { checkRailCrop, deleteMapLines, mapLinesOccupied } from '../features/map/line-edit.ts';
 import { lineRange, lineSelectionText } from '../features/canvas/line-selection.ts';
 import { convertNameRangeToFacility } from '../features/placed-assets/convert-name-range.ts';
 import { RegionRoute } from '../features/map/route.ts';
@@ -114,7 +125,7 @@ import { PaletteEditor, type PaletteEditResult } from '../features/palette/edito
 import { FixturePresetEditor } from '../features/fixture-presets/editor.ts';
 import type { PresetCollection } from '../features/fixture-presets/model.ts';
 import { enclosedFill, fillBoundary, blankFillBoundary } from '../features/brush/fill.ts';
-import { renderPalette } from '../features/palette/panel.ts';
+import { canChooseColor, renderPalette } from '../features/palette/panel.ts';
 import { applyPalette, replacePalette, paletteField, type ColoredItem } from '../features/palette/palette.ts';
 import { BrushLineTool, type LineBrushContext } from '../features/brush/line-tool.ts';
 import { updateNameRangeCells } from '../features/labels/editor.ts';
@@ -186,8 +197,9 @@ export class Editor {
   private commentTool = false;
   private selectedComment: string | null = null;
   private commentDrag: { id: string; offset: Cell; preview?: Cell } | null = null;
+  private stationDraft = new StationRouteDraft();
   private lines = new LineEditor(this.commitRoutes.bind(this), this.setRouteEditing.bind(this));
-  private route = new RegionRoute();
+  private route = new RegionRoute(this.updateRoute.bind(this));
   private feedback = new EditorFeedback(this.syncCommandState.bind(this));
   private modeBaseline: string | number | null = null;
   private modeBaselineDirty = false;
@@ -198,6 +210,15 @@ export class Editor {
   private extent = element('#extent');
   private context = this.canvas.getContext('2d')!;
   private dialog = new InputDialog();
+  private readonly routeMenu: RouteMenu;
+  private readonly trackMenu: TrackMenu;
+  private readonly railEditor = new RailEditor(
+    this.commitRailRoutes.bind(this),
+    this.dialog,
+    this.setRailEditing.bind(this),
+    this.update.bind(this),
+    this.railStatus.bind(this),
+  );
   private readonly renameDialog = new InputDialog(true);
   private paletteEditor = new PaletteEditor();
   private fixturePresetEditor = new FixturePresetEditor();
@@ -246,6 +267,98 @@ export class Editor {
   private readonly pointing = new Pointing();
   private inspection: 'measure' | 'pointing' | null = null;
   private measurement: { start: Cell; end: Cell; dragging: boolean; view: string } | null = null;
+  private trackEdit?: TrackEdit;
+  /**
+   * 地域の線路を下書きに切り替える。
+   * @param selected 選択ツールから引き継ぐ線分ID
+   * @returns なし
+   */
+  private beginTrackEdit(selected: string | null = null): void {
+    if (!this.trackEdit) {
+      this.selectTool();
+      this.trackEdit = new TrackEdit(this.doc);
+      this.panels.setInert(true);
+      this.doc = editSnapshot(this.doc);
+    }
+    this.rails.trackEditor.reset();
+    this.rails.trackEditor.selected = selected;
+    this.tool = 'track';
+    this.selection = null;
+    this.clearPlacementGuide();
+    this.update();
+    focusToolCanvas(this.canvas);
+  }
+
+  /**
+   * 下書き用の表示と確定・取消を選択対象の下に配置する。
+   * @param edit 進行中の線路編集
+   * @returns なし
+   */
+  private trackControls(edit: TrackEdit): void {
+    element('#selection-heading').textContent = this.trackMenu.secondary ? '線路の消去' : '線路の編集';
+    const actions = element('#selection-actions');
+    edit.controls(actions, this.requestRender.bind(this));
+    this.actionButton(actions, 'tracks-apply', '確定');
+    this.actionButton(actions, 'tracks-cancel', 'キャンセル');
+  }
+
+  /**
+   * 他の操作へ移る前に未確定の下書きを破棄するか確認する。
+   * @param なし
+   * @returns 移動可能か
+   */
+  private async leaveTrackEdit(): Promise<boolean> {
+    if (
+      (this.trackEdit?.changed || (this.trackEdit && this.rails.trackEditor.editing)) &&
+      !(await this.dialog.open('線路の編集を破棄しますか？', [], '', undefined, '破棄'))
+    ) {
+      focusToolCanvas(this.canvas);
+      return false;
+    }
+    await this.finishTrackEdit(false);
+    return true;
+  }
+
+  /**
+   * 編集全体を破棄するか、影響のある軌道ルートとともに一度だけ記録する。
+   * @param apply 下書きを確定するか
+   * @returns 完了
+   */
+  private async finishTrackEdit(apply: boolean): Promise<void> {
+    const edit = this.trackEdit;
+    if (!edit) {
+      return;
+    }
+    if (apply) {
+      const result = this.rails.trackEditor.confirm(this.doc);
+      if (result.issue) {
+        this.message(result.issue, true);
+        return;
+      }
+      if (result.candidates) {
+        if (!this.rails.applyTrackCandidates(result.candidates)) {
+          return;
+        }
+        this.rails.trackEditor.cancel();
+      }
+      if (edit.changed && !(await edit.confirm(this.doc, this.dialog))) {
+        this.update();
+        return;
+      }
+    }
+    this.trackEdit = undefined;
+    this.trackMenu.display(false);
+    edit.release();
+    this.panels.setInert(this.session.stopped);
+    this.selectTool();
+    if (!apply || !edit.changed) {
+      this.doc = edit.before;
+      this.update();
+      return;
+    }
+    this.commit(edit.before);
+  }
+
   private rails = this.createRailTools();
   private workHistory = this.createWorkHistory();
   private currentTool: Tool = 'select';
@@ -267,6 +380,7 @@ export class Editor {
       return;
     }
     this.lines.reset();
+    this.railEditor.reset();
     this.currentTool = value;
     this.feedback.clearStatus();
   }
@@ -427,6 +541,9 @@ export class Editor {
        */
       () => {
         this.lights.preview = undefined;
+        this.railEditor.move();
+        this.route.hover();
+        this.rails.trackEditor.eraseCandidate = null;
         const draft = this.rails.tunnelEditor.mountain;
         draft.hover = undefined;
         if (draft.points.length >= 2) {
@@ -443,6 +560,8 @@ export class Editor {
     mountToolPalette(element('#plan-tools'), 'floorplan');
     decorateTools();
     this.lineBrush.registerMenuTriggers(element('.workspace'));
+    this.trackMenu = new TrackMenu(element('#map-tools'));
+    this.routeMenu = new RouteMenu(element('#map-tools'), this.railEditor.available.bind(this.railEditor));
     this.floorplan.setupTools();
     window.addEventListener('render-cache-ready', this.requestRender.bind(this));
     this.canvas.addEventListener('contextmenu', this.contextMenu.bind(this));
@@ -516,7 +635,9 @@ export class Editor {
       throw new Error('対象の地域IDが必要です。');
     }
     const active = !this.session.worldActive && this.session.workRegion?.id === id;
-    const local = active ? { document: this.doc, sources: this.session.packageSources } : await world.mcpRegion(id);
+    const local = active
+      ? { document: this.trackEdit?.before ?? this.doc, sources: this.session.packageSources }
+      : await world.mcpRegion(id);
     signal.throwIfAborted();
     const doc = local.document;
     if (diagram.mode === 'region') {
@@ -943,7 +1064,8 @@ export class Editor {
     } else if (tunnel) {
       selection = { kind: 'tunnel', id: tunnel.id, name: tunnel.name, part: this.rails.tunnelEditor.pickedPart };
     } else if (picked && 'id' in picked) {
-      const item = plan ? this.floorplan.selected() : (this.selectedDirection() ?? this.selected());
+      const regionItem = plan ? undefined : this.selected();
+      const item = plan ? this.floorplan.selected() : (this.selectedDirection() ?? regionItem);
       const building =
         picked.kind === 'building'
           ? facility?.floorplan?.buildings?.find(
@@ -956,7 +1078,8 @@ export class Editor {
             )
           : undefined;
       const name = building ? building.name : item && 'name' in item ? item.name : null;
-      selection = { kind: picked.kind, id: picked.id, name };
+      const station = regionItem && 'kind' in regionItem && regionItem.kind === 'station';
+      selection = { kind: station ? 'station' : picked.kind, id: picked.id, name };
     } else if (picked && 'ids' in picked) {
       selection = {
         kind: picked.kind,
@@ -1042,7 +1165,7 @@ export class Editor {
    * @returns 名称範囲・家具・施設、未選択ならundefined
    */
   private paletteTarget(): ColoredItem | undefined {
-    const objects = this.paletteTargets();
+    const objects = this.selectedItems().filter(canChooseColor);
     if (objects.length > 1) {
       const id = objects[0].paletteId;
       for (const item of objects) {
@@ -1062,7 +1185,7 @@ export class Editor {
    * @param なし
    * @returns 名称範囲・家具・施設
    */
-  private paletteTargets(): (Facility | NameRange | PlanObject)[] {
+  private selectedItems(): (Facility | NameRange | PlanObject)[] {
     if (this.floorplan.plan()) {
       return this.floorplan.selectedObjects();
     }
@@ -1085,7 +1208,7 @@ export class Editor {
    * @returns 操作完了
    */
   private async bulkFont(): Promise<void> {
-    const items = this.paletteTargets();
+    const items = this.selectedItems();
     if (items.length < 2) {
       return;
     }
@@ -1120,7 +1243,7 @@ export class Editor {
    */
   private async selectPaletteColor(): Promise<void> {
     const scope = this.floorplan.plan() ? 'floorplan' : 'map';
-    const targets = this.paletteTargets();
+    const targets = this.selectedItems().filter(canChooseColor);
     if (!targets.length) {
       return;
     }
@@ -1494,6 +1617,9 @@ export class Editor {
    * @returns 操作できるならtrue
    */
   private canReplay(direction: HistoryDirection): boolean {
+    if (this.trackEdit && !this.lineBrush.editingShape) {
+      return false;
+    }
     if (this.session.stopped) {
       return false;
     }
@@ -1729,6 +1855,8 @@ export class Editor {
       this.lineBrush.editing ||
       this.regionPointer.gesture ||
       this.lines.editing ||
+      this.railEditor.editing ||
+      this.trackEdit ||
       this.rails.trackEditor.editing ||
       this.rails.tunnelEditor.mountain.points.length ||
       this.nameCells.size ||
@@ -1801,10 +1929,11 @@ export class Editor {
     }
     if (excluded.has('set-route')) {
       this.lines.reset();
+      this.railEditor.reset();
     }
     const selected = this.selection;
     if (selected?.kind === 'multiple') {
-      const remaining = this.paletteTargets().filter(
+      const remaining = this.selectedItems().filter(
         /**
          * 選択中の種類だけ残す。
          * @param item 対象
@@ -1906,6 +2035,14 @@ export class Editor {
     }
     if (document.querySelector('dialog[open]:not(.embedded-panel)')) {
       return;
+    }
+    if (this.trackEdit && ['undo', 'redo'].includes(action) && !this.lineBrush.editingShape) {
+      return;
+    }
+    if (this.trackEdit && !['save', 'save-as', 'show-lights', 'undo', 'redo'].includes(action)) {
+      if (!(await this.leaveTrackEdit())) {
+        return;
+      }
     }
     if (action === 'adjacent-walls') {
       if (this.floorplan.plan()) {
@@ -2314,6 +2451,7 @@ export class Editor {
         return editor.brushSize;
       },
       selected: this.selected.bind(this),
+      paletteTarget: this.paletteTarget.bind(this),
       selectedDirection: this.selectedDirection.bind(this),
       scale: this.scale.bind(this),
       pointerPosition: this.pointerPosition.bind(this),
@@ -2367,7 +2505,7 @@ export class Editor {
        * @returns 地域文書
        */
       get doc() {
-        return editor.doc;
+        return editor.trackEdit?.before ?? editor.doc;
       },
       /**
        * 地域文書を更新する。
@@ -2695,8 +2833,53 @@ export class Editor {
     this.currentTool = active ? 'set-route' : 'select';
     this.feedback.clearStatus();
     if (active) {
+      this.routeMenu.display(false);
       focusToolCanvas(this.canvas);
     }
+  }
+
+  /**
+   * 軌道ルートの操作結果をステータス欄へ反映する。
+   * @param issue 拒否理由。指定がなければ前の表示を消す
+   * @returns なし
+   */
+  private railStatus(issue?: string): void {
+    this.feedback.clearStatus();
+    if (issue) {
+      this.message(issue, true);
+    }
+  }
+
+  /**
+   * 軌道ルートの駅指定と全体選択を切り替えて図面へ戻る。
+   * @param active 駅を指定中か
+   * @returns なし
+   */
+  private setRailEditing(active: boolean): void {
+    this.lines.reset();
+    this.selection = null;
+    this.currentTool = active ? 'set-route' : 'select';
+    this.railStatus();
+    if (active) {
+      this.routeMenu.display(true);
+    }
+    this.update();
+    focusToolCanvas(this.canvas);
+  }
+
+  /**
+   * 通常ルートの作図中だけ、駅の出入り口から境界上の接続位置を得る。
+   * @param event 図面上のポインター操作
+   * @returns 指定された出入り口または通常の入力位置
+   */
+  private routePoint(event: MouseEvent): RoutePoint {
+    if (this.tool === 'set-route') {
+      const hit = this.region.entranceAt(event, true);
+      if (hit?.facility.kind === 'station') {
+        return this.stationDraft.point(hit.facility, hit.index, this.doc.division);
+      }
+    }
+    return this.pointerPosition(event);
   }
 
   /**
@@ -2708,7 +2891,7 @@ export class Editor {
     focusToolCanvas(this.canvas);
     this.feedback.clearStatus();
     if (confirm) {
-      const error = this.lines.confirm(this.doc);
+      const error = this.lines.confirm(this.doc, connectStationVertices);
       if (error) {
         this.update();
         this.message(error, true);
@@ -2719,23 +2902,52 @@ export class Editor {
     this.update();
   }
   /**
+   * 軌道ルートの追加・差し替え・削除を地域の履歴に記録する。
+   * @param routes 確定後のルート
+   * @returns なし
+   */
+  private commitRailRoutes(routes: RailRoute[]): void {
+    const before = { ...this.doc };
+    if (routes.length) {
+      this.doc.railRoutes = routes;
+    } else {
+      delete this.doc.railRoutes;
+    }
+    this.commit(before);
+  }
+  /**
    * 地域ルートの変更を履歴と退避の対象にする。
    * @param routes 変更前のルート
    * @returns なし
    */
   private commitRoutes(routes: LineRoute[]): void {
-    this.commit({ ...this.doc, routes });
+    const before = { ...this.doc, routes };
+    this.stationDraft.register(this.doc);
+    this.commit(before);
   }
   /**
    * 編集前の文書を履歴へ保存する。
    * @param before 編集前
    * @param brush ブラシの下地更新を通知済みか
    * @param paletteReferences 色削除に伴う参照差分
+   * @param changedTrack 選択ツールで伸縮または削除した線路のID
    * @returns なし
    */
-  private commit(before: MapDocument, brush = false, paletteReferences?: PaletteReferenceChange[]): void {
+  private commit(
+    before: MapDocument,
+    brush = false,
+    paletteReferences?: PaletteReferenceChange[],
+    changedTrack?: string,
+  ): void {
+    if (this.trackEdit) {
+      syncStationConnections(before, this.doc);
+      this.trackEdit.changed = true;
+      this.update();
+      return;
+    }
     tileDrawing(this.doc);
     if (!this.floorplan.plan()) {
+      syncRouteEntrances(this.doc, this.doc.routes ?? [], false);
       const issue = reconcileMountainTunnels(before, this.doc) || routeIssue(this.doc.routes ?? [], this.doc);
       if (issue) {
         this.doc = before;
@@ -2744,6 +2956,56 @@ export class Editor {
         return;
       }
     }
+    const active = this.floorplan.plan();
+    const previousRoot = active
+      ? before.facilities.find(this.matchesActiveTrackFacility.bind(this))?.floorplan
+      : undefined;
+    const previous = active && previousRoot ? floorAt(previousRoot, floorNumber(active)) : before;
+    if (previous) {
+      const affected = syncStationConnections(previous, this.rails.trackSurface());
+      if (!active && (affected || changedTrack !== undefined)) {
+        const draft = this.doc;
+        const approval = reviewRailRoutes(before, draft, this.dialog);
+        if (approval) {
+          // 確認中の保存と取消には確定済みの地域を使う。
+          this.doc = before;
+          void approval
+            .then(
+              /**
+               * 駅・線路の直接編集とルートの更新を一操作として記録する。
+               * @param accepted 削除を承認したか
+               * @returns なし
+               */
+              accepted => {
+                if (accepted) {
+                  this.doc = draft;
+                  this.recordEdit(before, brush, paletteReferences);
+                } else {
+                  if (changedTrack !== undefined) {
+                    this.rails.trackEditor.selected = changedTrack;
+                  }
+                  this.update();
+                }
+                focusToolCanvas(this.canvas);
+              },
+            )
+            .catch(this.saveError.bind(this));
+          return;
+        }
+      }
+    } else {
+      cleanTrackConnections(this.rails.trackSurface());
+    }
+    this.recordEdit(before, brush, paletteReferences);
+  }
+  /**
+   * 確定した変更に関連するコメントを整理し、履歴と退避に反映する。
+   * @param before 編集前
+   * @param brush ブラシの下地更新を通知済みか
+   * @param paletteReferences 色削除に伴う参照差分
+   * @returns なし
+   */
+  private recordEdit(before: MapDocument, brush: boolean, paletteReferences?: PaletteReferenceChange[]): void {
     if (this.doc.workComments) {
       const data = this.doc.workComments.data;
       const removed = new Set<string>();
@@ -2799,16 +3061,6 @@ export class Editor {
       if (data.comments.length < (before.workComments?.data.comments.length ?? 0)) {
         pruneUnusedScenarioItems(data);
       }
-    }
-    const active = this.floorplan.plan();
-    const previousRoot = active
-      ? before.facilities.find(this.matchesActiveTrackFacility.bind(this))?.floorplan
-      : undefined;
-    const previous = active && previousRoot ? floorAt(previousRoot, floorNumber(active)) : before;
-    if (previous) {
-      syncStationConnections(previous, this.rails.trackSurface());
-    } else {
-      cleanTrackConnections(this.rails.trackSurface());
     }
     normalizeFurnitureNames(this.doc);
     if (!this.floorplan.plan()) {
@@ -2891,7 +3143,7 @@ export class Editor {
           locked,
           excluded,
         }
-      : { state: 'region-edit', hasComments, locked, excluded };
+      : { state: 'region-edit', hasComments, locked, excluded: this.trackEdit ? displayExcluded : excluded };
   }
   /**
    * 確認中の建具を画面中央に表示する。
@@ -2923,7 +3175,7 @@ export class Editor {
    * @returns 反映前の下書き
    */
   private prepareBuildings() {
-    return this.buildingUpdates.prepare(this.rangeHistory(), this.doc);
+    return this.buildingUpdates.prepare(this.rangeHistory(), this.trackEdit?.before ?? this.doc);
   }
 
   /**
@@ -3155,6 +3407,7 @@ export class Editor {
     const view = plan ?? this.doc;
     const crumbs = element('#map-name');
     const travel = this.session.worldEditor?.travelModes;
+    this.railEditor.bind(this.session.workRegion && !plan ? this.doc : undefined, travel ?? []);
     if (travel && this.session.workRegion && !plan) {
       this.lines.bind({ routes: (this.doc.routes ??= []), modes: travel });
       this.route.book = this.lines.book;
@@ -3227,7 +3480,7 @@ export class Editor {
       this.panels.attach(element('.workspace'), this.panelAvailable.bind(this));
     }
     this.syncCommandState();
-    element<HTMLSelectElement>('#north').disabled = !this.created || !!plan;
+    element<HTMLSelectElement>('#north').disabled = !this.created || !!plan || !!this.trackEdit;
     inspectorSize(element('#map-info'), view.cols, view.rows, view.cellMeters, 'm');
     element('#map-info').previousElementSibling!.textContent = plan ? '間取りサイズ' : '地域サイズ';
     this.canvas.setAttribute('aria-label', plan ? '間取り編集キャンバス' : '地域マップ編集キャンバス');
@@ -3255,7 +3508,7 @@ export class Editor {
     if (!this.lineBrush.editingShape) {
       this.lineBrush.controls(element('#selection-actions'));
     }
-    renderPalette(element('#named-palette-panel'), this.paletteTargets().length > 1 ? this.paletteTarget() : undefined);
+    renderPalette(element('#named-palette-panel'), this.selectedItems().length > 1 ? this.paletteTarget() : undefined);
     this.commentInspector();
     if (!plan) {
       this.lines.inspector(
@@ -3266,8 +3519,17 @@ export class Editor {
         this.doc.cellMeters / this.doc.division,
         this.finishRoute.bind(this),
       );
+      const station = this.tool === 'select' && !this.inspection && !this.commentTool ? this.selected() : undefined;
+      this.railEditor.inspector(
+        element('#selection-info'),
+        element('#selection-actions'),
+        station && 'origin' in station ? station : undefined,
+      );
     }
     this.lockReviewControls();
+    if (this.trackEdit && !this.lineBrush.editingShape) {
+      this.trackControls(this.trackEdit);
+    }
     this.lineBrush.shapeControls(element('#selection-actions'), this.update.bind(this));
     this.render();
     const palette = element(plan ? '#plan-tools' : '#map-tools');
@@ -4187,11 +4449,9 @@ export class Editor {
    * @returns なし
    */
   private validationChanged(): void {
-    if (!this.floorplan.plan() && !this.selectedComment && !this.lineBrush.editingShape) {
-      this.inspector();
-    }
-    const button = document.querySelector<HTMLButtonElement>('#context:not([hidden]) [data-action=floorplan]');
-    if (button) {
+    for (const button of document.querySelectorAll<HTMLButtonElement>(
+      '#selection-actions [data-action=floorplan], #context:not([hidden]) [data-action=floorplan]',
+    )) {
       const facility = this.doc.facilities.find(
         /**
          * メニューを開いた施設を照合する。
@@ -4491,7 +4751,7 @@ export class Editor {
               'walls',
               'entrances',
             ]
-        : ['lights', 'terrain', 'road', 'street', 'tracks', 'directions', 'stairs'],
+        : ['lights', 'terrain', 'road', 'street', 'directions', 'stairs'],
       plan ? this.floorplan.eraseTargets : this.eraseTargets,
     );
     const size = plan ? this.floorplan.brushSize : this.brushSize;
@@ -4573,6 +4833,7 @@ export class Editor {
       selection: this.regionSelection.bind(this),
       tool: this.regionTool.bind(this),
       route: this.regionRoute.bind(this),
+      update: this.update.bind(this),
       planAction: this.planAction.bind(this),
       actionButton: this.actionButton.bind(this),
     };
@@ -4641,7 +4902,11 @@ export class Editor {
    * @returns なし
    */
   private drawRegionExtra(ctx: CanvasRenderingContext2D, ox: number, oy: number): void {
+    if (this.trackEdit?.highlight) {
+      drawTrackConnections(ctx, this.doc, this.scale() / this.doc.division, ox, oy);
+    }
     this.rails.trackEditor.draw(ctx, this.doc, this.scale(), ox, oy);
+    this.railEditor.draw(ctx, this.scale() / this.doc.division, ox, oy);
     this.rails.tunnelEditor.draw(ctx, this.doc, this.scale(), ox, oy);
     this.drawLocalComments(ctx);
     this.drawMeasurement(ctx);
@@ -4722,6 +4987,17 @@ export class Editor {
    */
   private inspector(): void {
     renderRegionInspector(this.regionHost, element('#selection-info'), element('#selection-actions'));
+  }
+  /**
+   * 地域の探索開始・完了は行程と図面だけに反映する。
+   * @param なし
+   * @returns なし
+   */
+  private updateRoute(): void {
+    if (this.tool === 'route' && !this.floorplan.plan()) {
+      this.inspector();
+      this.requestRender();
+    }
   }
   /**
    * データ操作ボタンを作る。
@@ -4930,7 +5206,8 @@ export class Editor {
       selected: this.lineBrush.editingShape ? undefined : object,
       hiddenShapeId: this.lineBrush.shapeId,
       selectedDirection: this.selectedDirection(),
-      paletteTargets: this.paletteTargets(),
+      selectedItems: this.selectedItems(),
+      highlightedStations: this.railEditor.highlightedStations(),
       lines: this.lines,
       route: this.route,
       tunnelHiddenId: this.rails.tunnelEditor.mountain.editingId,
@@ -4992,7 +5269,15 @@ export class Editor {
       message: this.message.bind(this),
       requestRender: this.requestRender.bind(this),
       update: this.update.bind(this),
-      commit: this.commit.bind(this),
+      /**
+       * 地域の線路を直接編集した場合は駅間の経路も見直す。
+       * @param before 編集前の文書
+       * @param trackId 編集した線分
+       * @returns なし
+       */
+      commit(before, trackId) {
+        editor.commit(before, false, undefined, trackId);
+      },
       /**
        * 地域と間取りの選択を解除する。
        * @param なし
@@ -5125,6 +5410,34 @@ export class Editor {
       return;
     }
     const palette = button.closest<HTMLElement>('#map-tools, #plan-tools');
+    if (this.trackEdit) {
+      const action = button.dataset.action;
+      if (action === 'tracks-apply' || action === 'tracks-cancel') {
+        try {
+          await this.finishTrackEdit(action === 'tracks-apply');
+        } catch (error) {
+          this.message((error as Error).message, true);
+        }
+        focusToolCanvas(this.canvas);
+        return;
+      }
+      if (this.rails.trackEditor.editing && button.dataset.tool === 'track') {
+        this.trackMenu.display(false);
+        this.message('入力中の線路が残っています。', true);
+        focusToolCanvas(this.canvas);
+        return;
+      }
+      if (
+        (!this.lineBrush.editingShape || action === 'world-back') &&
+        ((palette && button.dataset.tool !== 'track' && action !== 'track-connect') ||
+          action === 'world-back' ||
+          action === 'rename')
+      ) {
+        if (!(await this.leaveTrackEdit())) {
+          return;
+        }
+      }
+    }
     if (palette || button.dataset.action?.startsWith('plan-') || button.dataset.action === 'map-back') {
       if (this.placementWrite) {
         await this.placementWrite;
@@ -5149,6 +5462,10 @@ export class Editor {
           button.dataset.planTool ||
           ['edit-menu', 'comment-tool', 'pointing'].includes(button.dataset.action ?? ''))
       ) {
+        return;
+      }
+      if (button.dataset.tool === 'set-route' && this.routeMenu.rail && !this.railEditor.available()) {
+        this.routeMenu.display(false);
         return;
       }
       if (palette || ['map-back', 'floorplan', 'world-back'].includes(button.dataset.action ?? '')) {
@@ -5194,6 +5511,7 @@ export class Editor {
           );
         }
         this.lines.reset();
+        this.railEditor.reset();
         this.commentTool = true;
         this.selectedComment = null;
         this.resetInspection();
@@ -5252,12 +5570,49 @@ export class Editor {
         }
       }
       if (button.dataset.action === 'track-connect' && this.created) {
-        const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined);
-        const count = connectTracks(this.rails.trackSurface());
-        this.selectTool();
+        const plan = this.floorplan.plan();
+        if (plan) {
+          const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined);
+          const count = connectTracks(plan);
+          this.selectTool();
+          focusToolCanvas(this.canvas);
+          this.commit(before);
+          this.message(`線路を接続しました（${count}区間を統合）。`);
+          return;
+        }
+        if (this.trackEdit && this.rails.trackEditor.editing) {
+          this.message('入力中の線路が残っています。', true);
+          return;
+        }
+        let draft: ReturnType<typeof regionReconnection>;
+        try {
+          draft = regionReconnection(this.doc);
+        } catch (error) {
+          this.message((error as Error).message, true);
+          focusToolCanvas(this.canvas);
+          return;
+        }
+        if (!draft.connected && !draft.merged) {
+          this.message('再接続できる端点や統合できる区間はありません。');
+          focusToolCanvas(this.canvas);
+          return;
+        }
+        const changes: string[] = [];
+        if (draft.connected) {
+          changes.push(`端点の接続　${draft.connected}か所`);
+        }
+        if (draft.merged) {
+          changes.push(`直線区間の統合　${draft.merged}か所`);
+        }
+        if (!this.trackEdit) {
+          this.beginTrackEdit();
+        }
+        this.rails.trackEditor.reset();
+        this.doc.trackLines = draft.trackLines;
+        this.trackEdit!.changed = true;
+        this.update();
+        this.message(`線路の再接続（${changes.join('、')}）`);
         focusToolCanvas(this.canvas);
-        this.commit(before);
-        this.message(`線路を接続しました（${count}区間を統合）。`);
         return;
       }
       if (button.dataset.action === 'tunnel-confirm') {
@@ -5291,8 +5646,14 @@ export class Editor {
       ) {
         this.rails.tunnelEditor.reset();
       }
+      if (button.dataset.action === 'track-edit') {
+        this.trackMenu.display(false);
+        this.beginTrackEdit(this.rails.trackEditor.selected);
+        return;
+      }
       if (button.dataset.action === 'track-delete') {
         this.rails.deleteTrack();
+        focusToolCanvas(this.canvas);
         return;
       }
       if (
@@ -5408,12 +5769,21 @@ export class Editor {
       }
       if (button.dataset.tool) {
         this.lines.reset();
+        this.railEditor.reset();
         if (this.tool === button.dataset.tool) {
           this.feedback.clearStatus();
         }
         this.route.clear();
         if (button.dataset.tool !== 'name' && button.dataset.tool !== 'name-brush') {
           this.nameCells.clear();
+        }
+        if (button.dataset.tool === 'set-route' && this.routeMenu.rail) {
+          this.railEditor.start();
+          return;
+        }
+        if (button.dataset.tool === 'track') {
+          this.beginTrackEdit();
+          return;
         }
         this.tool = button.dataset.tool as Tool;
         this.selection = null;
@@ -5422,8 +5792,9 @@ export class Editor {
       }
       const action = button.dataset.action;
       if (action === 'route-waypoint') {
-        this.route.beginWaypoint();
+        this.route.toggleWaypoints();
         this.update();
+        focusToolCanvas(this.canvas);
         return;
       }
       if (action === 'route-clear') {
@@ -5618,6 +5989,7 @@ export class Editor {
         if (range.start !== 0 && range.end !== size - 1) {
           throw new Error('内容を含む行・列の削除は、マップの端まで選択してください。');
         }
+        checkRailCrop(this.doc, selected.axis, range.start, range.end);
         const confirmed = await this.dialog.open(
           '描画エリアを切り詰める',
           [],
@@ -5652,10 +6024,16 @@ export class Editor {
       );
     } else if (this.selection.kind === 'all') {
       this.doc.paint = {};
-      this.doc.trackLines = [];
       this.doc.tracks = {};
       this.doc.stairs = {};
-      this.doc.facilities = [];
+      this.doc.facilities = this.doc.facilities.filter(
+        /**
+         * 一括削除でも駅を残す。
+         * @param item 施設
+         * @returns 駅か
+         */
+        item => item.kind === 'station',
+      );
       this.doc.labels = [];
       this.doc.directions = [];
     } else if (this.selection.kind === 'line') {
@@ -5721,6 +6099,14 @@ export class Editor {
    * @returns なし
    */
   private resetRegionTools(): void {
+    this.railEditor.reset();
+    if (this.trackEdit) {
+      this.trackEdit.release();
+      this.panels.setInert(this.session.stopped || this.switchingMode);
+    }
+    this.trackEdit = undefined;
+    this.trackMenu.display(false);
+    this.routeMenu.display(false);
     this.tool = 'select';
     this.lines.reset();
     this.route.clear();
@@ -5917,6 +6303,19 @@ export class Editor {
       delete menu.dataset.openedBy;
       return;
     }
+    if (this.trackEdit && !this.lineBrush.editingShape && !this.regionPointer.dragging() && !this.pan) {
+      if (!this.rails.trackEditor.cancelPending()) {
+        void this.finishTrackEdit(false);
+      } else {
+        this.update();
+      }
+      focusToolCanvas(this.canvas);
+      return;
+    }
+    if (this.railEditor.cancel(true)) {
+      return;
+    }
+    this.railEditor.reset();
     if (this.lines.cancel()) {
       this.feedback.clearStatus();
       this.update();
@@ -5975,6 +6374,7 @@ export class Editor {
    * @returns なし
    */
   private selectTool(structure = false): void {
+    this.railEditor.reset();
     this.resetInspection();
     this.commentTool = false;
     this.selectedComment = null;
@@ -6023,7 +6423,16 @@ export class Editor {
     if (!this.created) {
       return;
     }
+    if (!event.altKey && this.railEditor.editing) {
+      if (event.button === 0) {
+        element('#context').hidden = true;
+        focusToolCanvas(this.canvas);
+        this.railEditor.click(this.placementPoint(event), false);
+      }
+      return;
+    }
     if (event.button === 0 && !event.altKey) {
+      this.railEditor.reset();
       if (this.placementWrite) {
         return;
       }
@@ -6127,6 +6536,14 @@ export class Editor {
     if (this.lineBrush.editingShape) {
       return;
     }
+    if (this.trackEdit && event.button === 0) {
+      if (this.trackMenu.secondary) {
+        this.rails.eraseTrack(event);
+      } else {
+        this.rails.trackDown(event);
+      }
+      return;
+    }
     if (!plan && this.placingNew() && event.button === 0) {
       const at = this.placementPoint(event);
       if (at) {
@@ -6182,11 +6599,31 @@ export class Editor {
     ) {
       const p = this.pointerPosition(event);
       const rect = this.canvas.getBoundingClientRect();
-      if (
+      const inside =
         this.inside(p) &&
         event.clientX - rect.left >= CANVAS_METRICS.rulerPx &&
-        event.clientY - rect.top >= CANVAS_METRICS.rulerPx &&
-        this.lines.down(p, this.scale() / this.doc.division, this.tool === 'set-route', this.shapeIssue.bind(this))
+        event.clientY - rect.top >= CANVAS_METRICS.rulerPx;
+      if (
+        inside &&
+        this.tool === 'select' &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        this.region.entranceAt(event, true)?.facility.kind === 'station'
+      ) {
+        this.lines.reset();
+        this.rails.tunnelEditor.reset();
+        this.rails.trackEditor.reset();
+        this.regionPointer.down(event);
+        return;
+      }
+      if (
+        inside &&
+        this.lines.down(
+          this.routePoint(event),
+          this.scale() / this.doc.division,
+          this.tool === 'set-route',
+          this.shapeIssue.bind(this),
+        )
       ) {
         this.canvas.focus();
         this.canvas.setPointerCapture(event.pointerId);
@@ -6226,6 +6663,12 @@ export class Editor {
    */
   private move(event: PointerEvent): void {
     if (!this.created) {
+      return;
+    }
+    if (!this.pan && this.railEditor.editing) {
+      if (this.railEditor.move(this.placementPoint(event))) {
+        this.requestRender();
+      }
       return;
     }
     if (!this.pan && (this.lights.active || this.lights.dragging || this.lights.pasting)) {
@@ -6280,16 +6723,32 @@ export class Editor {
     if (this.lineBrush.editingShape) {
       return;
     }
+    if (!this.floorplan.plan() && this.tool === 'route') {
+      const point = this.pointerPosition(event);
+      if (
+        this.route.hover(this.inside(point) ? point : undefined, Math.min(0.8, (6 * this.doc.division) / this.scale()))
+      ) {
+        this.requestRender();
+      }
+      return;
+    }
     if (
       !this.floorplan.plan() &&
       !excluded.has('set-route') &&
       this.inside(this.pointerPosition(event)) &&
-      this.lines.move(this.pointerPosition(event), this.scale() / this.doc.division)
+      this.lines.move(
+        this.lines.placing ? this.routePoint(event) : this.pointerPosition(event),
+        this.scale() / this.doc.division,
+      )
     ) {
       this.requestRender();
       return;
     }
     if (this.rails.tunnelMove(event)) {
+      return;
+    }
+    if (this.trackEdit && this.trackMenu.secondary) {
+      this.rails.previewErase(event);
       return;
     }
     if (this.rails.trackMove(event)) {
@@ -6391,6 +6850,9 @@ export class Editor {
     if (this.inspection === 'pointing') {
       return;
     }
+    if (this.railEditor.editing) {
+      return;
+    }
     if (this.lines.up(this.message.bind(this))) {
       this.update();
       return;
@@ -6415,11 +6877,19 @@ export class Editor {
   private cancelGesture(keepRouteDraft = false): void {
     this.placementCheck?.abort();
     this.lines.cancel(keepRouteDraft);
+    if (!keepRouteDraft) {
+      if (this.railEditor.editing) {
+        this.currentTool = 'select';
+      }
+      this.railEditor.reset();
+    }
     this.commentDrag = null;
     if (this.lights.dragging) {
       this.lights.cancelPlacement();
     }
-    this.rails.cancelGesture();
+    if (!keepRouteDraft || !this.trackEdit) {
+      this.rails.cancelGesture();
+    }
     this.clipboard.cancelDrag();
     if (this.measurement?.dragging) {
       this.measurement = null;
@@ -6440,8 +6910,36 @@ export class Editor {
   private contextMenu(event: MouseEvent): void {
     this.placementCheck?.abort();
     delete element('#context').dataset.openedBy;
-
+    if (!this.floorplan.plan() && this.tool === 'route' && this.route.stops.length) {
+      event.preventDefault();
+      element('#context').hidden = true;
+      focusToolCanvas(this.canvas);
+      this.route.removeWaypoint(
+        this.doc,
+        this.pointerPosition(event),
+        this.scale() / this.doc.division,
+        this.update.bind(this),
+      );
+      return;
+    }
+    if (this.railEditor.editing) {
+      event.preventDefault();
+      element('#context').hidden = true;
+      focusToolCanvas(this.canvas);
+      this.railEditor.click(this.placementPoint(event), true);
+      return;
+    }
     this.selectedComment = null;
+    if (this.trackEdit && !this.lineBrush.editingShape) {
+      event.preventDefault();
+      element('#context').hidden = true;
+      if (!this.rails.trackEditor.cancelPending() && !this.trackMenu.secondary) {
+        this.rails.selectTrack(event);
+      }
+      this.update();
+      focusToolCanvas(this.canvas);
+      return;
+    }
     if (!this.created || this.lineBrush.editingShape || this.placingNew()) {
       event.preventDefault();
       return;
@@ -6470,6 +6968,27 @@ export class Editor {
     this.lights.reset();
     if (this.floorplan.plan()) {
       this.floorplan.context(event);
+      return;
+    }
+    if (
+      this.tool === 'select' &&
+      !this.inspection &&
+      !this.commentTool &&
+      !excluded.has('track') &&
+      this.rails.selectTrack(event)
+    ) {
+      event.preventDefault();
+      this.railEditor.reset();
+      this.lines.reset();
+      this.rails.tunnelEditor.reset();
+      this.lights.selected = undefined;
+      this.update();
+      const menu = element('#context');
+      menu.replaceChildren();
+      this.rails.trackActions(menu);
+      menu.hidden = false;
+      menu.style.left = `${Math.max(0, Math.min(event.clientX, window.innerWidth - menu.offsetWidth))}px`;
+      menu.style.top = `${Math.max(0, Math.min(event.clientY, window.innerHeight - menu.offsetHeight))}px`;
       return;
     }
     this.regionPointer.contextMenu(event);
@@ -6678,7 +7197,7 @@ export class Editor {
     if (data !== 'storymap:facility' && data !== 'storymap:station') {
       return;
     }
-    if (excluded.has(data.slice('storymap:'.length))) {
+    if (this.trackEdit || excluded.has(data.slice('storymap:'.length))) {
       return;
     }
     const at = this.placementPoint(event);

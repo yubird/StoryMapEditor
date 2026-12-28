@@ -107,5 +107,6 @@
 | テスト | 地域と間取りでWorker画像生成・旧世代破棄・再利用・障害時の同期復帰 | Worker画像の世代管理、再利用、同期描画への切り替えを確認する | [ui.render-cache.worker.spec.ts](../../../tests/ST/L4/browser/ui.render-cache.worker.spec.ts) |
 | テスト | ブラシ境界の部分更新・地域倍率画像・間取り履歴後の地域画像を再利用する | 境界をまたぐ部分更新と倍率往復、間取り履歴適用後の地域画像の再利用を確認する | [ui.render-cache.brush.spec.ts](../../../tests/ST/L4/browser/ui.render-cache.brush.spec.ts) |
 | テスト | 間取りの下地ブロックは画面移動・再利用・編集・高DPI・PNG出力を保つ | 間取り下地が表示の移動、再利用、高DPIやPNG出力に対応することを確認する | [ui.render-cache.floorplan.spec.ts](../../../tests/ST/L4/browser/ui.render-cache.floorplan.spec.ts) |
+| テスト | 駅の強調色は選択中だけ使い、概観・詳細の解除後と画像出力・凡例は標準色に戻る | 旧色を設定した駅で強調色と標準色の切替を照合する | [ui.render-cache.overview.spec.ts](../../../tests/ST/L4/browser/ui.render-cache.overview.spec.ts) |
 | テスト | 縮小画像の再利用・セル更新・辞書差替え・施設変更・出力詳細経路 | 概観画像の再利用と下地・施設変更後の更新を確認する | [ui.render-cache.overview.spec.ts](../../../tests/ST/L4/browser/ui.render-cache.overview.spec.ts) |
 | テスト | 地域の離脱で生成中・待機中の画像を破棄し再訪時に描き直す | 離脱時に生成中・待機中の描画を破棄し再訪時に再生成することを確認する | [ui.render-cache.worker.spec.ts](../../../tests/ST/L4/browser/ui.render-cache.worker.spec.ts) |

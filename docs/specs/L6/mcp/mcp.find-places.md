@@ -23,6 +23,8 @@
 | `places` | object[] | 各候補の id・kind・name と、定義がある場合の subtitle。名前と補足は NFKC 正規化・小文字化して部分一致、IDは完全一致。kind と query を併用できる。 |
 | `total` / `nextOffset` | integer / integer または null | 条件に合う総件数と次ページの offset。候補なしは空配列。 |
 
+地域では `kind: "station"` で駅、`kind: "railRoute"` で確定した軌道ルートを名前・IDで絞り込める。通常ルートの `route` とは別の種類。取得したIDから[駅と路線の詳細](mcp.get-place.md#地域の駅と軌道ルート)を照会できる。
+
 地域では `kind: "tunnel"` で確定済みトンネルを絞り込める。検索結果のIDは [get_place](mcp.get-place.md) の詳細照会に使える。
 
 ワールド・地域の確定ルートは `kind: "route"`、名称は「ルート」。同名の候補はIDで区別し、[get_place](mcp.get-place.md) で頂点と移動手段を確認できる。
@@ -51,6 +53,7 @@
 
 ## 関連実装・テスト
 
+- [`addRailPlaces`](../../../../src/features/mcp/rail-places.ts)・[路線の検索と範囲照合](../../../../tests/UT/L6/mcp/mcp.rail-places.test.ts)
 - [`addRoutes`](../../../../src/features/mcp/places.ts)
 - [`queryPlaces`](../../../../src/features/mcp/place-geometry.ts)
 - [編集状態からの要求振り分け](../../../../src/app/editor.ts)・[製品版テスト「ローカルMCPで起動中の編集状態を取得し、再起動後に再接続する」](../../../../tests/ST/L6/mcp/mcp.tools.e2e.ts)

@@ -133,6 +133,11 @@ export function duplicatePlaced<T extends Facility | PlanObject>(
     item.cells = Object.keys(resample(shape, oldDivision, division)) as CellKey[];
   }
   item.id = crypto.randomUUID();
+  if (!isPlanObject(item)) {
+    for (const entrance of item.entrances) {
+      delete entrance.id;
+    }
+  }
   item.origin = point(origin.x, origin.y, division);
   if ('floorplanId' in item) {
     delete item.floorplanId;

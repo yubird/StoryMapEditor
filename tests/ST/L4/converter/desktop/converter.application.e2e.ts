@@ -113,7 +113,7 @@ test('通常の形式変換では再検証成功後にだけ保存先を一度�
     await open.click();
     await run.click();
     await expect(page.locator('#status')).toHaveText('保存しました　' + path, { timeout: 30000 });
-    expect(await prompts.jsonValue()).toEqual([original.replace(/\.smepkg$/, '-v14.1-2km.smepkg')]);
+    expect(await prompts.jsonValue()).toEqual([original.replace(/\.smepkg$/, '-v15.0-2km.smepkg')]);
     expect((await WorkPackage.open(new Blob([await readFile(path)]))).drawingBase().info).toEqual(work.drawingBase().info);
   } finally { await app.close(); }
 });
@@ -128,7 +128,7 @@ test('独立起動・保存取消・実行の排他・1kmへの移行と再読�
     await app.evaluate(approveOpen, original);
     await page.locator('#open wa-button').click();
     await expect(page.locator('tbody tr').first()).toContainText('v12.0');
-    await expect(page.locator('tbody tr').first()).toContainText('v14.1');
+    await expect(page.locator('tbody tr').first()).toContainText('v15.0');
     await selectChoice(page.locator('#scale'), '1');
     await expect(page.locator('wa-dropdown-item').last()).toBeHidden();
     await expect(page.locator('tbody')).toContainText('940 × 580');
@@ -148,7 +148,7 @@ test('独立起動・保存取消・実行の排他・1kmへの移行と再読�
     const prompts = await app.evaluateHandle(recordSaveDialogs);
     await run.dblclick();
     await expect(page.locator('#status')).toContainText('保存しました', { timeout: 40000 });
-    expect(await prompts.jsonValue()).toEqual([original.replace(/\.smepkg$/, '-v14.1-1km.smepkg')]);
+    expect(await prompts.jsonValue()).toEqual([original.replace(/\.smepkg$/, '-v15.0-1km.smepkg')]);
     const result = await WorkPackage.open(new Blob([await readFile(path)]));
     expect(result.drawingBase().info).toMatchObject({ cellKilometers: 1, cols: 940, rows: 580 });
     expect(before.equals(await readFile(original))).toBeTruthy();

@@ -1,3 +1,7 @@
+/**
+ * @file 地域の表示範囲に合わせて地図、検証表示、編集用の重ね描きを更新する。
+ * @see [描画領域](../../../docs/specs/L4/ui.drawing-area.md)
+ */
 import { displayExcluded, filteredOpacity } from '../../features/selection-filter/model.ts';
 import { CANVAS_METRICS, directionMetrics } from '../../features/canvas/metrics.ts';
 import { lineRange } from '../../features/canvas/line-selection.ts';
@@ -41,7 +45,8 @@ export interface RegionRenderState {
   hiddenShapeId?: string;
   selected: Facility | NameRange | undefined;
   selectedDirection: DirectionMarker | undefined;
-  paletteTargets: (Facility | NameRange)[];
+  selectedItems: (Facility | NameRange)[];
+  highlightedStations?: ReadonlySet<string>;
   lines: import('../../features/routing/line-editor.ts').LineEditor;
   route: RegionRoute;
   tunnelHiddenId: string | undefined;
@@ -90,8 +95,9 @@ export function renderRegion(
     s.selectedTunnelId,
     displayExcluded.size ? displayExcluded : undefined,
     s.draft,
+    s.highlightedStations,
   );
-  renderPlanValidation(ctx, warnings, s.doc, s.planValidation, s.scale, ox, oy, s.width, s.height);
+  renderPlanValidation(warnings, s.doc, s.planValidation, s.scale, ox, oy, s.width, s.height);
   ctx.save();
   if (displayExcluded.has('set-route')) {
     ctx.globalAlpha *= filteredOpacity;
@@ -111,6 +117,8 @@ export function renderRegion(
       oy,
       s.route.walk?.edges ?? [],
       s.doc.tunnels ?? [],
+      s.route.book?.routes,
+      s.route.hovered,
     );
   }
   if (s.selection?.kind === 'terrain') {
@@ -143,7 +151,7 @@ export function renderRegion(
     ctx.restore();
   }
   if (s.selection?.kind === 'multiple') {
-    for (const item of s.paletteTargets) {
+    for (const item of s.selectedItems) {
       outlineShape(ctx, item, s.doc.division, step, ox, oy, '#2c7653');
     }
   }
