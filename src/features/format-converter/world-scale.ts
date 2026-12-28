@@ -1,3 +1,7 @@
+/**
+ * @file ワールドの縮尺変更に必要な寸法と位置を計算する。
+ * @see [関連仕様](../../../docs/specs/L3/converter/converter.world-scale.md)
+ */
 import { TILED_WORK_FORMAT } from '../persistence/package-format.ts';
 import { WORLD_SCALES } from '../../modes/world/config.ts';
 import { WORLD_MAX, WORLD_STANDARD_MAX, type WorldDocument } from '../world/model.ts';
@@ -11,7 +15,7 @@ export const LATEST_FORMAT = TILED_WORK_FORMAT.formatVersion + '.' + TILED_WORK_
 
 export interface Summary extends WorldDocument {
   version: 12 | 13 | 14;
-  subsetVersion: 0 | 1;
+  subsetVersion: 0 | 1 | 2;
 }
 
 /**

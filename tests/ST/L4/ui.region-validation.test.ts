@@ -100,7 +100,7 @@ test('保存元の変わった地域のエラーは通知せず、同じ作品�
 
 test('退避待ちに古くなった結果は破棄し、次の地域へ進む応答だけを返す', /** 退避の前後と後続地域の確定を確認する。@param t 試験環境 @returns 完了 */ async t => {
   const { archive, validation, messages, changed, replies, writes, started, finish, send } = setup(t);
-  const ready = { status: 'ready', name: '地域', routeModes: new Map(), content: '{}' } as const;
+  const ready = { status: 'ready', name: '地域', railRoutes: new Array<import("../../../src/features/routing/rail-persistence.ts").SavedRailRoute>(), routeModes: new Map(), content: '{}' } as const;
   const pending = send({ ...ready, id: 'a', plans: ['old'], files: [] });
   await started.promise;
   archive.set('a', source());

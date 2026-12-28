@@ -1,3 +1,8 @@
+/**
+ * @file 移動手段と通常ルートの保存項目を検証する。
+ * @see [関連仕様](../../../docs/specs/L1/io.package-file.md)
+ */
+import { supportsRailRoutes, TILED_WORK_FORMAT, type PackageFormat } from '../persistence/package-format.ts';
 import { matchesWorldPoint } from '../world/position.ts';
 import { validateUserPresetCount } from '../../models/presets.ts';
 import type { MapDrawing } from '../../models/map.ts';
@@ -5,14 +10,14 @@ import type { WorldState } from '../world/editing.ts';
 import { routeIssue } from './geometry.ts';
 import { isPresetSpeed, isSpeedRatio, walking, type TravelMode, type LineRoute, type RoutePoint } from './network.ts';
 
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+export const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 /**
  * 配列やnullを除外し保存オブジェクトを得る。
  * @param value 保存項目
  * @returns オブジェクト
  */
-function record(value: unknown): Record<string, unknown> {
+export function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error('移動手段またはルートの保存項目が不正です。');
   }
@@ -22,9 +27,10 @@ function record(value: unknown): Record<string, unknown> {
 /**
  * 作品の追加手段を検証しアプリの標準に続ける。
  * @param value 作品のプリセットファイル
+ * @param format 元の作品形式
  * @returns 表示順の一覧
  */
-export function readTravelPresets(value: unknown): TravelMode[] {
+export function readTravelPresets(value: unknown, format: PackageFormat = TILED_WORK_FORMAT): TravelMode[] {
   const { presets } = record(value);
   const ids = new Set<string>();
   if (!Array.isArray(presets)) {
@@ -33,7 +39,10 @@ export function readTravelPresets(value: unknown): TravelMode[] {
   validateUserPresetCount(presets.length, '移動手段');
   const modes = [structuredClone(walking)];
   for (const raw of presets) {
-    const { id, name, instant, speeds } = record(raw);
+    const { id, name, instant, speeds, railEligible } = record(raw);
+    if (railEligible !== undefined && (!supportsRailRoutes(format) || typeof railEligible !== 'boolean')) {
+      throw new Error('移動手段の軌道用設定が不正です。');
+    }
     if (typeof id !== 'string' || !uuid.test(id) || ids.has(id)) {
       throw new Error('移動手段のIDが不正または重複しています。');
     }
@@ -54,7 +63,7 @@ export function readTravelPresets(value: unknown): TravelMode[] {
       previous = speed;
     }
     ids.add(id);
-    modes.push({ id, name, instant, speeds: [...speeds] });
+    modes.push({ id, name, instant, ...(railEligible === undefined ? {} : { railEligible }), speeds: [...speeds] });
   }
   return modes;
 }

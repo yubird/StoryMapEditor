@@ -11,7 +11,7 @@ import { WorkPackage } from '../../../src/features/persistence/work-package.ts';
 import { loadPackageFloorplan } from '../../../src/features/persistence/package-file.ts';
 import { sampleFiles } from '../../helpers/package-sample.ts';
 
-test('14.1の地域と各階の配置光源は共有プリセット削除後も保存往復する', /** 展開した間取りの再保存と光源のない作品の保存を確認する。@param なし @returns 完了 */ async () => {
+test('14.2の地域と各階の配置光源は共有プリセット削除後も保存往復する', /** 展開した間取りの再保存と光源のない作品の保存を確認する。@param なし @returns 完了 */ async () => {
   const work = await WorkPackage.open(await createPackageZip(sampleFiles(1)));
   assert.equal(work.lightPresets.length,3);
   const regionId = work.regions[0].id, loaded = await work.loadRegion(regionId);
@@ -30,7 +30,7 @@ test('14.1の地域と各階の配置光源は共有プリセット削除後も�
   const upgraded = await WorkPackage.open(await old.encodeWorld(old.drawingBase(),new Date().toISOString()));
   const files = await upgraded.copyFiles(), decoder = new TextDecoder();
   assert.deepEqual(JSON.parse(decoder.decode(files.get('light-presets.json'))),{presets:[]});
-  assert.deepEqual(JSON.parse(decoder.decode(files.get('manifest.json'))).fileInfo.format,{formatVersion:14,subsetVersion:1});
+  assert.deepEqual(JSON.parse(decoder.decode(files.get('manifest.json'))).fileInfo.format,{formatVersion:14,subsetVersion:2});
 });
 
 test('光源プリセット一覧の欠落と不正な光源位置・取付面を拒否する', /** 読み込みの異常系を確認する。@param なし @returns 完了 */ async () => {

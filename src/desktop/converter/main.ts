@@ -82,7 +82,7 @@ function save(event: IpcMainInvokeEvent, bytes: Uint8Array, scale: number, versi
         !(bytes instanceof Uint8Array) ||
         !bytes.length ||
         !Number.isSafeInteger(scale) ||
-        !['12.0', '13.0', '13.1', '14.0', '14.1'].includes(version) ||
+        !['12.0', '13.0', '13.1', '14.0', '14.1', '14.2'].includes(version) ||
         typeof repaired !== 'boolean'
       ) {
         throw new Error('保存内容または出力設定が不正です。');

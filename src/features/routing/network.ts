@@ -1,3 +1,7 @@
+/**
+ * @file 通常ルートと移動手段の定義、探索に使う距離と時間を扱う。
+ * @see [関連仕様](../../../docs/specs/L5/editor.route-search.md)
+ */
 import type { Cell, CellKey } from '../../models/map.ts';
 import { cell, key } from '../../utils/grid.ts';
 import { closestTrackPoint } from '../track/line-geometry.ts';
@@ -7,6 +11,7 @@ export interface TravelMode {
   id: string;
   name: string;
   instant: boolean;
+  railEligible?: boolean;
   speeds: number[];
 }
 export const walking: TravelMode = { id: 'walk', name: '徒歩', instant: false, speeds: [3, 4, 5] };

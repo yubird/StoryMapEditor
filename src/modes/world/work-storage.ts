@@ -5,6 +5,7 @@
  * @see [地域と間取りの入場制限](../../../docs/specs/L4/ui.region-entry.md)
  * @see [共有色の使用箇所](../../../docs/specs/L5/editor.brush-fill-and-palettes.md)
  */
+import { saveRailRoutes, readRailRoutes, type SavedRailRoute } from '../../features/routing/rail-persistence.ts';
 import { draftJSON } from '../../features/persistence/serialization.ts';
 import { cloneDrawing } from '../../models/tile-layer.ts';
 import { walking } from '../../features/routing/network.ts';
@@ -77,6 +78,7 @@ export class WorldWorkStorage {
   private draftPalettes?: MapDocument['palettes'];
   private draftPresets?: PresetCollection;
   // 未表示地域は図面全体を展開せず、読み込みと保存の両方に同じ割り当てを反映する。
+  private readonly railAssignments = new Map<string, SavedRailRoute[]>();
   readonly routeAssignments = new Map<string, Map<string, string>>();
   regionArchive = new Map<string, WorkPackage>();
   saving = false;
@@ -138,7 +140,7 @@ export class WorldWorkStorage {
     state.regions = next.regions;
     this.source = source;
     this.regionArchive.set(id, source);
-    this.host.validation.states.set(id, { status: 'ready', routeModes: new Map(), name });
+    this.host.validation.states.set(id, { status: 'ready', routeModes: new Map(), railRoutes: [], name });
     this.host.validation.verifiedPlans.set(id, []);
     return id;
   }
@@ -233,8 +235,14 @@ export class WorldWorkStorage {
     for (const line of doc.routes ?? []) {
       routeModes.set(line.id, line.travelModeId);
     }
-    this.host.validation.states.set(id, { status: 'ready', routeModes, name: doc.name });
+    this.host.validation.states.set(id, {
+      status: 'ready',
+      routeModes,
+      railRoutes: saveRailRoutes(doc.railRoutes ?? []),
+      name: doc.name,
+    });
     this.routeAssignments.delete(id);
+    this.railAssignments.delete(id);
   }
 
   /**
@@ -244,12 +252,73 @@ export class WorldWorkStorage {
    * @returns なし
    */
   changeTravelModes(changes: readonly TravelReference[], undo: boolean): void {
-    for (const { regionId, routeId, modeId } of changes) {
+    const grouped = new Map<string, NonNullable<TravelReference['rail']>[]>();
+    for (const { regionId, routeId, modeId, rail } of changes) {
+      if (rail) {
+        const group = grouped.get(regionId) ?? [];
+        group.push(rail);
+        grouped.set(regionId, group);
+        continue;
+      }
       const mode = undo ? modeId : walking.id;
       const routes = this.routeAssignments.get(regionId) ?? new Map<string, string>();
       routes.set(routeId, mode);
       this.routeAssignments.set(regionId, routes);
       this.host.validation.states.get(regionId)?.routeModes?.set(routeId, mode);
+    }
+    for (const [id, group] of grouped) {
+      const state = this.host.validation.states.get(id)!;
+      const routes = [...(state.railRoutes ?? [])];
+      group.sort(
+        /**
+         * 複数手段の削除でも元の並び位置を保つ。
+         * @param a 一方の変更
+         * @param b 他方の変更
+         * @returns 復元は昇順、削除は降順
+         */
+        (a, b) => (undo ? a.index - b.index : b.index - a.index),
+      );
+      for (const { index, route } of group) {
+        if (undo) {
+          routes.splice(index, 0, route);
+        } else {
+          routes.splice(index, 1);
+        }
+      }
+      state.railRoutes = routes;
+      this.railAssignments.set(id, routes);
+    }
+  }
+
+  /**
+   * 表示中の未退避のルートを移動手段変更時の基準にする。
+   * @param id 地域ID
+   * @param doc 表示中の地域
+   * @returns なし
+   */
+  rememberActiveRailRoutes(id: string, doc: MapDocument): void {
+    const state = this.host.validation.states.get(id);
+    if (state) {
+      state.railRoutes = saveRailRoutes(doc.railRoutes ?? []);
+    }
+    this.railAssignments.delete(id);
+  }
+
+  /**
+   * 未保存の削除と履歴からの復元を読み込んだ地域に反映する。
+   * @param id 地域ID
+   * @param doc 対象地域
+   * @returns なし
+   */
+  applyRailRoutes(id: string, doc: MapDocument): void {
+    const routes = this.railAssignments.get(id);
+    if (!routes) {
+      return;
+    }
+    if (routes.length) {
+      doc.railRoutes = readRailRoutes(routes, doc, this.host.state.travelModes);
+    } else {
+      delete doc.railRoutes;
     }
   }
 
@@ -260,6 +329,7 @@ export class WorldWorkStorage {
    * @returns なし
    */
   private applyTravelModes(id: string, doc: MapDocument): void {
+    this.applyRailRoutes(id, doc);
     const changes = this.routeAssignments.get(id);
     if (!changes) {
       return;
@@ -343,6 +413,7 @@ export class WorldWorkStorage {
         this.regionArchive.delete(id);
         this.host.validation.forget(id);
         this.routeAssignments.delete(id);
+        this.railAssignments.delete(id);
         this.host.regionSummaries.delete(id);
         const thumbnail = this.host.regionThumbnails.get(id);
         if (thumbnail) {
@@ -727,7 +798,13 @@ export class WorldWorkStorage {
       comment => !comment.regionId || !this.regionDrafts.has(comment.regionId),
     );
     return WorkPackage.open(
-      await this.source.encodeWorld(snapshot, timestamp, this.regionArchive, this.routeAssignments),
+      await this.source.encodeWorld(
+        snapshot,
+        timestamp,
+        this.regionArchive,
+        this.routeAssignments,
+        this.railAssignments,
+      ),
     );
   }
 
@@ -827,10 +904,11 @@ export class WorldWorkStorage {
    * @returns なし
    */
   private acceptDrafts(source: WorkPackage): void {
-    for (const id of this.routeAssignments.keys()) {
+    for (const id of new Set([...this.routeAssignments.keys(), ...this.railAssignments.keys()])) {
       if (source.floorplans.has(id)) {
         this.regionArchive.set(id, source);
         this.routeAssignments.delete(id);
+        this.railAssignments.delete(id);
       }
     }
     for (const id of this.regionDrafts.keys()) {
@@ -956,7 +1034,13 @@ export class WorldWorkStorage {
     const timestamp = new Date().toISOString();
     const base = await WorkPackage.open(
       this.source
-        ? await this.source.encodeWorld(snapshot, timestamp, this.regionArchive, this.routeAssignments)
+        ? await this.source.encodeWorld(
+            snapshot,
+            timestamp,
+            this.regionArchive,
+            this.routeAssignments,
+            this.railAssignments,
+          )
         : await encodeNewWork(snapshot, timestamp),
     );
     const blob = await base.replaceFixturePresets(presets);

@@ -213,6 +213,7 @@ dialog input[type=color] { width: 100%; height: 38px; padding: 3px; }
 .fixture-preset-preview { height: 260px; max-width: 100%; justify-self: center; }
 .fixture-preset-detail label { display: grid; gap: 4px; }
 .fixture-ceiling-toggle, .travel-instant-toggle { margin-block: 6px; }
+.travel-rail-toggle { margin-block-start: 6px; }
 .fixture-preset-dimensions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 8px; }
 .fixture-trial-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px; }
 .fixture-trial-heading .section-heading { margin: 0; }

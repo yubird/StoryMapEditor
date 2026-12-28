@@ -672,7 +672,7 @@ test('移動時間を伴わない馬車を保存し、再読込後に速度と�
   const buffer = await encodeFixture(JSON.stringify(createDocument(16,16)),{worldRoutes:[line], modes:[cart]});
   const panel=page.locator('#extension-panel'), toggle=page.locator('[data-panel=travel-modes]');
   const dialog=page.locator('dialog:modal'), ratio=dialog.locator('wa-number-input input');
-  const speed=panel.locator('wa-number-input input'), instant=panel.locator('wa-switch');
+  const speed=panel.locator('wa-number-input input'), instant=panel.locator('wa-switch.travel-instant-toggle');
   const confirm=panel.getByRole('button',{name:'確定'});
   /** 保存データを開き馬車の編集に入る。@param data 作品 @returns 完了 */
   async function openCart(data:Buffer):Promise<void>{
@@ -682,15 +682,19 @@ test('移動時間を伴わない馬車を保存し、再読込後に速度と�
     await panel.locator('.fixture-preset-name').filter({hasText:'馬車'}).click();
     await panel.getByRole('button',{name:'編集',exact:true}).click();
   }
-  /** 名前欄と速度欄の間にスイッチの上下余白があるか確認する。@param state 切り替え状態 @returns 完了 */
+  /** 名称、軌道用、時間設定、速度の並びとスイッチ前後の余白を確認する。@param state 切り替え状態 @returns 完了 */
   async function checkSpacing(state: string): Promise<void> {
-    const gaps = await instant.evaluate(/** 前後の入力欄との間隔を測る。@param control スイッチ @returns 上下の距離 */ control => {
-      const rect = control.getBoundingClientRect();
-      return [rect.top - control.previousElementSibling!.getBoundingClientRect().bottom,
-        control.nextElementSibling!.getBoundingClientRect().top - rect.bottom];
+    const detail=panel.locator('.fixture-preset-detail');
+    await expect(detail.locator('wa-input + .travel-rail-toggle + .travel-instant-toggle + wa-number-input + wa-number-input + wa-number-input')).toHaveCount(1);
+    const gaps = await instant.evaluate(/** 名称欄から速度欄までの間隔を測る。@param control 時間設定 @returns 各項目の間隔 */ control => {
+      const rail = control.previousElementSibling!;
+      const first = rail.getBoundingClientRect();
+      const second = control.getBoundingClientRect();
+      return [first.top - rail.previousElementSibling!.getBoundingClientRect().bottom,
+        second.top - first.bottom, control.nextElementSibling!.getBoundingClientRect().top - second.bottom];
     });
-    expect(gaps).toEqual([18,18]);
-    await panel.locator('.fixture-preset-detail').screenshot({animations:'disabled',path:pngPath('travel-instant-' + state + '.png')});
+    expect(gaps).toEqual([18,18,18]);
+    await detail.screenshot({animations:'disabled',path:pngPath('travel-instant-' + state + '.png')});
   }
   await openCart(buffer);
   await checkSpacing('off');
@@ -841,7 +845,7 @@ test('到着点の仮線と探索中の連打・取消・再探索', /** Worker�
   await expect(progress).toBeHidden();
 });
 
-/** 直列の駅と孤立した駅を置き、保存形式の更新前は画面に渡る候補だけを試験用に足す。@param page 画面 @param count 軌道用の候補数 @returns 地域の表示完了 */
+/** 直列の駅と孤立した駅を置き、軌道用の登録を含む作品を読み込む。@param page 画面 @param count 軌道用の候補数 @returns 地域の表示完了 */
 async function railRegion(page:Page,count:number):Promise<void>{
   const {addFacility}=await import('../../../../src/features/map/document.ts');
   const {point}=await import('../../../../src/utils/grid.ts');
@@ -857,23 +861,12 @@ async function railRegion(page:Page,count:number):Promise<void>{
   }
   addFacility(doc,5,9,'station').name='Z駅';
   await page.goto('/');
-  await openFixture(page,doc);
-  if(count){
-    await page.evaluate(
-      /** 軌道ルート画面にだけ候補を用意し、作品ファイルや登録済みの移動手段を変えない。@param count 候補数 @returns 完了 */
-      async count=>{
-        const path='/src/modes/world/editor.ts';
-        const {WorldEditor}=await import(path);
-        const original=Object.getOwnPropertyDescriptor(WorldEditor.prototype,'travelModes')!.get!;
-        const modes:Array<import('../../../../src/features/routing/network.ts').TravelMode & {railEligible:boolean}>=[];
-        for(const name of ['電車','気動車'].slice(0,count)){
-          modes.push({id:crypto.randomUUID(),name,railEligible:true,instant:false,speeds:[20,40,60]});
-        }
-        Object.defineProperty(WorldEditor.prototype,'travelModes',{
-          /** 表示用の手段を追加する。@param なし @returns 候補一覧 */
-          get(){return [...original.call(this),...modes];},
-        });
-      },count);
+  if(!count)await openFixture(page,doc);
+  else{
+    const modes:import('../../../../src/features/routing/network.ts').TravelMode[]=[];
+    for(const name of ['電車','気動車'].slice(0,count))modes.push({id:crypto.randomUUID(),name,railEligible:true,instant:false,speeds:[20,40,60]});
+    const buffer=await encodeFixture(JSON.stringify(doc),{worldRoutes:[],modes});
+    await page.locator('#file').setInputFiles({name:'rail.smepkg',mimeType:'application/x-smepkg',buffer});
   }
   await enterRegionFromWorld(page);
 }
@@ -1044,3 +1037,84 @@ async function railOverlap({page}:{page:Page}):Promise<void>{
   await expect(list.locator('select[name=route] option')).toHaveText(['1. 各駅停車']);
 }
 test('軌道ルートは逆順の重複を拒否し、0分停車の普通と快速を併設できる',railOverlap);
+
+/** 作品へ新規登録し、保存後の履歴と未入場の地域に対する一括変更を確認する。@param fixture 画面 @returns 完了 */
+async function railSave({page}:{page:Page}):Promise<void>{
+  const {downloadWork}=await import('../../../helpers/editor-workspace.ts');
+  await railRegion(page,0);
+  const toggle=page.locator('[data-panel=travel-modes]'),panel=page.locator('#extension-panel');
+  const confirm=panel.getByRole('button',{name:'確定',exact:true});
+  await toggle.click();
+  await panel.getByRole('button',{name:'追加する'}).click();
+  await panel.locator('wa-input input').fill('電車');
+  await panel.locator('.travel-rail-toggle').click();
+  await confirm.click();
+  await expect(panel.locator('.fixture-preset-name').last()).toContainText('電車');
+  await toggle.click();
+  const parent=page.locator('#map-tools [data-tool=set-route]');
+  await parent.getByRole('button').press('ArrowDown');
+  await page.getByRole('menuitemradio',{name:'軌道ルート'}).click();
+  await click(page,9,17);await click(page,33,17);
+  await page.locator('#selection-actions').getByRole('button',{name:'確定',exact:true}).click();
+  const dialog=page.locator('dialog:modal');
+  await dialog.locator('wa-input[name=name] input').fill('中央快速線');
+  await dialog.getByRole('button',{name:'確定',exact:true}).click();
+  await expect(page.locator('#selection-info')).toContainText('中央快速線');
+  /** 保存済みの駅と路線を読み直す。@param buffer 保存作品 @param exists 路線があるか @returns 作品 */
+  async function verify(buffer:Buffer,exists:boolean){
+    const work=await WorkPackage.open(new Blob([new Uint8Array(buffer)]));
+    const {document}=await work.loadRegion(work.regions[0].id);
+    expect(document.trackLines).toHaveLength(4);
+    expect(document.facilities).toHaveLength(6);
+    expect(document.railRoutes??[]).toHaveLength(exists?1:0);
+    if(exists){
+      expect(work.travelModes[1].railEligible).toBe(true);
+      expect(document.railRoutes![0]).toMatchObject({name:'中央快速線',defaultMinutes:2,stops:[{pass:false},{pass:true},{pass:false}]});
+    }
+    return work;
+  }
+  await verify(await downloadWork(page),true);
+  await page.locator('#undo').click();
+  await verify(await downloadWork(page),false);
+  await page.locator('#redo').click();
+  const buffer=await downloadWork(page);
+  await verify(buffer,true);
+  await page.goto('/');
+  await page.locator('#file').setInputFiles({name:'route.smepkg',mimeType:'application/x-smepkg',buffer});
+  await toggle.click();
+  await expect(page.locator('.world-region-validation.checking')).toHaveCount(0);
+  await panel.locator('.fixture-preset-name').filter({hasText:'電車'}).click();
+  await panel.getByRole('button',{name:'編集',exact:true}).click();
+  await panel.locator('.travel-rail-toggle').click();
+  await confirm.click();
+  await expect(dialog).toContainText('中央快速線');
+  await dialog.getByRole('button',{name:'キャンセル'}).click();
+  await confirm.click();
+  await dialog.getByRole('button',{name:'解除して削除'}).click();
+  await toggle.click();
+  /** ワールド側で一括変更を保存する。@param exists ルートの有無 @returns 作品 */
+  async function worldSave(exists:boolean){
+    const pending=page.waitForEvent('download');
+    await page.locator('.world-header [data-world-command=save]').click();
+    return verify(await readFile(await (await pending).path()),exists);
+  }
+  const cleared=await worldSave(false);
+  expect(cleared.travelModes[1].name).toBe('電車');
+  expect(cleared.travelModes[1].railEligible).toBeUndefined();
+  await page.locator('.world-header [data-world-command=undo]').click();
+  await worldSave(true);
+  await page.locator('.world-header [data-world-command=redo]').click();
+  await worldSave(false);
+  await page.locator('.world-header [data-world-command=undo]').click();
+  await enterRegionFromWorld(page);
+  await click(page,9,17);
+  await expect(page.locator('#selection-actions')).toContainText('接続済み軌道ルート');
+  await toggle.click();
+  await panel.getByRole('button',{name:'電車を削除'}).click();
+  await expect(dialog).toContainText('中央快速線');
+  await dialog.getByRole('button',{name:'削除',exact:true}).click();
+  await confirm.click();
+  await toggle.click();
+  expect((await verify(await downloadWork(page),false)).travelModes).toHaveLength(1);
+}
+test('軌道用の登録と軌道ルートの保存後の履歴、未入場での解除と再入場後の削除',railSave);

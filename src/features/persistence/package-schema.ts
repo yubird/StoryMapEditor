@@ -1,3 +1,7 @@
+/**
+ * @file 地域モデルと分割保存した各ファイルを相互に変換する。
+ * @see [関連仕様](../../../docs/specs/L1/io.package-file.md)
+ */
 import { readLights, saveLight } from '../lights/persistence.ts';
 import type { Light } from '../lights/model.ts';
 import { PACKAGE_FORMAT, requirePackageFormat } from './package-format.ts';
@@ -154,6 +158,7 @@ export function splitPackage(
     tracks,
     trackLines,
     routes,
+    railRoutes,
     facilities,
     labels,
     directions,
@@ -226,6 +231,7 @@ export function splitPackage(
       paint,
       stairs,
       ...(routes === undefined ? {} : { routes }),
+      ...(railRoutes === undefined ? {} : { railRoutes }),
       trackLines: trackLines ?? [],
       facilities: regionFacilities,
       labels,

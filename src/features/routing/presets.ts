@@ -1,3 +1,7 @@
+/**
+ * @file 作品に登録する移動手段の編集パネルを構成する。
+ * @see [関連仕様](../../../docs/specs/L5/editor.route-search.md)
+ */
 import type { InputDialog } from '../../components/dialog.ts';
 import { PRESET_LIMIT } from '../../models/presets.ts';
 import { focusRendered } from '../../utils/element.ts';
@@ -29,7 +33,7 @@ import {
  */
 export async function openTravelModes(
   initial: Preset[],
-  usages: (id: string) => string[] | null,
+  usages: (id: string, railOnly: boolean) => { places: string[]; rails: string[] } | null,
   confirmation: InputDialog,
   save: (next: Preset[]) => void,
   mount: MountPanel,
@@ -51,23 +55,52 @@ export async function openTravelModes(
 
   /**
    * 参照先の確認を行い、下書き中に使用件数が変わった場合には再確認する。
-   * @param mode 削除するプリセット
+   * @param mode 削除または軌道用を解除するプリセット
+   * @param railOnly 軌道用の解除だけを行うか
    * @returns 削除できるか
    */
-  async function approve(mode: Preset): Promise<boolean> {
-    const places = usages(mode.id);
-    if (places === null) {
-      status.textContent = 'すべての地域の検証が完了するまで、移動手段は削除できません。';
+  async function approve(mode: Preset, railOnly = false): Promise<boolean> {
+    const usage = usages(mode.id, railOnly);
+    if (usage === null) {
+      status.textContent = railOnly
+        ? 'すべての地域の検証が完了するまで、軌道用を解除できません。'
+        : 'すべての地域の検証が完了するまで、移動手段は削除できません。';
       return false;
     }
-    const summary = places.join('\n');
-    if (summary && approved.get(mode.id) !== summary) {
-      const message = `「${mode.name}」を削除すると、次のルートの移動手段が「徒歩」に変わります。速度比率は維持されます。\n\n${summary}`;
-      if (!(await confirmation.open('使用中の移動手段を削除', [], message, undefined, '削除'))) {
+    const { places, rails } = usage;
+    const messages: string[] = [];
+    if (places.length) {
+      messages.push(
+        `「${mode.name}」を削除すると、次のルートの移動手段が「徒歩」に変わります。速度比率は維持されます。\n\n${places.join('\n')}`,
+      );
+    }
+    if (rails.length) {
+      messages.push(
+        `「${mode.name}」は次の軌道ルートで使用中です。設定済みの軌道ルートは削除されます。線路と駅は残ります。\n\n${rails.join('\n')}`,
+      );
+    }
+    const summary = messages.join('\n\n');
+    if (summary && (railOnly || approved.get(mode.id) !== summary)) {
+      if (
+        !(await confirmation.open(
+          railOnly ? '軌道用を解除' : '使用中の移動手段を削除',
+          [],
+          summary,
+          undefined,
+          railOnly ? '解除して削除' : '削除',
+        ))
+      ) {
+        return false;
+      }
+      const current = usages(mode.id, railOnly);
+      if (JSON.stringify(current) !== JSON.stringify(usage)) {
+        status.textContent = '移動手段の使用先が変わりました。';
         return false;
       }
     }
-    approved.set(mode.id, summary);
+    if (!railOnly) {
+      approved.set(mode.id, summary);
+    }
     return true;
   }
   /**
@@ -105,6 +138,14 @@ export async function openTravelModes(
     }
     if (item) {
       const value = { ...item, name: item.name.trim() };
+      if (
+        draft[index]?.id === value.id &&
+        draft[index]?.railEligible &&
+        !value.railEligible &&
+        !(await approve(value, true))
+      ) {
+        return;
+      }
       const next = upsertById(presets, value);
       presets = next;
       save(next);
@@ -412,7 +453,25 @@ export async function openTravelModes(
       speed.addEventListener('change', sync.bind(null, true));
     }
     showSpeeds();
-    return [name, instant, ...inputs];
+    const rail = themedSwitch('軌道用', current.railEligible === true);
+    rail.classList.add('travel-rail-toggle');
+    rail.addEventListener(
+      'change',
+      /**
+       * 軌道ルートの候補に含めるかを切り替える。
+       * @param なし
+       * @returns なし
+       */
+      () => {
+        if (rail.checked) {
+          current.railEligible = true;
+        } else {
+          delete current.railEligible;
+        }
+        refresh();
+      },
+    );
+    return [name, rail, instant, ...inputs];
   }
   render();
   await new Promise<void>(

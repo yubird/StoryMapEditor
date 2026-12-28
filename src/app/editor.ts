@@ -7,6 +7,7 @@
 import { tileDrawing } from '../models/tile-layer.ts';
 import { cloneDrawing } from '../models/tile-layer.ts';
 import { RouteFeedback } from '../features/routing/feedback.ts';
+import type { RailRoute } from '../features/routing/rail-draft.ts';
 import { RailEditor } from '../features/routing/rail-editor.ts';
 import { RouteMenu } from '../features/routing/route-menu.ts';
 import { LineEditor } from '../features/routing/line-editor.ts';
@@ -202,6 +203,7 @@ export class Editor {
   private dialog = new InputDialog();
   private readonly routeMenu: RouteMenu;
   private readonly railEditor = new RailEditor(
+    this.commitRailRoutes.bind(this),
     this.dialog,
     this.setRailEditing.bind(this),
     this.update.bind(this),
@@ -2761,6 +2763,20 @@ export class Editor {
     }
     this.lines.cancel();
     this.update();
+  }
+  /**
+   * 軌道ルートの追加・差し替え・削除を地域の履歴に記録する。
+   * @param routes 確定後のルート
+   * @returns なし
+   */
+  private commitRailRoutes(routes: RailRoute[]): void {
+    const before = { ...this.doc };
+    if (routes.length) {
+      this.doc.railRoutes = routes;
+    } else {
+      delete this.doc.railRoutes;
+    }
+    this.commit(before);
   }
   /**
    * 地域ルートの変更を履歴と退避の対象にする。

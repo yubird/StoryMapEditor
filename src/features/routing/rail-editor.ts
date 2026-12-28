@@ -13,19 +13,24 @@ import { RailDraft, type RailRoute } from './rail-draft.ts';
 import { RailNetwork, railMeters } from './rail-path.ts';
 import { drawRouteStroke, ROUTE_COLOR } from './render.ts';
 
-/** 軌道用の指定を持つ追加手段だけを候補にする。 */
-type Mode = TravelMode & { railEligible?: boolean };
-
 /** 地域の表示中だけ使う編集状態。線路・駅・通常ルートの選択とは分ける。 */
 export class RailEditor {
   private doc?: MapDocument;
-  private modes: Mode[] = [];
-  private routes: RailRoute[] = [];
+  private modes: TravelMode[] = [];
+  /**
+   * 取得のたびに履歴復元後の地域を参照する。
+   * @param なし
+   * @returns 確定したルート
+   */
+  private get routes(): RailRoute[] {
+    return this.doc?.railRoutes ?? [];
+  }
   private draft?: RailDraft;
   private selected?: RailRoute;
 
   /**
    * 右ペインと図面の操作を接続する。
+   * @param commit 確定した地域のルートを履歴に反映
    * @param dialog 入力画面
    * @param change ツールと選択状態の更新
    * @param update 画面の更新
@@ -33,6 +38,7 @@ export class RailEditor {
    * @returns 軌道ルートの操作
    */
   constructor(
+    private commit: (routes: RailRoute[]) => void,
     private dialog: InputDialog,
     private change: (editing: boolean) => void,
     private update: () => void,
@@ -45,11 +51,13 @@ export class RailEditor {
    * @param modes 作品の移動手段
    * @returns なし
    */
-  bind(doc: MapDocument | undefined, modes: readonly Mode[]): void {
+  bind(doc: MapDocument | undefined, modes: readonly TravelMode[]): void {
     if (this.doc !== doc) {
       this.reset();
-      this.routes = [];
       this.doc = doc;
+    }
+    if (this.selected && !this.routes.includes(this.selected)) {
+      this.reset();
     }
     this.modes = modes.filter(
       /**
@@ -277,7 +285,9 @@ export class RailEditor {
       return;
     }
     const index = this.selected ? this.routes.indexOf(this.selected) : this.routes.length;
-    this.routes[index] = result.route;
+    const next = this.routes.slice();
+    next[index] = result.route;
+    this.commit(next);
     this.selected = result.route;
     this.draft = undefined;
     this.change(false);
@@ -320,7 +330,9 @@ export class RailEditor {
    */
   private remove(): void {
     if (this.selected) {
-      this.routes.splice(this.routes.indexOf(this.selected), 1);
+      const next = this.routes.slice();
+      next.splice(this.routes.indexOf(this.selected), 1);
+      this.commit(next);
       this.reset();
       this.change(false);
     }

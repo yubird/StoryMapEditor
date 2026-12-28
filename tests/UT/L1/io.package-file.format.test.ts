@@ -19,7 +19,7 @@ test('作品の通常読込は不正な形式番号と未対応の番号の組�
     { formatVersion: 7, subsetVersion: -1 },
     { formatVersion: 7, subsetVersion: Number.MAX_SAFE_INTEGER + 1 },
   ];
-  const unsupported = [0, 1, 2, 3].map(/** 旧作品の形式番号を作る。@param subsetVersion サブセット番号 @returns 未対応の組 */ subsetVersion => ({ formatVersion: 9, subsetVersion })).concat([{ formatVersion: 12, subsetVersion: 0 }, { formatVersion: 13, subsetVersion: 3 }, { formatVersion: 14, subsetVersion: 2 }, { formatVersion: 13, subsetVersion: 0 }, { formatVersion: 13, subsetVersion: 1 }, { formatVersion: 15, subsetVersion: 0 }, { formatVersion: 12, subsetVersion: 1 }, { formatVersion: 11, subsetVersion: 0 }, { formatVersion: 11, subsetVersion: 1 }, { formatVersion: 10, subsetVersion: 0 }, { formatVersion: 10, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 0 }, { formatVersion: 9, subsetVersion: 4 }, { formatVersion: 6, subsetVersion: 1 }, { formatVersion: 7, subsetVersion: 0 }, { formatVersion: 7, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 1 }]);
+  const unsupported = [0, 1, 2, 3].map(/** 旧作品の形式番号を作る。@param subsetVersion サブセット番号 @returns 未対応の組 */ subsetVersion => ({ formatVersion: 9, subsetVersion })).concat([{ formatVersion: 12, subsetVersion: 0 }, { formatVersion: 13, subsetVersion: 3 }, { formatVersion: 14, subsetVersion: 3 }, { formatVersion: 13, subsetVersion: 0 }, { formatVersion: 13, subsetVersion: 1 }, { formatVersion: 15, subsetVersion: 0 }, { formatVersion: 12, subsetVersion: 1 }, { formatVersion: 11, subsetVersion: 0 }, { formatVersion: 11, subsetVersion: 1 }, { formatVersion: 10, subsetVersion: 0 }, { formatVersion: 10, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 0 }, { formatVersion: 9, subsetVersion: 4 }, { formatVersion: 6, subsetVersion: 1 }, { formatVersion: 7, subsetVersion: 0 }, { formatVersion: 7, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 1 }]);
   for (const [formats, reason] of [[invalidFormats, /番号が不正/], [unsupported, /対応していない作品の保存形式/]] as const) {
     for (const format of formats) {
       const blob = await changedZip('manifest.json', /** 形式番号を試験値へ差し替える。@param manifest マニフェスト @returns なし */ manifest => { manifest.fileInfo.format = format; });
@@ -35,7 +35,7 @@ test('本体はv12.0を拒否し、変換アプリだけが旧形式を検証で
   await assert.rejects(work.encodeWorld(work.drawingBase(), new Date().toISOString()), /v12.0/);
 });
 
-test('v13.0からの変換後はv14.1でワールドの位置指定を維持する', /** ワールドの再保存と地域保存の両経路を確認する。@param なし @returns 完了 */ async () => {
+test('v13.0からの変換後はv14.2でワールドの位置指定を維持する', /** ワールドの再保存と地域保存の両経路を確認する。@param なし @returns 完了 */ async () => {
   const timestamp = '2026-12-13T00:00:00.000Z', decoder = new TextDecoder();
   const input = await createPackageZip(sampleFiles(0, 13, true));
   await assert.rejects(WorkPackage.open(input), /StoryMapConverter/);
@@ -48,7 +48,7 @@ test('v13.0からの変換後はv14.1でワールドの位置指定を維持す�
   for (const saved of [world, region]) {
     const files = await saved.copyFiles();
     const manifest = JSON.parse(decoder.decode(files.get('manifest.json')));
-    assert.deepEqual(manifest.fileInfo.format, { formatVersion: 14, subsetVersion: 1 });
+    assert.deepEqual(manifest.fileInfo.format, { formatVersion: 14, subsetVersion: 2 });
     const drawing = JSON.parse(decoder.decode(files.get('world.json'))).drawingData;
     assert.equal(drawing.regionPoints[0].position.anchor, 'center');
     assert.equal(drawing.landmarks[0].position.anchor, 'corner');
@@ -77,7 +77,7 @@ test('形式と異なる縮尺、位置指定、接続座標を拒否する', /*
   }
 });
 
-test('v14.0の地域変更なし・ワールド・地域・建具設定の保存はいずれもv14.1になる', /** 原本を保持し各経路で直接読み直す。@param なし @returns 完了 */ async () => {
+test('v14.0の地域変更なし・ワールド・地域・建具設定の保存はいずれもv14.2になる', /** 原本を保持し各経路で直接読み直す。@param なし @returns 完了 */ async () => {
   const input = await changedZip('manifest.json', /** 前版の番号にする。@param manifest 目録 @returns なし */ manifest => { manifest.fileInfo.format = { formatVersion: 14, subsetVersion: 0 }; });
   const work = await WorkPackage.open(input), id = work.regions[0].id;
   const { document, store } = await work.loadRegion(id), timestamp = '2026-12-26T00:00:00.000Z';
@@ -88,7 +88,7 @@ test('v14.0の地域変更なし・ワールド・地域・建具設定の保存
     await work.replaceFixturePresets(work.fixturePresets),
   ]) {
     const reopened = await WorkPackage.open(output);
-    assert.deepEqual(reopened.format, { formatVersion: 14, subsetVersion: 1 });
+    assert.deepEqual(reopened.format, { formatVersion: 14, subsetVersion: 2 });
     assert.deepEqual(reopened.fixturePresets, work.fixturePresets);
     await reopened.loadRegion(id);
   }

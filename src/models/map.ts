@@ -1,3 +1,7 @@
+/**
+ * @file 地域の編集文書とワールドと共有する描画データの型を定義する。
+ * @see [関連仕様](../../docs/specs/architecture.md)
+ */
 import type { Light } from '../features/lights/model.ts';
 import type { Floorplan } from '../features/floorplan/model.ts';
 
@@ -96,6 +100,7 @@ export interface MapDrawing {
 }
 /** 地域文書は基準セル8mに固定する。 */
 export interface MapDocument extends MapDrawing {
+  railRoutes?: import('../features/routing/rail-draft.ts').RailRoute[];
   lights?: Light[];
   workComments?: {
     regionId: string;

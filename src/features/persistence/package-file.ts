@@ -1,3 +1,7 @@
+/**
+ * @file 地域と間取りの保存・復元を行う。
+ * @see [関連仕様](../../../docs/specs/L1/io.package-file.md)
+ */
 import { cloneDrawing } from '../../models/tile-layer.ts';
 import { PRESET_LIMIT } from '../../models/presets.ts';
 import { readLights } from '../lights/persistence.ts';
@@ -146,6 +150,7 @@ export function packageMapDocument(
     },
     paletteMaximum,
     store.travelModes,
+    store.workFormat,
   );
   if (
     doc.lights?.some(

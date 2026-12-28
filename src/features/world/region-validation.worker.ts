@@ -3,6 +3,7 @@
  * @see [作品の作業領域](../../../docs/specs/L2/io.workspace.md)
  */
 /// <reference lib="webworker" />
+import { saveRailRoutes, type SavedRailRoute } from '../routing/rail-persistence.ts';
 import { WorkPackage } from '../persistence/work-package.ts';
 import { restorePackageFloorplan } from '../persistence/package-file.ts';
 import { validateWorkFloorFixtures } from '../persistence/work-fixtures.ts';
@@ -17,6 +18,7 @@ export type RegionValidationResult =
       name: string;
       plans: string[];
       routeModes: Map<string, string>;
+      railRoutes: SavedRailRoute[];
       content?: string;
       files?: PreparedTileFiles;
     }
@@ -146,7 +148,14 @@ async function validate(event: MessageEvent<{ blob: Blob; prepare: boolean }>): 
         for (const route of loaded.document.routes ?? []) {
           routeModes.set(route.id, route.travelModeId);
         }
-        const result = { id: region.id, name, status: 'ready', plans, routeModes } as const;
+        const result = {
+          id: region.id,
+          name,
+          status: 'ready',
+          plans,
+          routeModes,
+          railRoutes: saveRailRoutes(loaded.document.railRoutes ?? []),
+        } as const;
         if (tiles) {
           const saved = loaded.store.region as { drawingData: Record<string, unknown> };
           const content = JSON.stringify(

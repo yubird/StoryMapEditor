@@ -77,6 +77,10 @@ function branches(): void {
   const path = connected.path('A', 'C')!;
   assert.deepEqual(path.legs[0][1].to, { trackId: 'branch', end: 'start' });
   assert.deepEqual(connected.path('C', 'A')!.legs[0][1].from, { trackId: 'branch', end: 'start' });
+  assert.deepEqual(connected.restoreLeg('A','C',path.legs[0]),path.legs[0]);
+  const broken=structuredClone(path.legs[0]);
+  broken[1].to.trackId='cross';
+  assert.throws(/** 分岐先を未接続の交差に変更する。@param なし @returns 復元結果 */ ()=>connected.restoreLeg('A','C',broken),/分岐/);
   assert.equal(railMeters(doc, path.legs), 120);
   assert.equal(connected.path('A', 'D'), undefined);
   assert.equal(connected.path('C', 'D'), undefined);
@@ -142,6 +146,7 @@ async function ties(): Promise<void> {
     assert.deepEqual(network.path('A', 'B'), expected);
   }
   doc.trackLines.push(line('shortcut', 20, 33, 60, 33, undefined, undefined, 4));
+  assert.deepEqual(new RailNetwork(doc).restoreLeg('A','B',expected.legs[0]),expected.legs[0]);
   const short = new RailNetwork(doc).path('A', 'B')!;
   assert.equal(short.legs[0][1].trackId, 'shortcut');
   assert.equal(railMeters(doc, short.legs), 120);

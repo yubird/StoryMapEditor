@@ -47,6 +47,23 @@ function reverseSection(section: RailSection): RailSection {
 }
 
 /**
+ * 探索・復元で共通の線路上の通過点を順に加える。
+ * @param points 始点までの描画座標
+ * @param a 始点
+ * @param b 終点
+ * @returns なし
+ */
+function appendPoints(points: Cell[], a: Mark, b: Mark): void {
+  if (a.center) {
+    points.push(a.center);
+  }
+  if (b.center) {
+    points.push(b.center);
+  }
+  points.push(b.vertex.point);
+}
+
+/**
  * 線路上の隣接する接続点を結ぶ。駅面・施設面に出るときだけ端のセル中央を経由する。
  * @param trackId 線路ID
  * @param a 始点側の接続点
@@ -55,13 +72,7 @@ function reverseSection(section: RailSection): RailSection {
  */
 function linkTrack(trackId: string, a: Mark, b: Mark): void {
   const points = [a.vertex.point];
-  if (a.center) {
-    points.push(a.center);
-  }
-  if (b.center) {
-    points.push(b.center);
-  }
-  points.push(b.vertex.point);
+  appendPoints(points, a, b);
   let distance = 0;
   for (let i = 1; i < points.length; i++) {
     distance += lengthOf(points[i - 1], points[i]);
@@ -93,9 +104,10 @@ function linkStation(ports: Map<string, Vertex[]>, id: string, vertex: Vertex): 
 /**
  * 駅・線路の配置を固定した作成・再編集の間だけ使う接続網を作る。
  * @param doc 地域
+ * @param cuts 線路別に端点と分岐を記録する先
  * @returns 駅ごとの出発候補
  */
-function buildPorts(doc: MapDocument): Map<string, Vertex[]> {
+function buildPorts(doc: MapDocument, cuts: Map<string, Mark[]>): Map<string, Vertex[]> {
   const lines = [...(doc.trackLines ?? [])].sort(
     /**
      * 同距離の候補を毎回同じ順序で発見するため、線路ID順に構築する。
@@ -107,7 +119,6 @@ function buildPorts(doc: MapDocument): Map<string, Vertex[]> {
   );
   const ports = new Map<string, Vertex[]>();
   const free = new Map<string, Vertex>();
-  const cuts = new Map<string, Mark[]>();
   const tracks = new Map<string, TrackSegment>();
   const facilities = new Map<string, MapDocument['facilities'][number]>();
   for (const asset of doc.facilities) {
@@ -212,8 +223,45 @@ function restore(goal: Candidate, reverse: boolean): RailPath {
   return { stationIds, legs };
 }
 
+/**
+ * 自線の端点または接続した分岐の端点を照合する。
+ * @param marks 線路上の全接続点
+ * @param boundary 保存された端点
+ * @returns 走行順を決める位置
+ */
+function markIndex(marks: Mark[], boundary: Boundary): number {
+  for (const [index, mark] of marks.entries()) {
+    if (mark.boundary.trackId === boundary?.trackId && mark.boundary.end === boundary.end) {
+      return index;
+    }
+  }
+  throw new Error('軌道ルートの端点または分岐が不正です。');
+}
+
+/**
+ * 同じ線路上の同一点に複数の分岐がある場合だけ、探索時に省いた距離ゼロの辺もたどる。
+ * @param start 直前の終点
+ * @param end 次の始点
+ * @returns 線路上で連続するか
+ */
+function connected(start: Vertex, end: Vertex): boolean {
+  const reachable = new Set([start]);
+  for (const vertex of reachable) {
+    if (vertex === end) {
+      return true;
+    }
+    for (const edge of vertex.edges) {
+      if (edge.section && edge.distance === 0) {
+        reachable.add(edge.to);
+      }
+    }
+  }
+  return false;
+}
+
 /** 線路編集が始まると破棄する、地域内の駅間経路の問い合わせ先。 */
 export class RailNetwork {
+  private readonly cuts = new Map<string, Mark[]>();
   private readonly ports: Map<string, Vertex[]>;
 
   /**
@@ -222,7 +270,48 @@ export class RailNetwork {
    * @returns 駅間の接続網
    */
   constructor(doc: MapDocument) {
-    this.ports = buildPorts(doc);
+    this.ports = buildPorts(doc, this.cuts);
+  }
+
+  /**
+   * 保存された区間を順にたどり、現在の分岐・接続面から描画座標を復元する。
+   * @param from 出発駅
+   * @param to 到着駅
+   * @param leg 保存された線路と両端の参照
+   * @returns 走行順の区間列
+   */
+  restoreLeg(from: string, to: string, leg: Omit<RailSection, 'points'>[]): RailSection[] {
+    const sections: RailSection[] = [];
+    let previous: Vertex | undefined;
+    const issue = '軌道ルートの駅と線路がつながっていません。';
+    for (const section of leg) {
+      const marks = this.cuts.get(section.trackId);
+      if (!marks) {
+        throw new Error('軌道ルートの線路が見つかりません。');
+      }
+      const start = markIndex(marks, section.from);
+      const end = markIndex(marks, section.to);
+      if (start === end) {
+        throw new Error(issue);
+      }
+      const first = marks[start].vertex;
+      if (previous ? !connected(previous, first) : first.stationId !== from) {
+        throw new Error(issue);
+      }
+      const points = [first.point];
+      const step = Math.sign(end - start);
+      for (let i = start; i !== end; i += step) {
+        const a = marks[i];
+        const b = marks[i + step];
+        appendPoints(points, a, b);
+      }
+      sections.push({ ...section, points });
+      previous = marks[end].vertex;
+    }
+    if (from === to || previous?.stationId !== to) {
+      throw new Error(issue);
+    }
+    return sections;
   }
 
   /**

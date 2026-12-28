@@ -101,3 +101,96 @@ test('ルートの必須配列の欠落、標準移動手段の上書き、不�
   const work = await WorkPackage.open(await createPackageZip(floorFiles)), store = await work.regionStore(id);
   await assert.rejects(store.floorplan(floor.id, floor.facilityId), /ルート/);
 });
+
+/** 走行順、通過と0分停車を区別できる作品を作る。@param なし @returns 保存前後の作品と経路 */
+async function railway(){
+  const {createDocument,addFacility}=await import('../../../src/features/map/document.ts');
+  const {RailNetwork}=await import('../../../src/features/routing/rail-path.ts');
+  const {point}=await import('../../../src/utils/grid.ts');
+  const {encodeFixture}=await import('../../helpers/package-codec.ts');
+  const doc=createDocument(16,16);
+  const ids:string[]=[];
+  for(const x of [2,5,8]){
+    const station=addFacility(doc,x,4,'station');
+    if(ids.length)doc.trackLines!.push({id:crypto.randomUUID(),start:point((x-2)*4,17,4),end:point(x*4-1,17,4),startConnection:{stationId:ids.at(-1)!},endConnection:{stationId:station.id}});
+    ids.push(station.id);
+  }
+  const mode={id:crypto.randomUUID(),name:'電車',instant:false,railEligible:true,speeds:[10,20,40]};
+  const bytes=await encodeFixture(JSON.stringify(doc),{worldRoutes:[],modes:[mode]});
+  const work=await WorkPackage.open(new Blob([new Uint8Array(bytes)]));
+  const id=work.regions[0].id;
+  const {document}=await work.loadRegion(id);
+  const {legs}=new RailNetwork(document).path(ids[0],ids[2])!;
+  const rapid={id:crypto.randomUUID(),name:'快速',travelModeId:mode.id,defaultMinutes:2,legs,
+    stops:[{stationId:ids[0],pass:false},{stationId:ids[1],pass:true},{stationId:ids[2],pass:false}]};
+  const local=structuredClone(rapid);
+  local.id=crypto.randomUUID();local.name='普通';
+  Object.assign(local.stops[1],{pass:false,minutes:0});
+  document.railRoutes=[rapid,local];
+  const saved=await work.encodeRegion(id,document,new Map(),new Map(),await work.thumbnailBytes(id),new Date().toISOString());
+  return {id,document,saved,work:await WorkPackage.open(saved)};
+}
+
+test('軌道ルートの通過と0分停車は別名保存と縮尺変換後も同じ線路を参照する',
+  /** 区間の派生座標は作品に含めず再構成する。@param なし @returns 完了 */
+  async()=>{
+    const {buildCandidate}=await import('../../../src/features/format-converter/package-file.ts');
+    const {id,document,saved,work}=await railway();
+    const files=await work.copyFiles();
+    const raw=JSON.parse(new TextDecoder().decode(files.get('regions/'+id+'/region.json')));
+    assert.equal('points' in raw.drawingData.railRoutes[0].legs[0][0],false);
+    for(const blob of [saved,await work.encodeWorld(work.drawingBase(),new Date().toISOString()),await buildCandidate(saved,{migrate:false,scale:1,approve:false,check:true})]){
+      const restored=await WorkPackage.open(blob);
+      assert.deepEqual(restored.format,{formatVersion:14,subsetVersion:2});
+      assert.deepEqual((await restored.loadRegion(id)).document.railRoutes,document.railRoutes);
+    }
+    document.trackLines!.pop();
+    await assert.rejects(work.encodeRegion(id,document,new Map(),new Map(),await work.thumbnailBytes(id),new Date().toISOString()),/軌道ルート/);
+  });
+
+test('軌道ルートの必須値、駅・線路・手段の参照、重複と旧形式への混入を拒否する',
+  /** 読み込みと未表示の地域の保存、変換の検査を照合する。@param なし @returns 完了 */
+  async()=>{
+    const {buildCandidate}=await import('../../../src/features/format-converter/package-file.ts');
+    const {id,work}=await railway();
+    const files=await work.copyFiles(),path='regions/'+id+'/region.json';
+    const encoder=new TextEncoder(),decoder=new TextDecoder();
+    /** 元の作品を変更せずに指定ファイルだけを書き換える。@param name 作品内パス @param data 変更内容 @returns 変更した作品 */
+    function changed(name:string,data:unknown){return createPackageZip(new Map(files).set(name,encoder.encode(JSON.stringify(data))));}
+    const region=JSON.parse(decoder.decode(files.get(path)));
+    const [rapid,local]=region.drawingData.railRoutes;
+    for(const invalid of [{id:local.id},{name:''},{travelModeId:'walk'},{travelModeId:crypto.randomUUID()},{defaultMinutes:-1},{defaultMinutes:undefined},{legs:[]},{legs:[[],[]]},{legs:[[{...rapid.legs[0][0],trackId:crypto.randomUUID()}],rapid.legs[1]]},{stops:local.stops}]){
+      const data=structuredClone(region);
+      Object.assign(data.drawingData.railRoutes[0],invalid);
+      const bad=await WorkPackage.open(await changed(path,data));
+      await assert.rejects(bad.loadRegion(id),/軌道ルート/);
+    }
+    for(const invalid of [{stationId:crypto.randomUUID()},{pass:undefined},{pass:true},{minutes:1.5},{minutes:null}]){
+      const data=structuredClone(region);
+      Object.assign(data.drawingData.railRoutes[0].stops[0],invalid);
+      const bad=await WorkPackage.open(await changed(path,data));
+      await assert.rejects(bad.loadRegion(id),/軌道ルート/);
+    }
+    const world=JSON.parse(decoder.decode(files.get('world.json')));
+    world.drawingData.railRoutes=[];
+    await assert.rejects(WorkPackage.open(await changed('world.json',world)),/ワールドには軌道ルート/);
+    const presets=JSON.parse(decoder.decode(files.get('travel-presets.json')));
+    presets.presets[0].railEligible=1;
+    await assert.rejects(WorkPackage.open(await changed('travel-presets.json',presets)),/軌道用/);
+    delete presets.presets[0].railEligible;
+    const manifest=JSON.parse(decoder.decode(files.get('manifest.json')));
+    for(const subset of [0,1]){
+      manifest.fileInfo.format.subsetVersion=subset;
+      const old=await changed('manifest.json',manifest);
+      await assert.rejects(WorkPackage.open(old),/軌道用/);
+      await assert.rejects(buildCandidate(old,{migrate:true,scale:2,approve:false,check:true}),/軌道用/);
+      const copy=new Map(files);
+      copy.set('travel-presets.json',encoder.encode(JSON.stringify(presets)));
+      copy.set('manifest.json',encoder.encode(JSON.stringify(manifest)));
+      const mixed=await createPackageZip(copy);
+      const previous=await WorkPackage.open(mixed);
+      await assert.rejects(previous.loadRegion(id),/軌道ルート/);
+      await assert.rejects(previous.encodeWorld(previous.drawingBase(),new Date().toISOString()),/軌道ルート/);
+      await assert.rejects(buildCandidate(mixed,{migrate:true,scale:2,approve:false,check:true}),/軌道ルート/);
+    }
+  });

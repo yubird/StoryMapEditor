@@ -2,6 +2,7 @@
  * @file 保存用の図面とセッション内の退避用データをそれぞれ変換する。
  * @see [作業領域](../../../docs/specs/L2/io.workspace.md)
  */
+import { saveRailRoutes } from '../routing/rail-persistence.ts';
 import type { Floorplan } from '../floorplan/model.ts';
 import { cloneDrawing, pixelView, tileLayer } from '../../models/tile-layer.ts';
 import { allFloors } from '../floorplan/floors.ts';
@@ -39,8 +40,22 @@ export function projectJSON(doc: MapDocument, layers?: SavedLayers): string {
   }
   const { workComments: _workComments, editGrid: _editGrid, ...drawing } = doc;
   const result = paletteJSON(
-    { ...drawing, facilities, objectNames: { ...doc.objectNames, furniture: furnitureNames(doc) } },
-    layers?.separate.bind(layers),
+    {
+      ...drawing,
+      facilities,
+      objectNames: { ...doc.objectNames, furniture: furnitureNames(doc) },
+    },
+    /**
+     * 軌道区間の描画点と分割保存する描画層を取り除く。
+     * @param value 保存対象
+     * @returns 保存値
+     */
+    value => {
+      if (value === doc.railRoutes) {
+        return doc.railRoutes.length ? saveRailRoutes(doc.railRoutes) : undefined;
+      }
+      return layers ? layers.separate(value) : value;
+    },
   );
   if (new Blob([result]).size + (layers?.extraBytes ?? 0) > MAX_BYTES) {
     throw new Error('保存データが100MBを超えています。');

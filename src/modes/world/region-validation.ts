@@ -11,6 +11,7 @@ import type { WorldRegion } from '../../features/world/regions.ts';
 export type WorldRegionStatus = {
   status: 'checking' | 'ready' | 'error';
   routeModes?: Map<string, string>;
+  railRoutes?: import('../../features/routing/rail-persistence.ts').SavedRailRoute[];
   name?: string;
   error?: string;
 };
@@ -128,7 +129,12 @@ export class WorldRegionValidation {
               this.preparedRegions.set(result.id, source);
             }
             this.verifiedPlans.set(result.id, result.plans);
-            this.states.set(result.id, { status: 'ready', routeModes: result.routeModes, name: result.name });
+            this.states.set(result.id, {
+              status: 'ready',
+              routeModes: result.routeModes,
+              railRoutes: result.railRoutes,
+              name: result.name,
+            });
           } catch (error) {
             if (!pending(result.id)) {
               return;

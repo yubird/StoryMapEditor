@@ -65,7 +65,7 @@ async function rejectOldWork({ page }: { page: Page }): Promise<void> {
   const work = await WorkPackage.open(new Blob([new Uint8Array(await sample())])), original = await work.copyFiles(); await page.goto('/');
   await page.locator('#file').setInputFiles({name:'current.smepkg',mimeType:'application/x-smepkg',buffer:await sample()});
   await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
-  for (const [formatVersion, subsetVersion] of [[7,0], [7,1], [9,0], [9,1], [9,2], [9,3], [10,1], [11,0], [11,1], [12,0], [12,1], [13,0], [13,1], [13,2], [13,3], [14,2], [15,0]]) {
+  for (const [formatVersion, subsetVersion] of [[7,0], [7,1], [9,0], [9,1], [9,2], [9,3], [10,1], [11,0], [11,1], [12,0], [12,1], [13,0], [13,1], [13,2], [13,3], [14,3], [15,0]]) {
     const files = new Map(original), manifest = JSON.parse(new TextDecoder().decode(files.get('manifest.json')!));
     manifest.fileInfo.format = { formatVersion, subsetVersion }; files.set('manifest.json', new TextEncoder().encode(JSON.stringify(manifest)));
     const bytes = Buffer.from(await (await createPackageZip(files)).arrayBuffer()), message = `対応していない作品の保存形式 v${formatVersion}.${subsetVersion}`;
@@ -290,3 +290,22 @@ async function placeFixture({ page }: { page: Page }): Promise<void> {
   expect(plan.fixtures).toHaveLength(4); expect(plan.fixtures[1].configuration).toEqual(work.fixturePresets!.doors[0].configuration); expect(plan.fixtures[2].configuration).toEqual(work.fixturePresets!.doors[0].configuration); expect(plan.fixtures[1]).not.toHaveProperty('bodyState'); expect(plan.fixtures[0].shutters).toBe(false); expect(plan.fixtures[0]).not.toHaveProperty('shutterState'); expect(plan.fixtures[3].shutters).toBe(false); expect(plan.fixtures[3]).not.toHaveProperty('shutterState');
 }
 test('間取りに配置した戸は初期設定を保存する', placeFixture);
+
+test('地域検証Workerは軌道ルートの未対応版と必須項目の欠落を拒否する', /** 旧版の空配列も検出する。@param fixture ブラウザ @returns 完了 */ async({page})=>{
+  await page.goto('/');
+  const work=await WorkPackage.open(new Blob([new Uint8Array(await sample())]));
+  const path='regions/'+work.regions[0].id+'/region.json';
+  const encoder=new TextEncoder(),decoder=new TextDecoder();
+  for(const subset of [0,1,2]){
+    const files=await work.copyFiles();
+    const manifest=JSON.parse(decoder.decode(files.get('manifest.json')));
+    manifest.fileInfo.format.subsetVersion=subset;
+    files.set('manifest.json',encoder.encode(JSON.stringify(manifest)));
+    const region=JSON.parse(decoder.decode(files.get(path)));
+    region.drawingData.railRoutes=subset===2?[{}]:[];
+    files.set(path,encoder.encode(JSON.stringify(region)));
+    const result=await validateRegion(page,new Uint8Array(await (await createPackageZip(files)).arrayBuffer()));
+    expect(result.status).toBe('error');
+    expect(result.error).toContain('軌道ルート');
+  }
+});

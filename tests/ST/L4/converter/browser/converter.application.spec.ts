@@ -33,17 +33,17 @@ test('形式の表示、検査のみ、入力の切替と不正入力後の復�
   await expect(run).toHaveJSProperty('disabled', true);
   await file.setInputFiles(officialSamplePath({ formatVersion: 13, subsetVersion: 0 }));
   await expect(page.locator('td').first()).toHaveText('v13.0');
-  await expect(page.locator('td').nth(1)).toHaveText('v14.1');
+  await expect(page.locator('td').nth(1)).toHaveText('v14.2');
   await expect(switches.first()).toHaveJSProperty('disabled', false);
   await switches.first().click();
   await expect(page.locator('td').nth(1)).toHaveText('v13.0');
   await file.setInputFiles(officialSamplePath({ formatVersion: 14, subsetVersion: 0 }));
   await expect(page.locator('td').first()).toHaveText('v14.0');
-  await expect(page.locator('td').nth(1)).toHaveText('v14.1');
+  await expect(page.locator('td').nth(1)).toHaveText('v14.2');
   await expect(switches.first()).toHaveJSProperty('disabled', false);
   await file.setInputFiles(officialSamplePath({ formatVersion: 14, subsetVersion: 1 }));
-  await expect(page.locator('tbody tr').first().locator('td')).toHaveText(['v14.1','v14.1']);
-  await expect(switches.first()).toHaveJSProperty('disabled', true);
+  await expect(page.locator('tbody tr').first().locator('td')).toHaveText(['v14.1','v14.2']);
+  await expect(switches.first()).toHaveJSProperty('disabled', false);
   await expect(run).toHaveJSProperty('disabled', false);
 });
 

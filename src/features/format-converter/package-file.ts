@@ -1,3 +1,8 @@
+/**
+ * @file 変換対象の作品を検査し、形式更新と縮尺変更の結果を組み立てる。
+ * @see [関連仕様](../../../docs/specs/L1/converter/converter.package-file.md)
+ */
+import { readTravelPresets } from '../routing/persistence.ts';
 import { floorDrawings } from '../persistence/work-tiles.ts';
 import { parsePresets } from '../fixture-presets/persistence.ts';
 import { checkLegacyPresets, migrateFloorFixtures } from './fixtures.ts';
@@ -8,6 +13,7 @@ import {
   isReadableWorkFormat,
   readPackageFormat,
   supportsDraftImages,
+  supportsDimensionSettings,
 } from '../persistence/package-format.ts';
 import { PackageZip, createPackageZip } from '../persistence/package-zip.ts';
 import { WorkPackage } from '../persistence/work-package.ts';
@@ -251,9 +257,14 @@ export async function buildCandidate(input: Blob, options: Options): Promise<Blo
     if (legacy) {
       checkLegacyPresets(presets);
     } else {
-      parsePresets(presets, undefined, false);
+      parsePresets(presets, undefined, supportsDimensionSettings(manifest.fileInfo.format));
     }
+    readTravelPresets(JSON.parse(decoder.decode(await zip.read('travel-presets.json'))), manifest.fileInfo.format);
     for (const region of manifest.regions) {
+      const data = JSON.parse(decoder.decode(await zip.read(`regions/${region.regionId}/region.json`)));
+      if ('railRoutes' in data.drawingData) {
+        throw new Error('この保存形式では軌道ルートを使用できません。');
+      }
       for (const id of region.floorplans) {
         const path = `regions/${region.regionId}/floorplans/${id}.json`;
         const saved = JSON.parse(decoder.decode(await zip.read(path)));
