@@ -159,7 +159,7 @@
 | 実装 | `StationRouteDraft` / `connectStationVertices` / `syncRouteEntrances` | 地域の通常ルートの駅への接続、共有頂点の追従と参照の検証を扱う | [station-entrances.ts](../../../src/features/routing/station-entrances.ts) |
 | 実装 | `routeIssue` / `routeInRange` / `shiftRoutes` | 交差・重なりの検証と行列編集時の範囲判定・頂点移動を行う | [geometry.ts](../../../src/features/routing/geometry.ts) |
 | 実装 | `RouteFeedback` | 両モードの仮線と探索中表示を管理する | [feedback.ts](../../../src/features/routing/feedback.ts) |
-| テスト | 到着点の仮線と探索中の連打・取消・再探索 | 仮線、探索中のカーソル、重複入力、取消、送信失敗と再試行を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
+| テスト | 到着点の仮線と探索中の連打・取消・再探索 | 定規に重ならない仮線、探索中のカーソル、重複入力、取消、送信失敗と再試行を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
 | 実装 | `updateRoute` | 地域の探索開始・完了時に行程欄と図面を更新する | [editor.ts](../../../src/app/editor.ts) |
 | 実装 | `RouteSession` | 両モードの出発・経由・到着地点と各地点のルートID、探索状態を管理する | [session.ts](../../../src/features/routing/session.ts) |
 | 実装 | `calculate` | 地点ごとのルートIDを引き継ぎ、道路列が一致すれば索引を再利用する | [region-route.worker.ts](../../../src/features/map/region-route.worker.ts) |
@@ -171,7 +171,7 @@
 | テスト | ワールドの探索ではルート未設定と経路外を区別する | 未設定時と経路外の案内、連続追加、個別解除とフォーカスを確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
 | テスト | 地域で道の切れ目にルートを設定し、道路から乗り継ぐ | 分断した道路を設定ルートで結べることを確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
 | テスト | 分岐制御点の削除拒否と共有頂点の追従 | 共有する頂点の削除と移動の扱いを検証する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
-| テスト | ワールドの長距離探索は速度ごとに週間・日・時間を表示する | 到着点待ちの仮線と、速度別に表示単位が切り替わることを確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
+| テスト | ワールドの長距離探索は速度ごとに週間・日・時間を表示する | 到着点待ちの仮線が定規に重ならないことと、速度別に表示単位が切り替わることを確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
 | テスト | 地域のルート下書きで制御点を編集し、取消と確定を分ける | 編集内容の破棄と反映を区別する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
 | テスト | ワールドの下書きで線分重複を迂回し、確定前の変更を破棄できる | 重複時の警告と解消と下書き取消時の復元を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
 | テスト | 設定ルートと道路の交差・頂点乗降・途中経由・逆方向 | 単なる交差と乗換点を区別し、線上での折り返しを検証する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |

@@ -2,6 +2,7 @@
  * @file ワールドと地域で指定条件に応じた探索結果が図面に反映されることを確認する。
  * @see [ワールド・地域のルート設定と探索](../../../../docs/specs/L5/editor.route-search.md)
  */
+import { CANVAS_METRICS } from '../../../../src/features/canvas/metrics.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 import { enterRegionFromWorld } from "../../../helpers/canvas.ts";
@@ -424,6 +425,37 @@ test('移動手段の三段階の連動と速度幅の個別調整',/** 増減�
   await check([.1,4,8]);
 });
 
+/** 出発点を左上の定規の下に移し、仮線を重ねる前後の画面を比較する。@param page 画面 @param world ワールドか @param x 出発点の図面内横位置 @param y 出発点の図面内縦位置 @returns 完了 */
+async function checkRouteGuide(page: Page, world: boolean, x: number, y: number) {
+  const stage = page.locator(world ? '.world-stage' : '#stage');
+  const canvas = stage.locator('canvas');
+  const guide = page.locator('.map-area:visible .route-guide');
+  const edge = CANVAS_METRICS.rulerPx;
+  const offset = CANVAS_METRICS.viewMarginPx + edge;
+  const original = await stage.evaluate(
+    /** 出発点の中心を表示枠の左上へ合わせる。@param node 表示枠 @param at 移動先 @returns 元の位置 */
+    (node, at) => {
+      const previous = { left: node.scrollLeft, top: node.scrollTop };
+      node.scrollTo(at);
+      return previous;
+    }, { left: offset + x, top: offset + y });
+  const box = (await canvas.boundingBox())!;
+  /** 仮線が横切る正方形を切り出す。@param d 左上からの距離 @returns PNG */
+  function crop(d: number) {
+    return page.screenshot({ clip: { x: box.x + d, y: box.y + d, width: edge, height: edge } });
+  }
+  await page.mouse.move(0, 0);
+  await expect(guide).toBeHidden();
+  const corner = await crop(0), inside = await crop(edge);
+  await canvas.hover({ position: { x: 120, y: 120 } });
+  await expect(guide).toBeVisible();
+  expect((await crop(edge)).equals(inside)).toBe(false);
+  expect((await crop(0)).equals(corner)).toBe(true);
+  await stage.evaluate(
+    /** 元の表示に戻す。@param node 表示枠 @param at 元の座標 @returns なし */
+    (node, at) => node.scrollTo(at), original);
+}
+
 test('ワールドの長距離探索は速度ごとに週間・日・時間を表示する',/** 60kmを徒歩の10%で移動する行程を確認する。@param fixture 画面 @returns 完了 */ async({page})=>{
   await beginWorld(page);
   const tools=page.locator('.world-tools'),info=page.locator('.world-selection');
@@ -440,6 +472,7 @@ test('ワールドの長距離探索は速度ごとに週間・日・時間を�
   const hover=await worldCell(page,12,7);
   await page.mouse.move(hover.x,hover.y);
   await expect(page.locator('.world-map-area .route-guide')).toBeVisible();
+  await checkRouteGuide(page, true, 3.5 * 16, 5.5 * 16);
   await clickWorld(page,33,5);
   await expect(page.locator('.world-map-area .route-guide')).toBeHidden();
   await expect(info).toContainText('行程 60km');
@@ -888,6 +921,7 @@ test('到着点の仮線と探索中の連打・取消・再探索', /** Worker�
   await canvas.hover({position:{x:116,y:68}});
   await expect(guide).toBeVisible();
   await expect(guide).toHaveCSS('width','71px');
+  await checkRouteGuide(page, false, .5 * 8, 4.5 * 8);
   await page.mouse.move(0,0);
   await expect(guide).toBeHidden();
   await click(page,12,6);
@@ -1357,8 +1391,55 @@ test('通常ルートの駅の出入り口が参照切れなら地域検証Worke
     await expect(page.locator('.world-status')).toContainText('地域の検証に失敗しました');
     await expect(page.locator('.world-region-validation')).toHaveAttribute('data-state','error');
   });
-import {parallelRailJourney,railJourney} from '../../../helpers/rail-journey.ts';
+import {branchedRailJourney,parallelRailJourney,railJourney} from '../../../helpers/rail-journey.ts';
 import {saveRailRoutes} from '../../../../src/features/routing/rail-persistence.ts';
+
+for (const mode of ['線路の接続状態', '選択した軌道ルート']) {
+  test(`${mode}をスクロールしても上と左の定規に重ねず境界まで描く`,
+    /** 西から中央を経て北へ曲がる路線を両方の定規にまたがる位置までスクロールする。@param fixture 画面 @returns 完了 */
+    async ({page}) => {
+      const {doc, branch, options} = branchedRailJourney();
+      const buffer = await encodeFixture(JSON.stringify({...doc, cols:64, rows:64, railRoutes:saveRailRoutes([branch])}),
+        {worldRoutes:[], modes:options.modes});
+      await page.goto('/');
+      await page.locator('#file').setInputFiles({name:'branch.smepkg', mimeType:'application/x-smepkg', buffer});
+      await enterRegionFromWorld(page);
+      const connections = mode === '線路の接続状態';
+      if (connections) {
+        await page.locator('#map-tools [data-tool=track]').click();
+      } else {
+        await click(page, 9, 17);
+        await page.getByRole('button', {name:'接続済み軌道ルート'}).click();
+        await page.getByRole('dialog', {name:'接続済み軌道ルート'}).getByRole('button', {name:'確定', exact:true}).click();
+      }
+      const {viewMarginPx, baseCellPx, rulerPx} = CANVAS_METRICS;
+      await page.locator('#stage').evaluate(
+        /** 図面の左上を基準セル(4,3)に合わせる。@param stage スクロール領域 @param at 位置 @returns なし */
+        (stage, at) => stage.scrollTo(at.x, at.y),
+        {x:viewMarginPx + 4 * baseCellPx, y:viewMarginPx + 3 * baseCellPx});
+      /** 接続線または選択線が定規の内外にあるか調べる。@returns 各辺での強調色の有無 */
+      async function highlights() {
+        return page.locator('canvas#map-canvas').evaluate(
+          /** 境界の両側の帯を実画素で採色する。@param canvas 地図 @param input 表示寸法と対象色 @returns 各帯の採色結果 */
+          (canvas:HTMLCanvasElement, {rulerPx, baseCellPx, color}) => {
+            const ratio = canvas.width / canvas.clientWidth;
+            const ctx = canvas.getContext('2d')!;
+            /** 指定範囲に線の色があるか調べる。@param x 左端 @param y 上端 @param w 幅 @param h 高さ @returns 色の有無 */
+            function has(x:number, y:number, w:number, h:number) {
+              const {data} = ctx.getImageData(x*ratio, y*ratio, w*ratio, h*ratio);
+              for (let i=0; i<data.length; i+=4) {
+                if (data[i]*65536 + data[i+1]*256 + data[i+2] === color) return true;
+              }
+              return false;
+            }
+            const edge = rulerPx, cell = baseCellPx;
+            return {top:has(edge, 0, 2*cell, edge), left:has(0, edge, edge, 2*cell),
+              vertical:has(edge, edge, 2*cell, 4), horizontal:has(edge, edge, 4, 2*cell)};
+          }, {rulerPx, baseCellPx, color:connections ? 0x97eaff : 0xb74518});
+      }
+      await expect.poll(highlights).toEqual({top:false, left:false, vertical:true, horizontal:true});
+    });
+}
 test('右ペインで探索条件を切り替え、経由駅に停車する行程を維持する',
   /** 再探索で地点を維持し、駅指定と解除を反映する。@param fixture ブラウザ @returns 完了 */
   async ({page})=>{

@@ -80,7 +80,7 @@
 | R800 | コメント | 地域を対象とする記号 |
 | R750 | 光源 | 設置済みの記号と配置候補。表示条件は[画面上の補助表示](#画面上の補助表示)を参照 |
 | R740 | トンネルの編集 | 作業中の坑口・経路・制御点。編集元を本体から除外する |
-| R730 | 線路の編集 | 線路ツールの仮線・選択表示 |
+| R730 | 線路の編集 | 線路ツールの仮線・選択表示、接続状態、選択・編集中の軌道ルートの強調表示 |
 | R720 | 行列・全体選択 | 選択中の帯など |
 | R710 | 行列見出し | 上端・左端 |
 | R700 | 選択・範囲指定 | 地形、作成範囲、行き先、複数選択、選択物の輪郭・角印 |
@@ -102,7 +102,7 @@
 
 [概観](#概観の構成)でも線路は施設・駅の奥に描く。施設の敷地警告や間取りの検証表示はCanvasとは別の画面要素。行き先の警告はR600に含まれる。
 
-描画元は [drawDocument](../../../src/features/canvas/render.ts)、[renderRegion](../../../src/modes/region/viewport.ts)、[drawRegionExtra](../../../src/app/editor.ts)、[drawTrackLines](../../../src/features/track/render.ts)、[tunnelParts](../../../src/features/tunnel/render.ts)。
+描画元は [drawDocument](../../../src/features/canvas/render.ts)、[renderRegion](../../../src/modes/region/viewport.ts)、[drawLocalOverlays](../../../src/app/editor.ts)、[drawTrackLines](../../../src/features/track/render.ts)、[tunnelParts](../../../src/features/tunnel/render.ts)。
 
 ## 間取り
 
@@ -215,6 +215,8 @@
 
 ## 画面上の補助表示
 
+ワールド・地域・間取りでは、上と左の定規に図面の編集表示を重ねない。定規の描画後に重ねる線や記号と、HTMLで重ねる仮線・警告・下書き画像の調整枠などは、定規の内側まで表示する。定規上では警告マークなどの操作も受け付けない。行・列の選択時は対象の見出しに選択色を付ける。図面の外側の余白には、名称や操作点などを引き続き表示できる。
+
 ワールドと地域では、[ルート探索](../L5/editor.route-search.md#ルート探索)の到着点待ちの仮線と、探索中の中央表示をCanvasの手前に重ねる。どちらもポインター入力を遮らない。仮線は倍率とスクロールに合わせて出発点の位置を更新する。これらの補助表示はPNG・MCP画像には含めない。
 
 [選択フィルター](ui.application-menu.md#選択フィルター)でオフを確定した種類は、通常の不透明度の20%で描く。クリック・ホバー・右クリックなどの対象から外し、背面の選択と編集を可能にする。既存の配置・衝突判定は維持する。消しゴムは独自の消去対象に従うので、対象に含む種類は薄くても消える。Undoで復元してもフィルターは変わらない。
@@ -264,6 +266,7 @@
 | 種別 | 処理名・ケース名 | 概要 | 参照先 |
 | --- | --- | --- | --- |
 | 実装 | drawDraft | 位置・倍率・回転・透過と描画範囲 | [render.ts](../../../src/features/draft-images/render.ts) |
+| テスト | ワールドで編集表示を境界まで描き、上と左の定規を保つ（地域・間取りも同じ試験） | 計測線の到達と、パレットから選んだ各ツールの描画前後で定規全体の画素が変わらないことを確認 | [ui.drawing-area.spec.ts](../../../tests/ST/L4/browser/ui.drawing-area.spec.ts) |
 | テスト | ワールド・地域・間取りで種類別の透過とリセットを切り替えても下書きの不透明度を保つ | 3モードの画素比較 | [ui.draft-images.spec.ts](../../../tests/ST/L4/browser/ui.draft-images.spec.ts) |
 | 実装 | `filteredOpacity` / `drawMapBlock` / `drawPlanTerrain` | 薄い表示の不透明度と下地の描き分け | [model.ts](../../../src/features/selection-filter/model.ts)・[render.ts](../../../src/features/canvas/render.ts)・[render-cache.ts](../../../src/features/floorplan/render-cache.ts) |
 | テスト | 地域の選択フィルターは施設の背面編集・Undo・一括切り替え・作図ロックに対応する | 背面の塗り、施設の再選択、Undoと設定の維持 | [ui.application-menu.selection-filter.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.selection-filter.e2e.ts) |
@@ -271,11 +274,13 @@
 | 実装 | `drawDocument` / `drawOverview` / `drawMapBlock` | 詳細と概観の分岐、方眼、文字、下地画像の合成 | [render.ts](../../../src/features/canvas/render.ts) |
 | 実装 | `renderWorldViewport` / `renderRegion` / `drawFloorplanViewport` | 地図本体の前後に加える画面表示 | [ワールド](../../../src/modes/world/viewport.ts)・[地域](../../../src/modes/region/viewport.ts)・[間取り](../../../src/modes/floorplan/viewport.ts) |
 | 実装 | `drawFloorplan` / `drawPlanTerrain` | 間取りの層順と敷地・地形・床の扱い | [本体](../../../src/features/floorplan/render.ts)・[下地](../../../src/features/floorplan/render-cache.ts) |
-| 実装 | `drawRegionExtra` / `drawLocalComments` | 編集表示、光源、コメントの順 | [editor.ts](../../../src/app/editor.ts) |
+| 実装 | `mountEditorShell` / `WorldEditor` / `.drawing-guides` | 図面に重ねる警告、仮線、下書き調整枠の表示範囲 | [地域・間取り](../../../src/app/editor-shell.ts)・[ワールド](../../../src/modes/world/editor.ts)・[スタイル](../../../src/assets/editor.css) |
+| 実装 | `drawLocalOverlays` / `drawLocalComments` | 編集表示、光源、コメントの順 | [editor.ts](../../../src/app/editor.ts) |
 | 実装 | `exportPNG` / `renderMapPNG` / `exportEditorPNG` / `self.onmessage` | 出力時の方眼指定、確定ルート、MCP追加描画 | [ワールド](../../../src/modes/world/editor.ts)・[地域](../../../src/features/export/map-png.ts)・[間取り](../../../src/features/export/editor-png.ts)・[MCP](../../../src/features/mcp/render.worker.ts) |
 | 実装 | `visibleGridDivision` | 線間隔ごとの方眼判定 | [metrics.ts](../../../src/features/canvas/metrics.ts) |
 | 実装 | `commentDown / commentTarget / LightEditor` | 選択優先順と移動先の判定 | [editor.ts](../../../src/app/editor.ts)・[光源](../../../src/features/lights/editor.ts) |
 | 実装 | `drawBuildings / buildingNameHit` | 選択中の棟を強調し、表示した名前の当たり範囲を求める | [building-render.ts](../../../src/features/floorplan/building-render.ts) |
+| テスト | 線路の接続状態をスクロールしても上と左の定規に重ねず境界まで描く・選択した軌道ルートをスクロールしても上と左の定規に重ねず境界まで描く | 両辺の内外で接続線と選択路線の色を照合 | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
 | テスト | ルート設定中だけ地域名と目印名を薄くし、ルートと制御点を手前に描く | ワールドの文字の濃さと設定中の順序 | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |
 | テスト | 縮小画像の再利用・セル更新・辞書差替え・施設変更・出力詳細経路 | 地域の概観画像の更新と出力時の経路 | [ui.render-cache.overview.spec.ts](../../../tests/ST/L4/browser/ui.render-cache.overview.spec.ts) |
 | テスト | 半ピクセルのパンに壁と塀の輪郭・接合部が追従する | 高密度画面でパン前後の接合部を比較 | [ui.render-cache.floorplan.spec.ts](../../../tests/ST/L4/browser/ui.render-cache.floorplan.spec.ts) |

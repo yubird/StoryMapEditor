@@ -14,6 +14,7 @@ import { sampleWorkFiles, clickWorld, worldCell } from '../../../helpers/world-e
 import { createPackageZip } from '../../../../src/features/persistence/package-zip.ts';
 import { structureDocument } from '../../../helpers/structure.ts';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
+import { CANVAS_METRICS } from '../../../../src/features/canvas/metrics.ts';
 import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
 import { canvasPoint, enterRegionFromWorld, enterFloorplan, selectFacility, switchFloor } from '../../../helpers/canvas.ts';
 
@@ -152,6 +153,34 @@ test('下書き画像の割り当て・調整・参照切れと再指定を3モ�
       await expect(page.locator(world?'.world-tools':'.workspace > .sidebar:not(.inspector)')).toBeHidden();
       await expect(page.locator('.draft-editing .canvas-tool-overlays')).toBeHidden();
       const frame=overlay.locator('.draft-frame');
+      const stage = page.locator(world ? '.world-stage' : '#stage');
+      const box = (await stage.boundingBox())!;
+      const edge = CANVAS_METRICS.rulerPx;
+      const original = await stage.evaluate(
+        /** 枠の上辺と左辺を見出しの下に移す。@param node 表示枠 @returns 元の位置 */
+        node => {
+          const previous = { left: node.scrollLeft, top: node.scrollTop };
+          const rect = node.getBoundingClientRect(), image = node.querySelector('.draft-frame')!.getBoundingClientRect();
+          node.scrollBy(image.x - rect.x - 12, image.y - rect.y - 12);
+          return previous;
+        });
+      await expect.poll(
+        /** 調整枠の移動を待つ。@param なし @returns 左上位置 */
+        async () => {
+          const at = (await frame.boundingBox())!;
+          return Math.abs(at.x - box.x - 12) + Math.abs(at.y - box.y - 12);
+        }).toBeLessThan(2);
+      for (const handle of await overlay.locator('[data-handle]').all()) {
+        const at = (await handle.boundingBox())!;
+        expect(at.x - box.x).toBeGreaterThanOrEqual(edge);
+        expect(at.y - box.y).toBeGreaterThanOrEqual(edge);
+      }
+      const clip = { x: box.x, y: box.y, width: edge, height: edge };
+      const corner = await page.screenshot({ clip });
+      expect((await page.screenshot({ clip, style: '.draft-frame { visibility: hidden !important; }' })).equals(corner)).toBe(true);
+      await stage.evaluate(
+        /** 後続のズーム試験に備えて戻す。@param node 表示枠 @param at 元の位置 @returns なし */
+        (node, at) => node.scrollTo(at), original);
       const width=(await frame.boundingBox())!.width;
       await overlay.hover();
       await page.keyboard.down('Meta');

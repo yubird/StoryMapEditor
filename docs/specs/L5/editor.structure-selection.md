@@ -89,7 +89,7 @@
 | テスト | 製品版の建物名は16で中央配置・名称編集・専用右クリック・誤削除防止 | 名称の初期配置と、名称だけの編集・右クリック・誤削除防止を確認する | [editor.structure-selection.e2e.ts](../../../tests/ST/L5/desktop/editor.structure-selection.e2e.ts) |
 | テスト | 上階から直接登録でき、別棟や地形をクリックすると右ペインが切り替わる | 2階を起点に1階までつながる建物を登録し、選択対象を切り替える | [editor.structure.spec.ts](../../../tests/ST/L5/browser/editor.structure.spec.ts) |
 | テスト | 保存時に超過した建具だけを一括削除し保存を再開できる | 対象の建具だけを除き保存を再開する | [editor.structure.spec.ts](../../../tests/ST/L5/browser/editor.structure.spec.ts) |
-| テスト | 分離で天井を超える2階と3階の窓を下書きで修正し、範囲と一緒にUndo・Redoできる | 複数階の修正と範囲をまとめて履歴で復元する | [editor.structure.spec.ts](../../../tests/ST/L5/browser/editor.structure.spec.ts) |
+| テスト | 分離で天井を超える2階と3階の窓を下書きで修正し、範囲と一緒にUndo・Redoできる | 警告のクリック範囲が定規に重ならないことと、複数階の修正・範囲をまとめて履歴で復元できることを確認 | [editor.structure.spec.ts](../../../tests/ST/L5/browser/editor.structure.spec.ts) |
 | テスト | 判定失敗時は待機を終了し、再試行中の保存と建物表示で判定を共有する | Workerエラー後の表示解除と再試行時の共有を検証する | [editor.structure.spec.ts](../../../tests/ST/L5/browser/editor.structure.spec.ts) |
 | テスト | 増築で二棟がつながったまま建具を設置しても旧所属を保ち、確認モードを開かない | 併合を確定せずに設置する際の所属を検証する | [editor.structure.spec.ts](../../../tests/ST/L5/browser/editor.structure.spec.ts) |
 | テスト | 孤立した2階と3階を同じ画面で確認し、一度に削除・復元できる | 切り離された複数階の一括削除と復元を検証する | [editor.structure.spec.ts](../../../tests/ST/L5/browser/editor.structure.spec.ts) |

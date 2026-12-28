@@ -8,7 +8,7 @@
 
 | 操作先 | できること・制限 |
 | --- | --- |
-| 図面 | 画像のドラッグで移動し、ハンドルで等比拡縮・回転する。Option／Alt を押しながらのドラッグは図面のパン。図面のズームと画像の拡大率は独立する。 |
+| 図面 | 画像のドラッグで移動し、ハンドルで等比拡縮・回転する。調整枠は[定規の内側](../L4/ui.drawing-area.md#画面上の補助表示)まで表示し、ハンドルは定規に隠れない位置に寄せる。Option／Alt を押しながらのドラッグは図面のパン。図面のズームと画像の拡大率は独立する。 |
 | 調整パネル | 不透明度を20〜70%の5ポイント刻みで指定できる。初期配置と初期値は[下書き画像の設定](../L4/ui.application-menu.md#下書き画像)を参照。 |
 | 通常の編集UI | 左のツールパレットを隠し、ヘッダー・パンくず・右ペインの操作を止める。図面のキー入力は通常ツールへ渡さない。 |
 
@@ -32,6 +32,6 @@
 | --- | --- | --- | --- |
 | 実装 | `WorldEditor.draftUsages / WorldWorkStorage.draftUsageSource` | 編集中・退避済み・保存済みの地域から下書きの使用先を調べる | [editor.ts](../../../src/modes/world/editor.ts)・[work-storage.ts](../../../src/modes/world/work-storage.ts) |
 | 実装 | `adjust`・`finishAdjustment` | 現在の配置を複製し、確定時だけ変更を適用する | [下書き画像パネル](../../../src/features/draft-images/controller.ts) |
-| 実装 | `adjustDraft` | 図面上の操作、キー入力の制限、終了時の画面復帰を扱う | [調整操作](../../../src/features/draft-images/adjust.ts) |
+| 実装 | `adjustDraft` | 図面上の操作、キー入力の制限、終了時の画面復帰を扱う | [調整操作](../../../src/features/draft-images/adjust.ts)・[ハンドル](../../../src/features/draft-images/draft.css) |
 | 実装 | `beginDraftFilter` | 調整用の表示条件を通常の選択条件から分離する | [選択フィルター](../../../src/features/selection-filter/model.ts) |
-| テスト | 下書き画像の割り当て・調整・参照切れと再指定を3モードで保存する | 各図面での調整、間取りとワールドでの使用先名、Escape 後のワールドのパレットとフォーカスの復帰を確認する | [デスクトップ試験](../../../tests/ST/L5/desktop/editor.draft-images.e2e.ts) |
+| テスト | 下書き画像の割り当て・調整・参照切れと再指定を3モードで保存する | 各図面での調整枠・ハンドルと定規の境界、間取りとワールドでの使用先名、Escape 後のワールドのパレットとフォーカスの復帰を確認する | [デスクトップ試験](../../../tests/ST/L5/desktop/editor.draft-images.e2e.ts) |
