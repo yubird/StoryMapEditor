@@ -8,6 +8,7 @@ import { loadPackageFloorplan } from '../../../../src/features/persistence/packa
 import {test,expect,type Page} from '@playwright/test';
 import { saved, readSavedModel } from '../../../helpers/floorplan-editor.ts';
 import {encodeFixture,makeTestFixture} from '../../../helpers/package-codec.ts';
+import { CANVAS_METRICS } from '../../../../src/features/canvas/metrics.ts';
 import {point} from '../../../../src/utils/grid.ts';
 import {readFile} from 'node:fs/promises';
 import {removeLayout} from '../../../../src/features/floorplan/connection-layout.ts';
@@ -535,6 +536,33 @@ test('分離で天井を超える2階と3階の窓を下書きで修正し、範
       await expect(page.locator('#selection-info')).toContainText('2階の窓');
       if (cancel) {
         await page.screenshot({ path: pngPath('fixture-height-review.png') });
+        const ruler = CANVAS_METRICS.rulerPx;
+        const stage = page.locator('#stage');
+        const original = await stage.evaluate(
+          /** 警告の中心を定規の内側2pxまで移す。@param node 表示枠 @param edge 定規幅 @returns 元の位置 */
+          (node, edge) => {
+            const previous = { left: node.scrollLeft, top: node.scrollTop };
+            const mark = document.querySelector('.fixture-warning')!.getBoundingClientRect();
+            const rect = node.getBoundingClientRect();
+            node.scrollBy(mark.x + mark.width / 2 - rect.x - edge - 2, mark.y + mark.height / 2 - rect.y - edge - 2);
+            return previous;
+          }, ruler);
+        await expect.poll(
+          /** 定規の両辺と図面側でクリックを受ける要素を調べる。@returns 警告の当たり判定 */
+          () => stage.evaluate(
+            /** 対象の中心と見出し側の端を確認する。@param node 表示枠 @param edge 定規幅 @returns 上、左、図面の判定 */
+            (node, edge) => {
+              const rect = node.getBoundingClientRect();
+              /** 警告に当たるかを調べる。@param x 横位置 @param y 縦位置 @returns 警告なら真 */
+              function hit(x: number, y: number) {
+                return !!document.elementFromPoint(rect.x + edge + x, rect.y + edge + y)?.closest('.fixture-warning');
+              }
+              return [hit(2, -2), hit(-2, 2), hit(2, 2)];
+            }, ruler)
+        ).toEqual([false, false, true]);
+        await stage.evaluate(
+          /** 残りの操作に備えて戻す。@param node 表示枠 @param at 元の位置 @returns なし */
+          (node, at) => node.scrollTo(at), original);
         const settings = page.locator('.extension-panel-rail').getByRole('button',{name:'建具設定'});
         await settings.click();
         await expect(page.getByRole('dialog',{name:'建具設定',exact:true}).getByRole('tab',{name:'窓'})).toHaveAttribute('aria-selected','true');

@@ -4,6 +4,7 @@
 
 | 進行中の計画・概要 | 計画・進捗 | 対応する現行仕様 |
 | --- | --- | --- |
+| 1.10.1 軌道などの編集表示が定規に重なる不具合の修正 | [計画・進捗](1.10.1/README.md) | [描画領域](../specs/L4/ui.drawing-area.md)・[線路](../specs/L5/editor.track-lines.md)・[軌道ルート](../specs/L5/editor.route-search.md) |
 
 リリースはパッチも含めて版ごとに、独立した計画は作業ごとに着手時に登録する。`main` にマージしたら完了欄に移す。[計画と作業フォルダの運用](../specs/application-version.md#文書の役割と保存形式との区別)
 

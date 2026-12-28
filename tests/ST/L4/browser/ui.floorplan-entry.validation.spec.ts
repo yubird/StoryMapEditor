@@ -2,7 +2,9 @@
  * @file 間取りの検証表示が名称に依存せず、保存後も対象施設の敷地を指すことを確認する。
  * @see [地域と間取りの入場制限](../../../../docs/specs/L4/ui.region-entry.md)
  */
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
+import { CANVAS_METRICS } from '../../../../src/features/canvas/metrics.ts';
+import { addFacility } from '../../../../src/features/map/document.ts';
 import { packageFixture } from '../../../helpers/package.ts';
 import { openPackage } from '../../../helpers/package-open.ts';
 import { canvasPoint } from '../../../helpers/canvas.ts';
@@ -87,10 +89,93 @@ test('縮小時は14pxまで敷地内、25%では同時検証中とエラーの3
     await expect(page.locator('.plan-validation[data-state=error]')).toHaveCount(1);
   });
 
+/** 間取り検証を保留中に、見えている敷地と定規に対する位置を確認する。@param page 地域画面 @returns 完了 */
+async function checkValidationEdges(page: Page) {
+  const stage = page.locator('#stage'), canvas = page.locator('#map-canvas');
+  const markers = page.locator('.plan-validation'), leaders = page.locator('.plan-validation-leader');
+  const { rulerPx, viewMarginPx } = CANVAS_METRICS;
+  /** 倍率と表示枠を設定する。@param percent 倍率 @param width 幅 @param height 高さ @returns 完了 */
+  async function resize(percent: number, width: number, height: number) {
+    const zoom = page.locator('#zoom input');
+    await zoom.fill(String(percent));
+    await zoom.press('Enter');
+    await stage.evaluate(
+      /** スクロールバーの有無にかかわらず指定の描画寸法を使う。@param node 表示枠 @param size 寸法 @returns なし */
+      (node, size) => {
+        node.style.cssText = `width:${size.width}px;height:${size.height}px;overflow:hidden`;
+      }, { width, height });
+    await expect(canvas).toHaveCSS('width', width + 'px');
+    await expect(canvas).toHaveCSS('height', height + 'px');
+  }
+  /** 施設左上を指定位置に移す。@param col 施設の列 @param scale セル幅 @param x 表示位置X @param y 表示位置Y @returns 完了 */
+  async function place(col: number, scale: number, x: number, y: number) {
+    const inset = rulerPx + viewMarginPx;
+    await stage.evaluate(
+      /** スクロールと再描画を待つ。@param node 表示枠 @param at スクロール位置 @returns 完了 */
+      async (node, at) => {
+        node.scrollTo(at);
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+      }, { left: inset + col * scale - x, top: inset + 2 * scale - y });
+  }
+  // 保存ボタンのツールチップが定規を覆わないようにする。
+  await page.mouse.move(0, 0);
+  await expect(page.locator('#tool-tooltip')).toBeHidden();
+  await resize(75, 92, 92);
+  const origin = (await canvas.boundingBox())!;
+  // 四隅で4pxずつ残す。左上はさらに1pxだけ残し、始点の丸印を定規にまたがらせる。
+  for (const [x, y] of [[12, 12], [12, 88], [88, 12], [88, 88], [9, 9]]) {
+    await place(2, 24, x, y);
+    await expect(markers).toHaveCount(1);
+    await expect(leaders).toHaveCount(1);
+    const box = (await markers.boundingBox())!;
+    expect([box.width, box.height]).toEqual([20, 20]);
+    expect(box.x - origin.x).toBeGreaterThanOrEqual(rulerPx);
+    expect(box.y - origin.y).toBeGreaterThanOrEqual(rulerPx);
+    expect(box.x + box.width - origin.x).toBeLessThanOrEqual(92);
+    expect(box.y + box.height - origin.y).toBeLessThanOrEqual(92);
+    const anchor = await leaders.evaluate(
+      /** 回転前の引き出し線の始点を読む。@param line 線 @returns 表示枠内の座標 */
+      (line: HTMLElement) => ({ x: parseFloat(line.style.left), y: parseFloat(line.style.top) }));
+    expect(anchor.x).toBeGreaterThan(Math.max(x, rulerPx));
+    expect(anchor.x).toBeLessThan(Math.min(x + 24, 92));
+    expect(anchor.y).toBeGreaterThan(Math.max(y, rulerPx));
+    expect(anchor.y).toBeLessThan(Math.min(y + 24, 92));
+    // 始点の丸印と縁取りも含めて、定規に重なっていないことを確認する。
+    for (const clip of [{ ...origin, width: rulerPx }, { ...origin, height: rulerPx }]) {
+      const visible = await page.screenshot({ clip });
+      const hidden = await page.screenshot({ clip, style: '#site-warnings { visibility: hidden !important; }' });
+      expect(visible.equals(hidden)).toBe(true);
+    }
+  }
+  await resize(100, 92, 92);
+  await place(2, 32, 14, 32);
+  await expect(markers).toHaveCSS('width', '14px');
+  await expect(markers).toHaveCSS('height', '14px');
+  await expect(leaders).toHaveCount(0);
+  await place(2, 32, 0, 32);
+  await expect(markers).toHaveCount(0);
+  await expect(leaders).toHaveCount(0);
+  await resize(25, 240, 112);
+  await place(8, 8, 36, 36);
+  await expect(markers).toHaveCount(1);
+  await expect(leaders).toHaveCount(1);
+  const corner = (await markers.boundingBox())!;
+  expect(corner.x + corner.width / 2 - origin.x).toBeGreaterThan(50);
+  expect(corner.y + corner.height / 2 - origin.y).toBeGreaterThan(50);
+  // 検証再開時には2施設とも表示し、両方のマークと線が消えることを確かめる。
+  await place(2, 8, 36, 36);
+  await expect(markers).toHaveCount(2);
+  await expect(leaders).toHaveCount(2);
+}
+
 test('保存後に検証する間取りを対象施設に表示し、完了時にマークを消す',
   /** 保存後の検証要求だけ保留し、画面更新後に再開する。@param fixture 画面 @returns 完了 */
   async ({ page }) => {
     const doc = packageFixture();
+    // 第二施設の右に、検証対象にならない敷地を隣接させる。
+    const targets = [...doc.facilities];
+    addFacility(doc, 9, 2);
     await openPackage(page, doc);
     await page.evaluate(
       /** 間取り検証Workerへの送信だけを保留する。@param なし @returns なし */
@@ -112,7 +197,7 @@ test('保存後に検証する間取りを対象施設に表示し、完了時�
     const markers = page.locator('.plan-validation');
     await expect(markers).toHaveCount(2);
     const canvas = (await page.locator('#map-canvas').boundingBox())!;
-    for (const [i,facility] of doc.facilities.entries()) {
+    for (const [i,facility] of targets.entries()) {
       const marker = page.getByRole('img', { name: facility.name + ': 間取りを検証中です。完了後に開けます。' });
       await expect(marker).toHaveAttribute('data-facility-id',facility.id);
       const box = (await marker.boundingBox())!;
@@ -123,6 +208,7 @@ test('保存後に検証する間取りを対象施設に表示し、完了時�
       expect(box.x + box.width).toBeLessThanOrEqual(canvas.x + end.x + 0.1);
       expect(box.y + box.height).toBeLessThanOrEqual(canvas.y + end.y + 0.1);
     }
+    await checkValidationEdges(page);
     await page.evaluate(/** 検証を再開する。@param なし @returns なし */ () => window.releasePackageRead!());
     await expect(markers).toHaveCount(0);
     await expect(page.locator('.plan-validation-leader')).toHaveCount(0);

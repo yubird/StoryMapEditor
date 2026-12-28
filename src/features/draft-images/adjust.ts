@@ -58,9 +58,9 @@ export function adjustDraft(
   // ステージの子に置き、スクロールと修飾キー付きホイールは通常の図面が処理する。
   const layer = document.createElement('div');
   layer.className = 'draft-overlay';
-  layer.innerHTML = `<div class="draft-area"><div class="draft-frame"></div>
+  layer.innerHTML = `<div class="draft-area"><div class="drawing-guides"><div class="draft-frame"></div>
     <button aria-label="回転" data-handle="rotate">↻</button>
-    <button aria-label="拡大縮小" data-handle="scale"></button></div>`;
+    <button aria-label="拡大縮小" data-handle="scale"></button></div></div>`;
   stage.prepend(layer);
   const area = layer.querySelector<HTMLElement>('.draft-area')!;
   const frame = layer.querySelector<HTMLElement>('.draft-frame')!;
@@ -122,7 +122,7 @@ export function adjustDraft(
    * @returns ハンドル中心座標
    */
   function clamp(value: number, size: number): number {
-    return Math.max(13, Math.min(size - 13, value));
+    return Math.max(CANVAS_METRICS.rulerPx + 13, Math.min(size - 13, value));
   }
   /**
    * ズーム・スクロールと表示枠を同期する。
@@ -157,7 +157,7 @@ export function adjustDraft(
     const sy = clamp(cy + (w * sin + h * cos) / 2, height);
     const overlap = Math.abs(rx - sx) < 24 && Math.abs(ry - sy) < 24;
     rotate.style.left = rx + 'px';
-    rotate.style.top = (overlap ? sy + (sy < height / 2 ? 30 : -30) : ry) + 'px';
+    rotate.style.top = (overlap ? clamp(sy + (sy < height / 2 ? 30 : -30), height) : ry) + 'px';
     scale.style.left = sx + 'px';
     scale.style.top = sy + 'px';
   }

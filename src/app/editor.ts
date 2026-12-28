@@ -4895,25 +4895,37 @@ export class Editor {
     return this.route;
   }
   /**
-   * 地域マップのオーバーレイ要素を描画する。
+   * 地域と間取りの定規・行列選択より手前に重ねる編集表示を、定規の内側に限る。
    * @param ctx 描画先
    * @param ox X原点
    * @param oy Y原点
+   * @param plan 間取りのときの表示階
    * @returns なし
    */
-  private drawRegionExtra(ctx: CanvasRenderingContext2D, ox: number, oy: number): void {
-    if (this.trackEdit?.highlight) {
-      drawTrackConnections(ctx, this.doc, this.scale() / this.doc.division, ox, oy);
+  private drawLocalOverlays(ctx: CanvasRenderingContext2D, ox: number, oy: number, plan?: Floorplan): void {
+    const scale = this.scale();
+    const surface = plan ?? this.doc;
+    const step = scale / surface.division;
+    const ruler = CANVAS_METRICS.rulerPx;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(ruler, ruler, Math.max(0, ctx.canvas.clientWidth - ruler), Math.max(0, ctx.canvas.clientHeight - ruler));
+    ctx.clip();
+    if (!plan && this.trackEdit?.highlight) {
+      drawTrackConnections(ctx, this.doc, step, ox, oy);
     }
-    this.rails.trackEditor.draw(ctx, this.doc, this.scale(), ox, oy);
-    this.railEditor.draw(ctx, this.scale() / this.doc.division, ox, oy);
-    this.rails.tunnelEditor.draw(ctx, this.doc, this.scale(), ox, oy);
+    this.rails.trackEditor.draw(ctx, surface, scale, ox, oy);
+    if (!plan) {
+      this.railEditor.draw(ctx, step, ox, oy);
+    }
+    this.rails.tunnelEditor.draw(ctx, surface, scale, ox, oy);
     this.drawLocalComments(ctx);
     this.drawMeasurement(ctx);
-    this.pointing.draw(ctx, { x: ox, y: oy }, this.scale());
+    this.pointing.draw(ctx, { x: ox, y: oy }, scale);
     this.clipboard.drawPasteGuide(ctx);
     this.drawPlacementGuide(ctx, ox, oy);
     this.lineBrush.draw(ctx);
+    ctx.restore();
   }
   /**
    * 地域の施設に登場状態のスイッチを表示する。
@@ -5166,20 +5178,7 @@ export class Editor {
       );
       const { x: ox, y: oy } = canvasOrigin({ x: this.stage.scrollLeft, y: this.stage.scrollTop });
       review?.markers(warnings, this.scale(), ox, oy);
-      this.rails.trackEditor.draw(ctx, plan, this.scale(), ox, oy);
-      this.rails.tunnelEditor.draw(
-        ctx,
-        plan,
-        this.scale(),
-        CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollLeft,
-        CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop,
-      );
-      this.drawLocalComments(ctx);
-      this.drawMeasurement(ctx);
-      this.pointing.draw(ctx, { x: ox, y: oy }, this.scale());
-      this.clipboard.drawPasteGuide(ctx);
-      this.drawPlacementGuide(ctx, ox, oy);
-      this.lineBrush.draw(ctx);
+      this.drawLocalOverlays(ctx, ox, oy, plan);
       return;
     }
     const object = this.selected();
@@ -5213,7 +5212,7 @@ export class Editor {
       tunnelHiddenId: this.rails.tunnelEditor.mountain.editingId,
       selectedTunnelId: this.tool === 'select' ? (this.rails.tunnelEditor.selected ?? undefined) : undefined,
       planValidation: this.planValidation.bind(this),
-      drawExtra: this.drawRegionExtra.bind(this),
+      drawExtra: this.drawLocalOverlays.bind(this),
       drawAllSelection: this.drawAllSelection.bind(this),
     });
   }

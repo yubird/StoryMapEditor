@@ -31,10 +31,9 @@
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | テスト | 縮小時は14pxまで敷地内、25%では同時検証中とエラーの3施設に引き出し線を付ける | 縮小境界と同時表示を確認する | [ui.floorplan-entry.validation.spec.ts](../../../tests/ST/L4/browser/ui.floorplan-entry.validation.spec.ts) |
-| テスト | 保存後に検証する間取りを対象施設に表示し、完了時にマークを消す | 再検証時の位置と完了後の消去を確認する | [ui.floorplan-entry.validation.spec.ts](../../../tests/ST/L4/browser/ui.floorplan-entry.validation.spec.ts) |
+| テスト | 保存後に検証する間取りを対象施設に表示し、完了時にマークを消す | 再検証中に四隅・部分表示・画面外・隣接施設での配置と定規の画素を確認し、完了後にマークと引き出し線が消えることを確認する | [ui.floorplan-entry.validation.spec.ts](../../../tests/ST/L4/browser/ui.floorplan-entry.validation.spec.ts) |
 | テスト | 20pxを上限に14pxまで縮小し、14px未満は20pxの引き出し表示にする | 縮小表示から外部表示への境界を確認する | [ui.plan-validation-layout.test.ts](../../../tests/UT/L4/ui.plan-validation-layout.test.ts) |
 | テスト | 細長い敷地・穴・凹形は矩形のくぼみを除き、複数の分割セルをまたいで配置する | 非矩形の敷地で占有範囲を確認する | [ui.plan-validation-layout.test.ts](../../../tests/UT/L4/ui.plan-validation-layout.test.ts) |
-| テスト | 画面端では定規を除いた表示部分に置き、画面外の施設には表示しない | 定規や画面外にマークを出さないことを確認する | [ui.plan-validation-layout.test.ts](../../../tests/UT/L4/ui.plan-validation-layout.test.ts) |
 | 実装 | `validationLayout` | 検証マークを敷地の表示部分に合わせて配置し、必要なら引き出し線を付ける | [plan-validation-layout.ts](../../../src/features/map/plan-validation-layout.ts) |
 | 実装 | `applyCommandState` | 処理中と作業停止中を区別してOSメニューを更新する | [main.ts](../../../src/desktop/main.ts) |
 | 実装 | `WorkSession.run / EditorDocumentSession.watchSession` | 最初の退避異常を記録し、現在の作品の操作を止める | [work-session.ts](../../../src/features/persistence/work-session.ts)・[document-session.ts](../../../src/app/document-session.ts) |

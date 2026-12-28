@@ -24,7 +24,7 @@ export class RouteFeedback {
     this.status.setAttribute('role', 'status');
     this.status.textContent = 'ルート探索中…';
     this.status.hidden = this.guide.hidden = true;
-    canvas.closest('.map-area')!.append(this.guide, this.status);
+    canvas.closest('.map-area')!.querySelector(':scope > .drawing-guides')!.append(this.guide, this.status);
     canvas.addEventListener('pointermove', this.move.bind(this));
     canvas.addEventListener('pointerleave', this.leave.bind(this));
   }

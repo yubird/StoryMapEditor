@@ -1,5 +1,5 @@
 /**
- * @file 検証マークが占有セルと画面の両方に収まり、小さい敷地の同時検証でも識別できることを確認する。
+ * @file 検証マークの縮小境界、非矩形の敷地での配置、隣接する引き出し線の交差を確認する。
  * @see [地域と間取りの入場制限](../../../docs/specs/L4/ui.region-entry.md)
  */
 import { test } from 'node:test';
@@ -42,24 +42,6 @@ test('細長い敷地・穴・凹形は矩形のくぼみを除き、複数の�
     const concave = layout();
     assert.equal(concave.size, 20);
     assert.ok(concave.x - 10 >= 72 && concave.x + 10 <= 96 && concave.y - 10 >= 80 && concave.y + 10 <= 104);
-  });
-
-test('画面端では定規を除いた表示部分に置き、画面外の施設には表示しない',
-  /** 画面の四隅と部分表示を検証する。@param なし @returns なし */
-  () => {
-    const doc = createDocument(16, 16);
-    const site = addFacility(doc, 0, 0);
-    for (const x of [12, 88]) for (const y of [12, 88]) {
-      const marker = validationLayout(doc, [site], 24, x, y, 92, 92).get(site)!;
-      assert.ok(marker.x >= 42 && marker.y >= 42 && marker.x <= 82 && marker.y <= 82);
-      assert.ok(marker.anchor && marker.anchor.x >= 32 && marker.anchor.y >= 32);
-      assert.ok(marker.anchor.x > x && marker.anchor.x < x+24 && marker.anchor.y > y && marker.anchor.y < y+24);
-    }
-    assert.equal(validationLayout(doc, [site], 32, 14, 32, 92, 92).get(site)!.size, 14);
-    assert.equal(validationLayout(doc, [site], 32, 0, 32, 92, 92).size, 0);
-    addFacility(doc, 1, 0);
-    const corner = validationLayout(doc, [site], 8, 36, 36, 240, 112).get(site)!;
-    assert.ok(corner.x > 50 && corner.y > 50);
   });
 
 test('同名の隣接3施設で引き出し線が交差せず、他のマークとも重ならない',
