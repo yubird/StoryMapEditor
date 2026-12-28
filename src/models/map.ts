@@ -31,6 +31,8 @@ export interface DirectionMarker {
   warning: boolean;
 }
 export interface FacilityEntrance {
+  /** 地域の駅で通常ルートの接続先となった出入り口の固定ID。 */
+  id?: string;
   side: Edge;
   x: number;
   y: number;

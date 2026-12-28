@@ -3,7 +3,7 @@
  * @see [関連仕様](../../../docs/specs/L1/converter/converter.package-file.md)
  */
 import { writeRegionGraph } from '../track/graph-file.ts';
-import { readTravelPresets } from '../routing/persistence.ts';
+import { checkLegacyRoutes, readTravelPresets } from '../routing/persistence.ts';
 import { floorDrawings } from '../persistence/work-tiles.ts';
 import { parsePresets } from '../fixture-presets/persistence.ts';
 import { checkLegacyPresets, migrateFloorFixtures } from './fixtures.ts';
@@ -264,9 +264,7 @@ export async function buildCandidate(input: Blob, options: Options): Promise<Blo
     readTravelPresets(JSON.parse(decoder.decode(await zip.read('travel-presets.json'))), manifest.fileInfo.format);
     for (const region of manifest.regions) {
       const data = JSON.parse(decoder.decode(await zip.read(`regions/${region.regionId}/region.json`)));
-      if ('railRoutes' in data.drawingData) {
-        throw new Error('この保存形式では軌道ルートを使用できません。');
-      }
+      checkLegacyRoutes(data.drawingData);
       writeRegionGraph(data);
       files.set(`regions/${region.regionId}/region.json`, encoder.encode(JSON.stringify(data)));
       for (const id of region.floorplans) {

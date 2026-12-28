@@ -7,7 +7,8 @@ import type { TravelMode } from './network.ts';
 import { walking } from './network.ts';
 import { RailDraft, type RailRoute, type RailStop } from './rail-draft.ts';
 import { RailNetwork, type RailSection } from './rail-path.ts';
-import { record, uuid } from './persistence.ts';
+import { record } from './persistence.ts';
+import { uuid } from '../persistence/map-values.ts';
 
 type Section = Omit<RailSection, 'points'>;
 export type SavedRailRoute = Omit<RailRoute, 'legs'> & { legs: Section[][] };

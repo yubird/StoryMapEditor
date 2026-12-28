@@ -295,3 +295,73 @@ test('保存した迂回経路は読み込みだけで変更せず、再編集�
     assert.deepEqual(result,{route:original});
     assert.deepEqual(restored.railRoutes![1],local);
   });
+test('駅の出入り口への明示接続と同じ座標の未接続を保存し分け、参照切れと旧形式への混入を拒否する',
+  /** 本体と変換処理に同じ地域を渡し、位置、出入り口ID、駅種別、対象図面を検証する。@param なし @returns 完了 */
+  async()=>{
+    const {createDocument,addFacility}=await import('../../../src/features/map/document.ts');
+    const {addEntrance}=await import('../../../src/features/placed-assets/entrances.ts');
+    const {encodeFixture}=await import('../../helpers/package-codec.ts');
+    const {buildCandidate,openForConversion}=await import('../../../src/features/format-converter/package-file.ts');
+    const {restoreRegionGraph}=await import('../../../src/features/track/graph-file.ts');
+    const doc=createDocument(16,16),station=addFacility(doc,5,5,'station');
+    addEntrance(station,4);addEntrance(station,4);
+    const entranceId=station.entrances[0].id=crypto.randomUUID(),link={stationId:station.id,entranceId};
+    const route={id:crypto.randomUUID(),points:[{x:22,y:9},{x:22,y:24,stationEntrance:link},{x:35,y:35}],speedPercent:120,travelModeId:'walk'};
+    doc.routes=[route];
+    const original=new Blob([new Uint8Array(await encodeFixture(JSON.stringify(doc)))]);
+    const work=await WorkPackage.open(original),id=work.regions[0].id;
+    const {document}=await work.loadRegion(id);
+    assert.deepEqual(document.routes,doc.routes);
+    const files=await work.copyFiles(),path='regions/'+id+'/region.json',decoder=new TextDecoder(),encoder=new TextEncoder();
+    const raw=JSON.parse(decoder.decode(files.get(path)));
+    /** 作品の地域だけを差し替える。@param region 検証する地域 @param base 作品内のファイル @returns 作品 */
+    function replace(region:unknown,base=files){return createPackageZip(new Map(base).set(path,encoder.encode(JSON.stringify(region))));}
+    for(const connected of [true,false]){
+      if(!connected)delete document.routes![0].points[1].stationEntrance;
+      const saved=await work.encodeRegion(id,document,new Map(),new Map(),await work.thumbnailBytes(id),new Date().toISOString());
+      for(const blob of [saved,await buildCandidate(saved,{migrate:false,scale:1,approve:false,check:true})]){
+        const copy=await WorkPackage.open(blob);
+        const restored=(await copy.loadRegion(id)).document;
+        assert.deepEqual(restored.routes,document.routes);
+        assert.deepEqual(restored.facilities[0].entrances,station.entrances);
+      }
+    }
+    for(const invalid of [{x:22.5},{stationEntrance:null},{stationEntrance:{}},{stationEntrance:{...link,stationId:crypto.randomUUID()}},{stationEntrance:{...link,entranceId:crypto.randomUUID()}},{stationEntrance:{...link,entranceId:1}},{regionId:id}]){
+      const data=structuredClone(raw);
+      Object.assign(data.drawingData.routes[0].points[1],invalid);
+      const bad=await WorkPackage.open(await replace(data));
+      await assert.rejects(bad.loadRegion(id),/ルート/);
+    }
+    for(const change of ['missing','duplicate','invalid','facility']){
+      const data=structuredClone(raw),asset=data.drawingData.facilities[0];
+      if(change==='duplicate')asset.entrances[1].id=entranceId;
+      if(change==='missing')delete asset.entrances[0].id;
+      if(change==='invalid')asset.entrances[0].id='1';
+      if(change==='facility')asset.kind='facility';
+      const bad=await WorkPackage.open(await replace(data));
+      await assert.rejects(bad.loadRegion(id),/出入り口/);
+    }
+    const world=JSON.parse(decoder.decode(files.get('world.json')));
+    world.drawingData.routes=[route];
+    await assert.rejects(WorkPackage.open(await createPackageZip(new Map(files).set('world.json',encoder.encode(JSON.stringify(world))))),/出入り口/);
+    document.routes![0].points[1].stationEntrance={...link,stationId:'missing'};
+    await assert.rejects(work.encodeRegion(id,document,new Map(),new Map(),await work.thumbnailBytes(id),new Date().toISOString()),/出入り口/);
+    const manifest=JSON.parse(decoder.decode(files.get('manifest.json')));
+    manifest.fileInfo.format={formatVersion:14,subsetVersion:1};
+    const legacy=new Map(files).set('manifest.json',encoder.encode(JSON.stringify(manifest)));
+    restoreRegionGraph(raw);
+    for(const part of ['id','reference']){
+      const data=structuredClone(raw);
+      if(part==='id')delete data.drawingData.routes[0].points[1].stationEntrance;
+      else delete data.drawingData.facilities[0].entrances[0].id;
+      const previous=await replace(data,legacy);
+      const old=await openForConversion(previous);
+      await assert.rejects(old.loadRegion(id),/出入り口/);
+      await assert.rejects(old.encodeWorld(old.drawingBase(),new Date().toISOString()),/出入り口/);
+      await assert.rejects(buildCandidate(previous,{migrate:true,scale:2,approve:false,check:true}),/出入り口/);
+    }
+    delete raw.drawingData.facilities[0].entrances[0].id;
+    delete raw.drawingData.routes[0].points[1].stationEntrance;
+    const crossing=await openForConversion(await replace(raw,legacy));
+    await assert.rejects(crossing.loadRegion(id),/横切/);
+  });

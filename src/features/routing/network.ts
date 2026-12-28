@@ -102,6 +102,7 @@ export function adjustSpeeds(speeds: readonly number[], index: number, value: nu
 }
 
 export interface RoutePoint extends Cell {
+  stationEntrance?: { stationId: string; entranceId: string };
   regionId?: string;
   landmarkId?: string;
 }

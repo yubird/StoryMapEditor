@@ -170,6 +170,9 @@ v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg
 | テスト | ルートの必須配列の欠落、標準移動手段の上書き、不正な速度・形状・接続を拒否する | 必須項目と参照・数値の検証を確認する | [io.package-file.routes.test.ts](../../../tests/UT/L1/io.package-file.routes.test.ts) |
 | テスト | 地域ルートの移動手段が存在しないとWorkerが入場を止める | 地域側の不正参照を入場前に検出する | [ui.region-entry.spec.ts](../../../tests/ST/L4/browser/ui.region-entry.spec.ts) |
 | 実装 | `changeTravelModes` / `applyTravelModes` / `encodeWorld` | 地域ごとの変更を再入場・照会と作品の保存へ反映する | [work-storage.ts](../../../src/modes/world/work-storage.ts)・[work-package.ts](../../../src/features/persistence/work-package.ts) |
+| テスト | 駅の出入り口への明示接続と同じ座標の未接続を保存し分け、参照切れと旧形式への混入を拒否する | 出入り口と頂点の復元、未表示の地域の保存時と変換時の形式検証を行う | [io.package-file.routes.test.ts](../../../tests/UT/L1/io.package-file.routes.test.ts) |
+| テスト | 通常ルートの駅の出入り口が参照切れなら地域検証Workerで入場を拒否する | 通常ルートの接続先が存在しない地域の検証失敗を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
+| テスト | 退避済みと未入場の地域で軌道ルートを一括削除し、保存を挟んでUndo・Redoする | 移動手段の削除時の警告と保存を挟んだ複数地域のルート・停車設定の復元を確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
 | テスト | 地域のルートを退避しワールドから保存して開き直す | 退避済み・未表示・表示中の地域で移動手段の削除、徒歩への置換と比率維持、保存後のUndo／Redoを確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
 | 実装 | WorkPackage.open / loadRegion | 作品を解析し、地域ごとに編集用データを復元する | [work-package.ts](../../../src/features/persistence/work-package.ts) |
 | 実装 | readLightPresets / saveLightPresets / readLights / saveLight | 光源プリセットと設置時の設定、壁の取付面を変換・検証する | [persistence.ts](../../../src/features/lights/persistence.ts) |

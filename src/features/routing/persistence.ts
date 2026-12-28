@@ -7,10 +7,10 @@ import { matchesWorldPoint } from '../world/position.ts';
 import { validateUserPresetCount } from '../../models/presets.ts';
 import type { MapDrawing } from '../../models/map.ts';
 import type { WorldState } from '../world/editing.ts';
+import { syncRouteEntrances } from './station-entrances.ts';
 import { routeIssue } from './geometry.ts';
 import { isPresetSpeed, isSpeedRatio, walking, type TravelMode, type LineRoute, type RoutePoint } from './network.ts';
-
-export const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+import { uuid } from '../persistence/map-values.ts';
 
 /**
  * 配列やnullを除外し保存オブジェクトを得る。
@@ -22,6 +22,35 @@ export function record(value: unknown): Record<string, unknown> {
     throw new Error('移動手段またはルートの保存項目が不正です。');
   }
   return value as Record<string, unknown>;
+}
+
+/**
+ * 旧形式の地域を未展開のまま変換・再保存する前に新しい参照の混入を拒否する。
+ * @param drawing 地域の描画データ
+ * @returns なし
+ */
+export function checkLegacyRoutes(drawing: Record<string, unknown>): void {
+  if ('railRoutes' in drawing) {
+    throw new Error('この保存形式では軌道ルートを使用できません。');
+  }
+  if (Array.isArray(drawing.facilities)) {
+    for (const facility of drawing.facilities) {
+      for (const entrance of facility.entrances ?? []) {
+        if (entrance.id !== undefined) {
+          throw new Error('この保存形式では駅の出入り口IDを使用できません。');
+        }
+      }
+    }
+  }
+  if (Array.isArray(drawing.routes)) {
+    for (const route of drawing.routes) {
+      for (const point of route.points ?? []) {
+        if (point.stationEntrance !== undefined) {
+          throw new Error('この保存形式ではルートに駅の出入り口を指定できません。');
+        }
+      }
+    }
+  }
 }
 
 /**
@@ -88,6 +117,7 @@ export function saveTravelPresets(modes: TravelMode[]) {
  * @param doc 対象図面
  * @param modes 作品の移動手段
  * @param world ワールドの場合の接続先
+ * @param allowStations 地域で駅の横断と出入り口への接続を受理するか
  * @returns 検証済みルート
  */
 export function readRoutes(
@@ -95,6 +125,7 @@ export function readRoutes(
   doc: MapDrawing,
   modes: readonly TravelMode[],
   world?: Pick<WorldState, 'regions' | 'landmarks'>,
+  allowStations = false,
 ): LineRoute[] {
   if (!Array.isArray(value)) {
     throw new Error('ルート一覧が不正です。');
@@ -122,7 +153,7 @@ export function readRoutes(
     ids.add(id);
     const vertices: RoutePoint[] = [];
     for (const item of points) {
-      const { x, y, regionId, landmarkId } = record(item);
+      const { x, y, regionId, landmarkId, stationEntrance } = record(item);
       if (
         typeof x !== 'number' ||
         !Number.isFinite(x) ||
@@ -136,6 +167,20 @@ export function readRoutes(
         throw new Error('ルートの頂点が図面の範囲外です。');
       }
       const point: RoutePoint = { x, y };
+      if (stationEntrance !== undefined) {
+        const { stationId, entranceId } = record(stationEntrance);
+        if (
+          world ||
+          !allowStations ||
+          typeof stationId !== 'string' ||
+          !stationId ||
+          typeof entranceId !== 'string' ||
+          !uuid.test(entranceId)
+        ) {
+          throw new Error('ルートの駅の出入り口指定が不正です。');
+        }
+        point.stationEntrance = { stationId, entranceId };
+      }
       if (regionId !== undefined || landmarkId !== undefined) {
         if (!world || (regionId !== undefined && landmarkId !== undefined)) {
           throw new Error('ルートの接続先が不正です。');
@@ -171,7 +216,10 @@ export function readRoutes(
     }
     routes.push({ id, points: vertices, travelModeId, speedPercent });
   }
-  const error = routeIssue(routes, doc);
+  if (allowStations) {
+    syncRouteEntrances(doc, routes, true);
+  }
+  const error = routeIssue(routes, doc, allowStations);
   if (error) {
     throw new Error(error);
   }

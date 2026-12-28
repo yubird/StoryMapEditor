@@ -11,7 +11,12 @@ import type { RailRoute } from '../features/routing/rail-draft.ts';
 import { RailEditor } from '../features/routing/rail-editor.ts';
 import { RouteMenu } from '../features/routing/route-menu.ts';
 import { LineEditor } from '../features/routing/line-editor.ts';
-import type { LineRoute } from '../features/routing/network.ts';
+import type { LineRoute, RoutePoint } from '../features/routing/network.ts';
+import {
+  connectStationVertices,
+  StationRouteDraft,
+  syncRouteEntrances,
+} from '../features/routing/station-entrances.ts';
 import { routeIssue } from '../features/routing/geometry.ts';
 import { reconcileMountainTunnels } from '../features/tunnel/terrain-edit.ts';
 import { focusToolCanvas } from '../components/tool-tooltip.ts';
@@ -192,6 +197,7 @@ export class Editor {
   private commentTool = false;
   private selectedComment: string | null = null;
   private commentDrag: { id: string; offset: Cell; preview?: Cell } | null = null;
+  private stationDraft = new StationRouteDraft();
   private lines = new LineEditor(this.commitRoutes.bind(this), this.setRouteEditing.bind(this));
   private route = new RegionRoute();
   private feedback = new EditorFeedback(this.syncCommandState.bind(this));
@@ -2859,6 +2865,21 @@ export class Editor {
   }
 
   /**
+   * 通常ルートの作図中だけ、駅の出入り口から境界上の接続位置を得る。
+   * @param event 図面上のポインター操作
+   * @returns 指定された出入り口または通常の入力位置
+   */
+  private routePoint(event: MouseEvent): RoutePoint {
+    if (this.tool === 'set-route') {
+      const hit = this.region.entranceAt(event, true);
+      if (hit?.facility.kind === 'station') {
+        return this.stationDraft.point(hit.facility, hit.index, this.doc.division);
+      }
+    }
+    return this.pointerPosition(event);
+  }
+
+  /**
    * 新規作成または再編集の下書きを確定・破棄する。
    * @param confirm 確定するか
    * @returns なし
@@ -2867,7 +2888,7 @@ export class Editor {
     focusToolCanvas(this.canvas);
     this.feedback.clearStatus();
     if (confirm) {
-      const error = this.lines.confirm(this.doc);
+      const error = this.lines.confirm(this.doc, connectStationVertices);
       if (error) {
         this.update();
         this.message(error, true);
@@ -2897,7 +2918,9 @@ export class Editor {
    * @returns なし
    */
   private commitRoutes(routes: LineRoute[]): void {
-    this.commit({ ...this.doc, routes });
+    const before = { ...this.doc, routes };
+    this.stationDraft.register(this.doc);
+    this.commit(before);
   }
   /**
    * 編集前の文書を履歴へ保存する。
@@ -2921,6 +2944,7 @@ export class Editor {
     }
     tileDrawing(this.doc);
     if (!this.floorplan.plan()) {
+      syncRouteEntrances(this.doc, this.doc.routes ?? [], false);
       const issue = reconcileMountainTunnels(before, this.doc) || routeIssue(this.doc.routes ?? [], this.doc);
       if (issue) {
         this.doc = before;
@@ -6559,11 +6583,31 @@ export class Editor {
     ) {
       const p = this.pointerPosition(event);
       const rect = this.canvas.getBoundingClientRect();
-      if (
+      const inside =
         this.inside(p) &&
         event.clientX - rect.left >= CANVAS_METRICS.rulerPx &&
-        event.clientY - rect.top >= CANVAS_METRICS.rulerPx &&
-        this.lines.down(p, this.scale() / this.doc.division, this.tool === 'set-route', this.shapeIssue.bind(this))
+        event.clientY - rect.top >= CANVAS_METRICS.rulerPx;
+      if (
+        inside &&
+        this.tool === 'select' &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        this.region.entranceAt(event, true)?.facility.kind === 'station'
+      ) {
+        this.lines.reset();
+        this.rails.tunnelEditor.reset();
+        this.rails.trackEditor.reset();
+        this.regionPointer.down(event);
+        return;
+      }
+      if (
+        inside &&
+        this.lines.down(
+          this.routePoint(event),
+          this.scale() / this.doc.division,
+          this.tool === 'set-route',
+          this.shapeIssue.bind(this),
+        )
       ) {
         this.canvas.focus();
         this.canvas.setPointerCapture(event.pointerId);
@@ -6667,7 +6711,10 @@ export class Editor {
       !this.floorplan.plan() &&
       !excluded.has('set-route') &&
       this.inside(this.pointerPosition(event)) &&
-      this.lines.move(this.pointerPosition(event), this.scale() / this.doc.division)
+      this.lines.move(
+        this.lines.placing ? this.routePoint(event) : this.pointerPosition(event),
+        this.scale() / this.doc.division,
+      )
     ) {
       this.requestRender();
       return;

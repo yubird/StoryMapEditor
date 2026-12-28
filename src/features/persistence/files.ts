@@ -155,7 +155,7 @@ export function parseMapModelValue(
   const ids = new Set<string>();
   for (const item of raw.facilities) {
     const f = object(item);
-    const facility = parsePlacedAsset(f, doc);
+    const facility = parsePlacedAsset(f, doc, 'map', !!format && supportsRailRoutes(format));
     if (f.floorplan !== undefined) {
       facility.floorplan = parseFloorplan(f.floorplan);
     }
@@ -214,7 +214,13 @@ export function parseMapModelValue(
   refreshDirectionWarnings(doc);
   validateTrackLines(doc);
   if (travelModes || raw.routes !== undefined) {
-    doc.routes = readRoutes(raw.routes, doc, travelModes ?? [walking]);
+    doc.routes = readRoutes(
+      raw.routes,
+      doc,
+      travelModes ?? [walking],
+      undefined,
+      !!format && supportsRailRoutes(format),
+    );
   }
   if (raw.railRoutes !== undefined) {
     if (!format || !supportsRailRoutes(format)) {

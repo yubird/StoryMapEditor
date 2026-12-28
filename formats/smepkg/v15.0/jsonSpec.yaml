@@ -360,6 +360,7 @@ definitions:
       y: {type: number, required: true, min: 0, description: ワールドはrows未満、地域はrows×division未満}
       regionId: {type: string, required: false, condition: ワールドで地域に接続する場合のみ必須, description: regionPointsの地域UUID。対応するposition.anchorの位置に一致させる}
       landmarkId: {type: string, required: false, condition: ワールドで目印に接続する場合のみ必須, description: landmarksの目印UUID。対応するposition.anchorの位置に一致させる}
+      stationEntrance: {type: object, required: false, condition: 地域の駅の出入り口を指定した頂点のみ, fields: {stationId: {type: string, required: true, description: 地域内の駅ID}, entranceId: {type: string, required: true, description: 指定駅の出入り口ID。頂点は出入り口の位置と一致させる}}}
   raster:
     type: object
     description: 図面のタイル目録。空レイヤーのtilesは空配列にする。
@@ -460,6 +461,7 @@ definitions:
       floorplanId: {type: string, required: false, description: 地域施設からの間取りUUID参照。間取り駅は持たない}
   facilityEntrance:
     fields:
+      id: {type: string, required: false, description: 地域の駅で通常ルートの接続先になった出入り口に割り当てる駅内で一意のUUID v4}
       side: {type: string, required: true, values: [top, right, bottom, left], description: 施設の辺}
       x: {type: number, required: true, description: 出入り口の基準セルX座標。境界上の半刻み}
       y: {type: number, required: true, description: 出入り口の基準セルY座標。境界上の半刻み}

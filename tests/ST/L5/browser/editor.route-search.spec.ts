@@ -1147,3 +1147,130 @@ async function railSave({page}:{page:Page}):Promise<void>{
   expect((await verify(await downloadWork(page),false)).travelModes).toHaveLength(1);
 }
 test('軌道用の登録と軌道ルートの保存後の履歴、未入場での解除と再入場後の削除',railSave);
+test('駅の出入り口を指定した通常ルートだけが移動に追従し、出入り口の削除とUndo・Redoで接続を切り替える',
+  /** 下書きの取消と再読込、番号変更、再作成後の非接続を照合する。@param fixture ブラウザ @returns 完了 */
+  async ({page})=>{
+    const {addFacility}=await import('../../../../src/features/map/document.ts');
+    const {addEntrance}=await import('../../../../src/features/placed-assets/entrances.ts');
+    const {downloadWork,openFixture,openSavedWork}=await import('../../../helpers/editor-workspace.ts');
+    const doc=createDocument(16,16),station=addFacility(doc,5,5,'station');
+    addEntrance(station,4);addEntrance(station,4);
+    await page.goto('/');
+    await openFixture(page,doc);
+    await enterRegionFromWorld(page);
+    const canvas=page.locator('#map-canvas'),actions=page.locator('#selection-actions');
+    const tool=page.locator('#map-tools [data-tool=set-route]');
+    const ok=actions.getByRole('button',{name:'確定',exact:true});
+    const gate={x:224,y:208};
+    /** 作品の読み込みと同じ検証を通した図面を取得する。@param bytes 作品 @returns 地域 */
+    async function read(bytes:Buffer){
+      const work=await WorkPackage.open(new Blob([new Uint8Array(bytes)]));
+      return (await work.loadRegion(work.regions[0].id)).document;
+    }
+    await tool.click();
+    await click(page,38,22);await canvas.click({position:gate});
+    await page.keyboard.press('Escape');
+    const cancelled=await read(await downloadWork(page));
+    expect(cancelled.routes).toEqual([]);
+    expect(cancelled.facilities[0].entrances).toEqual(station.entrances);
+    await click(page,38,22);await canvas.click({position:gate});await ok.click();
+    await canvas.click({position:gate});await click(page,36,36);await ok.click();
+    await click(page,7,21);await click(page,22,21);await ok.click();
+    await page.keyboard.press('Escape');
+    const saved=await downloadWork(page),connected=await read(saved);
+    const entranceId=connected.facilities[0].entrances[1].id;
+    expect(entranceId).toBeTruthy();
+    const target={x:24,y:22,stationEntrance:{stationId:station.id,entranceId}};
+    expect(connected.routes![0].points[1]).toEqual(target);
+    expect(connected.routes![1].points[0]).toEqual(target);
+    expect(connected.routes![2].points[1]).toEqual({x:22.5,y:21.5});
+    await openSavedWork(page,saved);await enterRegionFromWorld(page);
+    const settings=actions.getByRole('button',{name:'出入り口の設定',exact:true});
+    const dialog=page.getByRole('dialog');
+    /** 先頭の出入り口を削除する。@param なし @returns 完了 */
+    async function removeFirst(){
+      await settings.click();
+      await dialog.getByRole('button',{name:'メインの出入り口を削除'}).click();
+      await dialog.getByRole('button',{name:'確定',exact:true}).click();
+    }
+    await canvas.click({position:gate});await removeFirst();
+    const shifted=await read(await downloadWork(page));
+    expect(shifted.facilities[0].entrances).toEqual(connected.facilities[0].entrances.slice(1));
+    expect(shifted.routes).toEqual(connected.routes);
+    const box=(await canvas.boundingBox())!;
+    await page.mouse.move(box.x+gate.x,box.y+gate.y);await page.mouse.down();
+    await page.mouse.move(box.x+208,box.y+192,{steps:8});await page.mouse.up();
+    const moved=await read(await downloadWork(page));
+    const next={...target,x:22,y:20};
+    expect(moved.routes![0].points[1]).toEqual(next);
+    expect(moved.routes![1].points[0]).toEqual(next);
+    expect(moved.routes![2]).toEqual(connected.routes![2]);
+    await removeFirst();
+    const detached=structuredClone(moved.routes!);
+    delete detached[0].points[1].stationEntrance;
+    delete detached[1].points[0].stationEntrance;
+    expect((await read(await downloadWork(page))).routes).toEqual(detached);
+    await page.locator('#undo').click();
+    expect((await read(await downloadWork(page))).routes).toEqual(moved.routes);
+    await page.locator('#redo').click();
+    expect((await read(await downloadWork(page))).routes).toEqual(detached);
+    await click(page,21,23);await settings.click();
+    await dialog.getByRole('button',{name:'出入り口を追加'}).click();
+    await dialog.getByRole('button',{name:'確定',exact:true}).click();
+    expect((await read(await downloadWork(page))).routes).toEqual(detached);
+  });
+test('駅を横断する通常ルートは制御点で出入り口を指定したときだけ接続する',
+  /** 出入り口の削除・同位置への再作成と明示的な再接続を検証する。@param fixture ブラウザ @returns 完了 */
+  async({page})=>{
+    const {addFacility}=await import('../../../../src/features/map/document.ts');
+    const {addEntrance}=await import('../../../../src/features/placed-assets/entrances.ts');
+    const {openFixture,savedProject}=await import('../../../helpers/editor-workspace.ts');
+    const doc=createDocument(16,16),station=addFacility(doc,5,5,'station');
+    addEntrance(station,4);
+    await page.goto('/');await openFixture(page,doc);await enterRegionFromWorld(page);
+    const canvas=page.locator('#map-canvas'),actions=page.locator('#selection-actions');
+    const confirm=actions.getByRole('button',{name:'確定',exact:true});
+    const gate={position:{x:208,y:224}};
+    await page.locator('#map-tools [data-tool=set-route]').click();
+    await click(page,22,12);await click(page,22,35);await confirm.click();
+    await page.keyboard.press('Escape');
+    const crossed=await savedProject(page);
+    expect(crossed.routes![0].points).toEqual([{x:22.5,y:12.5},{x:22.5,y:35.5}]);
+    expect(crossed.facilities[0].entrances[0].id).toBeUndefined();
+    /** 既存の線上で出入り口を指定する。@param なし @returns 確定後の図面 */
+    async function connect(){
+      await click(page,22,32);
+      await actions.getByRole('button',{name:'ルートを編集'}).click();
+      await canvas.click(gate);await confirm.click();
+      const result=await savedProject(page);
+      const entranceId=result.facilities[0].entrances[0].id;
+      expect(entranceId).toBeTruthy();
+      expect(result.routes![0].points).toHaveLength(3);
+      expect(result.routes![0].points[1]).toEqual({x:22,y:24,stationEntrance:{stationId:station.id,entranceId}});
+      return entranceId;
+    }
+    const old=await connect();
+    await canvas.click(gate);
+    await actions.getByRole('button',{name:'出入り口の設定'}).click();
+    const dialog=page.getByRole('dialog');
+    await dialog.getByRole('button',{name:'メインの出入り口を削除'}).click();
+    await dialog.getByRole('button',{name:'出入り口を追加'}).click();
+    await dialog.getByRole('button',{name:'確定',exact:true}).click();
+    const replaced=await savedProject(page);
+    expect(replaced.routes![0].points[1]).toEqual({x:22,y:24});
+    expect(replaced.facilities[0].entrances[0].id).toBeUndefined();
+    expect(await connect()).not.toBe(old);
+  });
+
+test('通常ルートの駅の出入り口が参照切れなら地域検証Workerで入場を拒否する',
+  /** 無効な参照を一般頂点として読み替えない。@param fixture ブラウザ @returns 完了 */
+  async({page})=>{
+    const {openFixture}=await import('../../../helpers/editor-workspace.ts');
+    const doc=createDocument(16,16);
+    doc.routes=[{id:crypto.randomUUID(),travelModeId:'walk',speedPercent:100,points:[
+      {x:4,y:4},{x:12,y:12,stationEntrance:{stationId:crypto.randomUUID(),entranceId:crypto.randomUUID()}}
+    ]}];
+    await page.goto('/');await openFixture(page,doc);
+    await expect(page.locator('.world-status')).toContainText('地域の検証に失敗しました');
+    await expect(page.locator('.world-region-validation')).toHaveAttribute('data-state','error');
+  });

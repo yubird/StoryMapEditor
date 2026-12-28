@@ -581,11 +581,14 @@ export class RegionPointerEditing {
         const at = this.host.pointerPosition(event);
         const origin = position(facility.origin, this.host.doc.division);
         const previous = facility.entrances[g.entranceIndex];
-        facility.entrances[g.entranceIndex] = nearestEntrance(
-          facility,
-          this.host.doc.division,
-          { x: (at.x - origin.x) / this.host.doc.division, y: (at.y - origin.y) / this.host.doc.division },
-          previous.side,
+        Object.assign(
+          previous,
+          nearestEntrance(
+            facility,
+            this.host.doc.division,
+            { x: (at.x - origin.x) / this.host.doc.division, y: (at.y - origin.y) / this.host.doc.division },
+            previous.side,
+          ),
         );
       }
     } else if (g.mode === 'paint') {

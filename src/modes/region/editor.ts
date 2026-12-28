@@ -491,14 +491,15 @@ export class RegionEditor {
   /**
    * ポインタが指す出入り口を表示上の大きさで探す。
    * @param event ポインタイベント
+   * @param markerOnly 通常ルートで記号そのものを指定した場合に絞るか
    * @returns 施設と出入り口番号
    */
-  entranceAt(event: MouseEvent): { facility: Facility; index: number } | undefined {
+  entranceAt(event: MouseEvent, markerOnly = false): { facility: Facility; index: number } | undefined {
     const doc = this.host.doc();
     const p = this.host.pointerPosition(event);
     const n = doc.division;
     const scale = this.host.scale();
-    const tolerance = entranceMetrics(scale).hitRadiusPx;
+    const { hitRadiusPx: tolerance, radiusPx } = entranceMetrics(scale);
     for (let i = doc.facilities.length - 1; i >= 0; i--) {
       if (!selectableFacility(doc.facilities[i])) {
         continue;
@@ -511,6 +512,16 @@ export class RegionEditor {
         const entrance = facility.entrances[index];
         const dx = ((p.x - origin.x - entrance.x * n) * scale) / n;
         const dy = ((p.y - origin.y - entrance.y * n) * scale) / n;
+        if (markerOnly) {
+          // 移動用の広い当たり判定を使うと、記号の隣に置いた駅内終点まで接続される。
+          const horizontal = entrance.side === 'left' || entrance.side === 'right';
+          const sign = entrance.side === 'right' || entrance.side === 'bottom' ? 1 : -1;
+          const along = (horizontal ? dx : dy) * sign;
+          const across = Math.abs(horizontal ? dy : dx);
+          if (along < -radiusPx || along + 2 * across > radiusPx) {
+            continue;
+          }
+        }
         const distance = Math.hypot(dx, dy);
         if (distance <= nearest) {
           found = index;

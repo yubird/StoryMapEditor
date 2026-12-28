@@ -1,4 +1,4 @@
-import { integer, object, text, readPoint, readCells } from '../persistence/map-values.ts';
+import { uuid, integer, object, text, readPoint, readCells } from '../persistence/map-values.ts';
 import { MIN_FONT_SIZE } from '../labels/defaults.ts';
 import { readSubtitle } from '../labels/subtitle.ts';
 import { readWriting } from '../labels/writing.ts';
@@ -11,9 +11,10 @@ import { entranceOnBoundary, nearestEntrance } from './entrances.ts';
  * @param value 保存値
  * @param facility 施設
  * @param n 分割数
+ * @param allowIds 地域駅の固定IDを受理するか
  * @returns 出入り口一覧
  */
-function readEntrances(value: unknown, facility: Facility, n: number): FacilityEntrance[] {
+function readEntrances(value: unknown, facility: Facility, n: number, allowIds: boolean): FacilityEntrance[] {
   if (!Array.isArray(value) || value.length > 4) {
     throw new Error('施設の出入り口数が不正です。');
   }
@@ -33,6 +34,17 @@ function readEntrances(value: unknown, facility: Facility, n: number): FacilityE
       throw new Error('施設の出入り口が不正です。');
     }
     const entrance: FacilityEntrance = { side: entry.side as Edge, x: entry.x, y: entry.y, automatic: entry.automatic };
+    if (entry.id !== undefined) {
+      if (!allowIds || typeof entry.id !== 'string' || !uuid.test(entry.id)) {
+        throw new Error('駅の出入り口IDが不正です。');
+      }
+      for (const existing of result) {
+        if (existing.id === entry.id) {
+          throw new Error('駅の出入り口IDが重複しています。');
+        }
+      }
+      entrance.id = entry.id;
+    }
     if (!entranceOnBoundary(facility, n, entrance)) {
       throw new Error('施設の出入り口が境界上にありません。');
     }
@@ -49,12 +61,14 @@ function readEntrances(value: unknown, facility: Facility, n: number): FacilityE
  * @param value 保存値
  * @param doc 描画領域
  * @param scope マップまたは間取りの文字サイズ制限
+ * @param allowStationLinks 地域駅への通常ルート接続を受理するか
  * @returns 配置アセット
  */
 export function parsePlacedAsset(
   value: unknown,
   doc: Pick<MapDocument, 'cols' | 'rows' | 'division'>,
   scope: 'map' | 'floorplan' = 'map',
+  allowStationLinks = false,
 ): Facility {
   const f = object(value);
   const origin = readPoint(f.origin, doc);
@@ -95,7 +109,21 @@ export function parsePlacedAsset(
     facility.paletteId = f.paletteId;
     facility.fillColor = f.fillColor;
   }
-  facility.entrances =
-    scope === 'floorplan' && facility.kind === 'station' ? [] : readEntrances(f.entrances, facility, doc.division);
+  if (scope === 'floorplan' && facility.kind === 'station') {
+    if (Array.isArray(f.entrances)) {
+      for (const entry of f.entrances) {
+        if (entry?.id !== undefined) {
+          throw new Error('間取りの駅に出入り口IDは指定できません。');
+        }
+      }
+    }
+  } else {
+    facility.entrances = readEntrances(
+      f.entrances,
+      facility,
+      doc.division,
+      allowStationLinks && facility.kind === 'station',
+    );
+  }
   return facility;
 }

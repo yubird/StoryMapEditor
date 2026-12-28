@@ -14,7 +14,7 @@ import {
 import type { WorldPosition } from '../world/position.ts';
 import { regionRouteReferences, restoreRegionGraph, writeRegionGraph } from '../track/graph-file.ts';
 import { readRailRoutes, saveRailRoutes } from '../routing/rail-persistence.ts';
-import { readRoutes, readTravelPresets, saveTravelPresets } from '../routing/persistence.ts';
+import { checkLegacyRoutes, readRoutes, readTravelPresets, saveTravelPresets } from '../routing/persistence.ts';
 import type { TravelMode, LineRoute } from '../routing/network.ts';
 import { checkWorkTunnels } from '../tunnel/persistence.ts';
 import { readLightPresets, saveLightPresets } from '../lights/persistence.ts';
@@ -1033,9 +1033,7 @@ export class WorkPackage {
     for (const name of this.zip.names()) {
       if (!supportsRailRoutes(this.format) && name.endsWith('/region.json')) {
         const region = object(await readJson(this.zip, name));
-        if ('railRoutes' in object(region.drawingData)) {
-          throw new Error('この保存形式では軌道ルートを使用できません。');
-        }
+        checkLegacyRoutes(object(region.drawingData));
       }
       const floor = name.startsWith('regions/') && name.includes('/floorplans/') && name.endsWith('.json');
       files.set(name, floor ? await floorBytesForSave(this.zip, name, this.format) : await this.zip.readForSave(name));
@@ -1098,6 +1096,9 @@ export class WorkPackage {
     const changed = new Set<string>();
     const grids = new Map(this.grids);
     for await (const update of updates) {
+      if (update.doc.routes?.length) {
+        readRoutes(update.doc.routes, update.doc, state?.travelModes ?? this.travelModes, undefined, true);
+      }
       if (update.doc.railRoutes?.length) {
         readRailRoutes(saveRailRoutes(update.doc.railRoutes), update.doc, state?.travelModes ?? this.travelModes);
       }

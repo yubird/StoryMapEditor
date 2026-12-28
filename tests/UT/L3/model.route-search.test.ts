@@ -230,3 +230,46 @@ test('遠い橋を経由する道路で密な索引と疎な索引が同じ行�
   assert.equal(findRegionWalk(map,['0,0','100000,100000']),null);
   assert.equal(findRegionWalk(roads('..#','#..'),['2,0','0,1']),null);
 });
+test('通常ルートは駅の横断・駅内終点を許し、指定した共有頂点だけを駅の移動と変形に追従させる',
+  /** 共有頂点の一括接続と移設、削除後の不変、一般施設の拒否を照合する。@param なし @returns 完了 */
+  async()=>{
+    const {StationRouteDraft,connectStationVertices,syncRouteEntrances}=await import('../../../src/features/routing/station-entrances.ts');
+    const {addFacility,recenterFacility}=await import('../../../src/features/map/document.ts');
+    const {addEntrance}=await import('../../../src/features/placed-assets/entrances.ts');
+    const {point}=await import('../../../src/utils/grid.ts');
+    const doc=createDocument(16,16),station=addFacility(doc,5,5,'station');
+    addEntrance(station,4);
+    const draft=new StationRouteDraft(),gate=draft.point(station,0,4);
+    const loose={x:22,y:24},base={travelModeId:'walk',speedPercent:130};
+    const existing={...base,id:crypto.randomUUID(),points:[{x:22,y:10},loose,{x:30,y:30}]};
+    const next={...base,id:crypto.randomUUID(),points:[gate,{x:10,y:30}]};
+    const end={...base,id:crypto.randomUUID(),points:[{x:12,y:22},{x:21,y:22}]};
+    const lines:import('../../../src/features/routing/network.ts').LineRoute[]=doc.routes=[existing,next,end];
+    assert.equal(station.entrances[0].id,undefined);
+    assert.match(routeIssue(lines,doc),/共有頂点/);
+    connectStationVertices(lines,next.points);
+    assert.deepEqual(existing.points[1],loose);
+    assert.deepEqual(lines[0].points[1],gate);
+    assert.equal(routeIssue(lines,doc),'');
+    assert.match(routeIssue(lines,doc,false),/横切/);
+    draft.register(doc);
+    const registered=doc.facilities[0];
+    registered.origin=point(24,20,4);
+    registered.cells.push('0,4','1,4','2,4','3,4');
+    recenterFacility(registered,4);
+    syncRouteEntrances(doc,lines,false);
+    assert.deepEqual(lines[0].points[1],{...gate,x:26,y:25});
+    assert.deepEqual(lines[1].points[0],lines[0].points[1]);
+    assert.deepEqual(lines[2].points[1],{x:21,y:22});
+    doc.facilities=[];
+    syncRouteEntrances(doc,lines,false);
+    assert.deepEqual(lines[0].points[1],{x:26,y:25});
+    assert.deepEqual(lines[1].points[0],{x:26,y:25});
+    assert.equal(lines[0].speedPercent,130);
+    assert.equal(lines[0].travelModeId,'walk');
+    doc.facilities=[registered];
+    syncRouteEntrances(doc,lines,false);
+    assert.deepEqual(lines[0].points[1],{x:26,y:25});
+    addFacility(doc,4,5);
+    assert.match(routeIssue(lines,doc),/施設を横切/);
+  });

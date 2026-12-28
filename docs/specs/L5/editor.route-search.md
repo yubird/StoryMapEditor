@@ -76,6 +76,9 @@
 | 実装 | `queryRegion` | 経由地を指定した地域の照会で地形から道を抽出する | [region-query.ts](../../../src/features/mcp/region-query.ts) |
 | 実装 | `RegionRoute` | Workerによる行程の探索と画面への反映を管理する | [route.ts](../../../src/features/map/route.ts) |
 | 実装 | `findRegionWalk` | 道路・坑口・トンネル・設定ルートを通る最短行程を実距離で求める | [route-path.ts](../../../src/features/map/route-path.ts) |
+| テスト | 通常ルートは駅の横断・駅内終点を許し、指定した共有頂点だけを駅の移動と変形に追従させる | 駅を移動・変形・削除した場合の接続と一般施設の横断禁止を確認する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
+| テスト | 駅の出入り口を指定した通常ルートだけが移動に追従し、出入り口の削除とUndo・Redoで接続を切り替える | 始点・終点の指定、共有頂点の移動と削除、番号変更と保存履歴を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
+| テスト | 駅を横断する通常ルートは制御点で出入り口を指定したときだけ接続する | 横断する線への制御点追加と、同位置に作り直した出入り口への再接続を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
 | テスト | 道路ルートの距離・経由上限・到達不可・一時表示 | 経由地点の上限、到達不能時の案内、経路の一時表示を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
 | テスト | 道路の最短経路・順序付き経由・到達不可 | 最短経路と経由点の順序、到達できない場合の判定を確認する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
 | 実装 | `RoadGrid` | 道路の索引を作り、辺でつながる道路を分類する | [road-visibility.ts](../../../src/features/map/road-visibility.ts) |
@@ -83,6 +86,7 @@
 | 実装 | `visibleRoadCandidates` | 道路外を通るセル数に応じて直線計測できる候補を列挙する | [road-visibility.ts](../../../src/features/map/road-visibility.ts) |
 | テスト | 坑口を介して地上と地下を結び、内部で終了・折り返し・経由できる | 地下の部分区間と接続を含む距離を検証する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
 | 実装 | `LineEditor` | 頂点の追加・移動・削除の下書きと確定・取消、移動手段と比率の設定を扱う | [line-editor.ts](../../../src/features/routing/line-editor.ts) |
+| 実装 | `StationRouteDraft` / `connectStationVertices` / `syncRouteEntrances` | 地域の通常ルートの駅への接続、共有頂点の追従と参照の検証を扱う | [station-entrances.ts](../../../src/features/routing/station-entrances.ts) |
 | 実装 | `routeIssue` / `routeInRange` / `shiftRoutes` | 交差・重なりの検証と行列編集時の範囲判定・頂点移動を行う | [geometry.ts](../../../src/features/routing/geometry.ts) |
 | 実装 | `RouteFeedback` | 両モードの仮線と探索中表示を管理する | [feedback.ts](../../../src/features/routing/feedback.ts) |
 | テスト | 到着点の仮線と探索中の連打・取消・再探索 | 仮線、重複入力、取消、送信失敗と再試行を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
