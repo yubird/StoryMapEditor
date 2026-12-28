@@ -91,6 +91,7 @@ import {
 } from '../features/comments/editing.ts';
 import { pruneUnusedScenarioItems, type WorkComment } from '../features/comments/model.ts';
 import { drawCommentMarker, hitCommentMarker } from '../features/comments/marker.ts';
+import { regionReconnection } from '../features/track/reconnect.ts';
 import { cleanTrackConnections, connectTracks, syncStationConnections } from '../features/track/geometry.ts';
 import { PackageValidation, type ValidationState } from '../features/persistence/package-validation.ts';
 import { normalizeFurnitureNames } from '../features/placed-assets/name-history.ts';
@@ -5325,12 +5326,45 @@ export class Editor {
         }
       }
       if (button.dataset.action === 'track-connect' && this.created) {
-        const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined);
-        const count = connectTracks(this.rails.trackSurface());
-        this.selectTool();
+        const plan = this.floorplan.plan();
+        if (plan) {
+          const before = editSnapshot(this.doc, this.floorplan.activeId ?? undefined);
+          const count = connectTracks(plan);
+          this.selectTool();
+          focusToolCanvas(this.canvas);
+          this.commit(before);
+          this.message(`線路を接続しました（${count}区間を統合）。`);
+          return;
+        }
+        let draft: ReturnType<typeof regionReconnection>;
+        try {
+          draft = regionReconnection(this.doc);
+        } catch (error) {
+          this.message((error as Error).message, true);
+          focusToolCanvas(this.canvas);
+          return;
+        }
+        if (!draft.connected && !draft.merged) {
+          this.message('再接続できる端点や統合できる区間はありません。');
+          focusToolCanvas(this.canvas);
+          return;
+        }
+        const changes: string[] = [];
+        if (draft.connected) {
+          changes.push(`端点の接続　${draft.connected}か所`);
+        }
+        if (draft.merged) {
+          changes.push(`直線区間の統合　${draft.merged}か所`);
+        }
+        const confirmed = await this.dialog.open('線路の再接続', [], changes.join('\n'));
+        if (confirmed) {
+          const before = editSnapshot(this.doc);
+          this.doc.trackLines = draft.trackLines;
+          this.selectTool();
+          this.commit(before);
+          this.message(`線路を再接続しました（${changes.join('、')}）。`);
+        }
         focusToolCanvas(this.canvas);
-        this.commit(before);
-        this.message(`線路を接続しました（${count}区間を統合）。`);
         return;
       }
       if (button.dataset.action === 'tunnel-confirm') {

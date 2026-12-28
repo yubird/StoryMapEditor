@@ -1,3 +1,7 @@
+/**
+ * @file 地域と間取りの線路・トンネルの編集操作を処理する。
+ * @see [地域・間取りの線路編集](../../docs/specs/L5/editor.track-lines.md)
+ */
 import type { InputDialog } from '../components/dialog.ts';
 import { inspectorSelection } from '../components/inspector-details.ts';
 import { CANVAS_METRICS, canvasToGrid } from '../features/canvas/metrics.ts';
@@ -7,6 +11,7 @@ import { editSnapshot } from '../features/history/edit-snapshot.ts';
 import { nameSettingsFields } from '../features/labels/settings-fields.ts';
 import { selectedWriting } from '../features/labels/writing.ts';
 import { MIN_FONT_SIZE } from '../features/labels/defaults.ts';
+import { repairTrackEnds } from '../features/track/reconnect.ts';
 import { TrackEditor } from '../features/track/editor.ts';
 import type { TrackSegment, TrackSurface } from '../features/track/model.ts';
 import { validateTrackLines } from '../features/track/persistence.ts';
@@ -605,10 +610,16 @@ export class RailTools {
   applyTrackCandidates(candidates: TrackSegment[]): boolean {
     const before = editSnapshot(this.host.doc, this.host.floorplan.activeId ?? undefined);
     try {
+      const surface = this.trackSurface();
+      const edited = new Set<string>();
       for (const candidate of candidates) {
-        this.trackEditor.apply(this.trackSurface(), candidate);
+        this.trackEditor.apply(surface, candidate);
+        edited.add(candidate.id);
       }
-      validateTrackLines(this.trackSurface());
+      if (surface === this.host.doc) {
+        repairTrackEnds(surface, edited);
+      }
+      validateTrackLines(surface);
       const root = this.host.floorplan.facility()?.floorplan;
       if (root) {
         validateLevels(root);

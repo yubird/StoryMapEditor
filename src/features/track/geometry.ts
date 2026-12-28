@@ -754,29 +754,44 @@ export function trackOccupiesAxis(surface: TrackSurface, axis: 'x' | 'y', index:
 /**
  * 直線上で接する2区間を統合し、接続参照を更新する。隣接する並行線は触らない。
  * @param surface 編集面
+ * @param allowed 地域の共有可能な中間点と、参照を維持する線路ID
  * @returns 統合した区間数
  */
-export function connectTracks(surface: TrackSurface): number {
+export function connectTracks(
+  surface: TrackSurface,
+  allowed?: { joins: ReadonlySet<string>; fixed: ReadonlySet<string> },
+): number {
   const lines = surface.trackLines ?? [];
   let count = 0;
   let changed = true;
   while (changed) {
     changed = false;
+    // 線路の組ごとに全施設・全線路を検索せず、統合で形状が変わったときだけ作り直す。
+    const endpoints: TrackLine[] = [];
+    for (const line of lines) {
+      endpoints.push({ start: trackEndpoint(surface, line, 'start'), end: trackEndpoint(surface, line, 'end') });
+    }
     outer: for (let i = 0; i < lines.length; i++) {
       for (let j = i + 1; j < lines.length; j++) {
         const a = lines[i];
         const b = lines[j];
+        if (allowed && (allowed.fixed.has(a.id) || allowed.fixed.has(b.id))) {
+          continue;
+        }
         for (const ae of ['start', 'end'] as const) {
           for (const be of ['start', 'end'] as const) {
-            const join = trackEndpoint(surface, a, ae);
-            const other = trackEndpoint(surface, b, be);
+            const join = endpoints[i][ae];
+            if (allowed && !allowed.joins.has(key(join.x, join.y))) {
+              continue;
+            }
+            const other = endpoints[j][be];
             if (Math.hypot(join.x - other.x, join.y - other.y) > 1e-8) {
               continue;
             }
             const farA = ae === 'start' ? 'end' : 'start';
             const farB = be === 'start' ? 'end' : 'start';
-            const p = trackEndpoint(surface, a, farA);
-            const q = trackEndpoint(surface, b, farB);
+            const p = endpoints[i][farA];
+            const q = endpoints[j][farB];
             const ux = p.x - join.x;
             const uy = p.y - join.y;
             const vx = q.x - join.x;

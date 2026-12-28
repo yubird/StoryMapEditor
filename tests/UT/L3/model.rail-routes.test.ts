@@ -9,6 +9,8 @@ import { encodePackage, packageMapDocument } from '../../../src/features/persist
 import { PackageStore } from '../../../src/features/persistence/package-store.ts';
 import { RailNetwork, railMeters } from '../../../src/features/routing/rail-path.ts';
 import { RailDraft, railConflicts, type RailRoute } from '../../../src/features/routing/rail-draft.ts';
+import { buildTrackGraph } from '../../../src/features/track/graph.ts';
+import { regionReconnection, repairTrackEnds } from '../../../src/features/track/reconnect.ts';
 import { TrackEditor } from '../../../src/features/track/editor.ts';
 import { validateTrackLines } from '../../../src/features/track/persistence.ts';
 import type { TrackSegment } from '../../../src/features/track/model.ts';
@@ -390,3 +392,71 @@ test('地域を拡張して空白の行列を詰めても軌道ルートの描�
     assert.throws(/** 全駅を含む行の切り詰めを拒否する。@param なし @returns なし */ ()=>deleteMapLines(doc,'x',0,8,true),/駅/);
     check();
   });
+/** 未接続で読み込んだT字を、再接続またはどちらの作図順でも同じ共有点へ変換する。@param なし @returns 検証完了 */
+async function sharedJunction():Promise<void>{
+  const doc=createDocument(24,20,4);
+  addFacility(doc,2,8,'station').id='A';
+  addFacility(doc,18,8,'station').id='B';
+  addFacility(doc,10,16,'station').id='C';
+  doc.trackLines=[line('main',12,33,71,33,'A','B',4),line('branch',41,33,41,63,undefined,'C',4)];
+  const before=structuredClone(doc.trackLines);
+  const network=new RailNetwork(doc);
+  const saved=network.path('B','A')!;
+  assert.equal(network.path('A','C'),undefined);
+  const repair=regionReconnection(doc);
+  assert.deepEqual(doc.trackLines,before);
+  assert.equal(repair.connected,1);
+  assert.equal(repair.merged,0);
+  for(const id of ['main','branch']){
+    const copy=structuredClone(doc);
+    if(id==='main') copy.trackLines!.reverse();
+    assert.equal(repairTrackEnds(copy,new Set([id])),1);
+    const graph=buildTrackGraph(copy);
+    assert.equal(graph.nodes.size,4);
+    assert.equal(graph.spans.length,3);
+    const p=graph.lines.get('main')![1].node;
+    assert.equal(p.degree,3);
+    assert.equal(p,graph.lines.get('branch')![0].node);
+    assert.equal(regionReconnection(copy).connected,0);
+    const next=new RailNetwork(copy);
+    // 駅面 (12, 33.5) → 分岐 (41.5, 33.5) → 駅面 (41.5, 64)。
+    const meters=(29.5+30.5)*copy.cellMeters/copy.division;
+    assert.equal(railMeters(copy,next.path('A','C')!.legs),meters);
+    assert.equal(railMeters(copy,next.path('C','A')!.legs),meters);
+    const through=next.restoreLeg('B','A',saved.legs[0]);
+    assert.equal(railMeters(copy,[through]),railMeters(copy,saved.legs));
+    assert.deepEqual(through[0].to,saved.legs[0][0].to);
+  }
+  doc.trackLines=repair.trackLines;
+  const restored=packageMapDocument(await PackageStore.open(await encodePackage(doc,new Map())));
+  assert.deepEqual(new RailNetwork(restored).path('A','C'),new RailNetwork(doc).path('A','C'));
+}
+test('T字の両作図順と再接続で同じ分岐を共有し、逆方向の既存経路と保存後の到達性を維持する',sharedJunction);
+/** 近道ができても既存の連続する直線の参照と駅間経路を維持する。@param なし @returns なし */
+function keepConfiguredPath():void{
+  const doc=createDocument(24,20,4);
+  addFacility(doc,2,8,'station').id='A';
+  addFacility(doc,18,8,'station').id='B';
+  doc.trackLines=[
+    line('west',12,33,20,33,'A',undefined,4),
+    line('north',20,33,20,21,undefined,undefined,4),
+    line('first',20,21,38,21,undefined,undefined,4),
+    line('second',38,21,60,21,undefined,undefined,4),
+    line('east',60,21,60,45,undefined,undefined,4),
+    line('goal',60,45,71,34,undefined,'B',4),
+    line('shortcut',20,33,60,33,undefined,undefined,4),
+  ];
+  validateTrackLines(doc);
+  const route=draftOf(new RailNetwork(doc),'AB').route;
+  doc.railRoutes=[route];
+  const original=structuredClone(route);
+  const draft=regionReconnection(doc);
+  assert.equal(draft.connected,1);
+  assert.equal(draft.merged,0);
+  const after=new RailNetwork({...doc,trackLines:draft.trackLines});
+  assert.deepEqual(route,original);
+  const same=after.restoreLeg('A','B',route.legs[0]);
+  assert.equal(railMeters(doc,[same]),railMeters(doc,original.legs));
+  assert.ok(railMeters(doc,after.path('A','B')!.legs)<railMeters(doc,[same]));
+}
+test('再接続で近道が開通しても、登録済み軌道ルートは元の線路を通る',keepConfiguredPath);

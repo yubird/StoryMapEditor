@@ -3,19 +3,15 @@
  * @see [地域・間取りの線路編集](../../../docs/specs/L5/editor.track-lines.md)
  */
 import type { Cell, MapDocument } from '../../models/map.ts';
-import { key } from '../../utils/grid.ts';
-import { activeTrackConnection, trackCenter, trackEndpoint } from '../track/geometry.ts';
-import type { TrackSegment } from '../track/model.ts';
+import { buildTrackGraph, type TrackBoundary, type TrackMark, type TrackNode } from '../track/graph.ts';
 import { push, pop } from './frontier.ts';
 import { lengthOf } from './network.ts';
 
-/** 自線の端点、または自線に接続した分岐線の端点。 */
-type Boundary = { trackId: string; end: 'start' | 'end' };
 /** points は描画・距離算出用の分割セル座標で、作品への保存対象外。 */
 export interface RailSection {
   trackId: string;
-  from: Boundary;
-  to: Boundary;
+  from: TrackBoundary;
+  to: TrackBoundary;
   points: Cell[];
 }
 /** 通過駅も含め、隣り合う駅の接続面間に1組ずつ区間列を持つ。 */
@@ -34,7 +30,7 @@ interface Edge {
   distance: number;
   section?: RailSection;
 }
-type Mark = { vertex: Vertex; boundary: Boundary; offset: number; center?: Cell };
+type Mark = TrackMark & { vertex: Vertex };
 type Candidate = { vertex: Vertex; estimate: number; previous?: Candidate; section?: RailSection };
 
 /**
@@ -108,79 +104,33 @@ function linkStation(ports: Map<string, Vertex[]>, id: string, vertex: Vertex): 
  * @returns 駅ごとの出発候補
  */
 function buildPorts(doc: MapDocument, cuts: Map<string, Mark[]>): Map<string, Vertex[]> {
-  const lines = [...(doc.trackLines ?? [])].sort(
-    /**
-     * 同距離の候補を毎回同じ順序で発見するため、線路ID順に構築する。
-     * @param a 一方の線路
-     * @param b 他方の線路
-     * @returns IDの比較結果
-     */
-    (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
-  );
+  const graph = buildTrackGraph(doc);
   const ports = new Map<string, Vertex[]>();
-  const free = new Map<string, Vertex>();
-  const tracks = new Map<string, TrackSegment>();
-  const facilities = new Map<string, MapDocument['facilities'][number]>();
+  const vertices = new Map<TrackNode, Vertex>();
   for (const asset of doc.facilities) {
-    facilities.set(asset.id, asset);
     if (asset.kind === 'station') {
       ports.set(asset.id, []);
     }
   }
-  for (const line of lines) {
-    tracks.set(line.id, line);
-    cuts.set(line.id, []);
-  }
-  for (const line of lines) {
-    for (const end of ['start', 'end'] as const) {
-      const stored = line[end === 'start' ? 'startConnection' : 'endConnection'];
-      // 現行の描画と同じ接続判定に、IDで絞った相手だけを渡す。
-      const target = stored && 'trackId' in stored ? tracks.get(stored.trackId) : undefined;
-      const asset =
-        stored && !('trackId' in stored)
-          ? facilities.get('stationId' in stored ? stored.stationId : stored.facilityId)
-          : undefined;
-      const surface = {
-        cols: doc.cols,
-        rows: doc.rows,
-        division: doc.division,
-        trackLines: target ? [target] : [],
-        facilities: asset ? [asset] : [],
-      };
-      const connection = activeTrackConnection(surface, line, end);
-      const point = trackEndpoint(surface, line, end);
-      const boundary = { trackId: line.id, end };
-      let vertex: Vertex = { point, edges: [] };
-      const offset = end === 'start' ? 0 : 1;
-      if (!stored) {
-        // 接続先を指定していない線路同士は、端点そのものの共有だけを認める。
-        const id = key(point.x, point.y);
-        vertex = free.get(id) ?? vertex;
-        free.set(id, vertex);
-      } else if (connection && 'trackId' in connection && target) {
-        const start = trackCenter(target, 'start', doc.division);
-        const finish = trackCenter(target, 'end', doc.division);
-        cuts.get(target.id)!.push({ vertex, boundary, offset: lengthOf(start, point) / lengthOf(start, finish) });
-      } else if (connection && 'stationId' in connection) {
-        linkStation(ports, connection.stationId, vertex);
-      }
-      const center = connection && !('trackId' in connection) ? trackCenter(line, end, doc.division) : undefined;
-      cuts.get(line.id)!.push({ vertex, boundary, offset: center ? (offset === 0 ? -1 : 2) : offset, center });
+  for (const node of graph.nodes.values()) {
+    const vertex: Vertex = { point: node.point, edges: [] };
+    vertices.set(node, vertex);
+    if (node.stationId) {
+      linkStation(ports, node.stationId, vertex);
     }
   }
-  for (const [id, marks] of cuts) {
-    marks.sort(
-      /**
-       * 基本線に沿って分岐を並べる。
-       * @param a 一方の接続点
-       * @param b 他方の接続点
-       * @returns 始点側からの順
-       */
-      (a, b) => a.offset - b.offset,
-    );
-    for (let i = 1; i < marks.length; i++) {
-      linkTrack(id, marks[i - 1], marks[i]);
+  const mapped = new Map<TrackMark, Mark>();
+  for (const [id, marks] of graph.lines) {
+    const routeMarks: Mark[] = [];
+    for (const mark of marks) {
+      const routeMark = { ...mark, vertex: vertices.get(mark.node)! };
+      mapped.set(mark, routeMark);
+      routeMarks.push(routeMark);
     }
+    cuts.set(id, routeMarks);
+  }
+  for (const span of graph.spans) {
+    linkTrack(span.trackId, mapped.get(span.start)!, mapped.get(span.end)!);
   }
   return ports;
 }
@@ -229,34 +179,13 @@ function restore(goal: Candidate, reverse: boolean): RailPath {
  * @param boundary 保存された端点
  * @returns 走行順を決める位置
  */
-function markIndex(marks: Mark[], boundary: Boundary): number {
+function markIndex(marks: Mark[], boundary: TrackBoundary): number {
   for (const [index, mark] of marks.entries()) {
     if (mark.boundary.trackId === boundary?.trackId && mark.boundary.end === boundary.end) {
       return index;
     }
   }
   throw new Error('軌道ルートの端点または分岐が不正です。');
-}
-
-/**
- * 同じ線路上の同一点に複数の分岐がある場合だけ、探索時に省いた距離ゼロの辺もたどる。
- * @param start 直前の終点
- * @param end 次の始点
- * @returns 線路上で連続するか
- */
-function connected(start: Vertex, end: Vertex): boolean {
-  const reachable = new Set([start]);
-  for (const vertex of reachable) {
-    if (vertex === end) {
-      return true;
-    }
-    for (const edge of vertex.edges) {
-      if (edge.section && edge.distance === 0) {
-        reachable.add(edge.to);
-      }
-    }
-  }
-  return false;
 }
 
 /** 線路編集が始まると破棄する、地域内の駅間経路の問い合わせ先。 */
@@ -291,11 +220,11 @@ export class RailNetwork {
       }
       const start = markIndex(marks, section.from);
       const end = markIndex(marks, section.to);
-      if (start === end) {
+      if (marks[start].vertex === marks[end].vertex) {
         throw new Error(issue);
       }
       const first = marks[start].vertex;
-      if (previous ? !connected(previous, first) : first.stationId !== from) {
+      if (previous ? previous !== first : first.stationId !== from) {
         throw new Error(issue);
       }
       const points = [first.point];
@@ -303,7 +232,9 @@ export class RailNetwork {
       for (let i = start; i !== end; i += step) {
         const a = marks[i];
         const b = marks[i + step];
-        appendPoints(points, a, b);
+        if (a.vertex !== b.vertex) {
+          appendPoints(points, a, b);
+        }
       }
       sections.push({ ...section, points });
       previous = marks[end].vertex;

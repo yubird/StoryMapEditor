@@ -2,7 +2,9 @@
  * @file 地域の駅と線路の配置・消去と保存後の状態を確認する。
  * @see [地域・間取りの線路編集](../../../../docs/specs/L5/editor.track-lines.md)
  */
-import { downloadWork, openSavedWork } from '../../../helpers/editor-workspace.ts';
+import { createDocument } from '../../../../src/features/map/document.ts';
+import { point } from '../../../../src/utils/grid.ts';
+import { downloadWork, openSavedWork, openFixture } from '../../../helpers/editor-workspace.ts';
 import { selectFacility, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { chooseErase, startMap, clickCell, confirm, saved, dragCells, readSavedModel } from '../../../helpers/region-editor.ts';
@@ -35,3 +37,50 @@ async function railWorkflow({ page }: { page: Page }): Promise<void> {
 }
 
 test('線路線と駅の自由配置・衝突拒否・形状・消去・保存', railWorkflow);
+/** 既存の未接続線を再接続し、取消・履歴・保存への反映を確認する。@param fixture 画面 @returns 検証完了 */
+async function reconnectWorkflow({page}:{page:Page}):Promise<void>{
+  const doc=createDocument(32,32);
+  doc.trackLines=[
+    {id:'main',start:point(4,12,4),end:point(28,12,4)},
+    {id:'branch',start:point(16,12,4),end:point(16,24,4)},
+  ];
+  await page.goto('/');
+  await openFixture(page,doc,'junction.smepkg');
+  await enterRegionFromWorld(page);
+  const button=page.getByRole('button',{name:'線路の再接続',exact:true});
+  await button.click();
+  const dialog=page.getByRole('dialog',{name:'線路の再接続'});
+  await expect(dialog).toContainText(/端点の接続\s*1か所/);
+  await dialog.getByRole('button',{name:'キャンセル'}).click();
+  expect((await saved(page)).trackLines).toEqual(doc.trackLines);
+  await button.click();
+  await confirm(page);
+  const updated=(await saved(page)).trackLines!;
+  expect(updated[1].startConnection).toEqual({trackId:'main'});
+  await button.click();
+  await expect(page.locator('#toast')).toContainText('再接続できる端点や統合できる区間はありません');
+  await page.getByRole('button',{name:'戻す',exact:true}).click();
+  expect((await saved(page)).trackLines).toEqual(doc.trackLines);
+  await page.getByRole('button',{name:'やり直す',exact:true}).click();
+  expect((await saved(page)).trackLines).toEqual(updated);
+}
+test('線路の再接続で未接続のT字を確認・取消・確定し、再実行とUndo／Redo後の保存を確認する',reconnectWorkflow);
+/** 枝線の先端を横切る本線を後から描く。@param fixture 画面 @returns 検証完了 */
+async function branchBeforeMain({page}:{page:Page}):Promise<void>{
+  await startMap(page);
+  await page.getByRole('button',{name:'線路',exact:true}).click();
+  await clickCell(page,16,24);
+  await clickCell(page,16,12);
+  await page.keyboard.press('Enter');
+  await clickCell(page,4,12);
+  await clickCell(page,28,12);
+  await page.keyboard.press('Enter');
+  const lines=(await saved(page)).trackLines!;
+  expect(lines).toHaveLength(2);
+  expect(lines[0].endConnection).toEqual({trackId:lines[1].id});
+  await page.getByRole('button',{name:'戻す',exact:true}).click();
+  const undone=(await saved(page)).trackLines!;
+  expect(undone).toHaveLength(1);
+  expect(undone[0].endConnection).toBeUndefined();
+}
+test('枝線の後から本線を描くと端点がつながり、Undoで元の枝線だけに戻る',branchBeforeMain);
