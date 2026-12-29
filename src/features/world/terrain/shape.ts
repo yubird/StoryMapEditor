@@ -78,6 +78,16 @@ function drawCape(rand: Sample, standalone: boolean) {
 }
 
 /**
+ * 外周に近づくほど輪郭を内側へ絞る。補正開始位置で傾きが急変しないよう二乗する。
+ * @param distance 辺からの距離（辺に垂直な方向の図面全幅を1とする）
+ * @param reach 補正を始める距離
+ * @returns 輪郭の判定に加える距離
+ */
+function rimOffset(distance: number, reach: number): number {
+  return Math.max(0, reach - distance) ** 2 * 20;
+}
+
+/**
  * 調べる点が付け根から伸びる台形か、横に折れて先細りになる岬に入るかを調べる。
  * @param x 沖への距離
  * @param y 海岸に沿う位置
@@ -268,23 +278,22 @@ export function sampleShape(cols: number, rows: number, recipe: Landform, worldS
     for (const blob of blobs) {
       value = Math.max(value, ellipse(u, v, blob));
     }
-    if (recipe.kind === 'peninsula' && cape) {
-      const dx = 0.56 * (u - x) + 0.58 * jitter;
-      const dy = 0.61 * (v - y) - 0.48 * jitter;
-      const along = x + 0.22 * Math.max(0, 1 - x / cape.knee);
-      cells[i] = Number(Math.min(1 - x, y, 1 - y) > 0.036 && onCape(along + dx, y + dy, cape));
+    if (cape) {
+      const standalone = recipe.kind === 'peninsula';
+      const dx = standalone ? 0.56 * (u - x) + 0.58 * jitter : 0.49 * (u - x) + 0.47 * jitter;
+      const dy = standalone ? 0.61 * (v - y) - 0.48 * jitter : 0.49 * (v - y) - 0.37 * jitter;
+      const root = standalone ? 0.22 * Math.max(0, 1 - x / cape.knee) : 0;
+      // 付け根以外の三辺で岬を絞る。補正の境界にも変形の半分を使い、岸の凹凸を残す。
+      const side = y + dy * 0.5;
+      const along = x + root + dx + rimOffset(1 - x - dx * 0.5, 0.05);
+      const across = y + dy + rimOffset(1 - side, 0.05) - rimOffset(side, 0.05);
+      cells[i] = Number(x < edge || onCape(along, across, cape));
     } else if (recipe.kind === 'mainland') {
-      if (cape) {
-        const dx = 0.49 * (u - x) + 0.47 * jitter;
-        const dy = 0.49 * (v - y) - 0.37 * jitter;
-        cells[i] = Number(x < edge || (border > 0.025 && onCape(x + dx, y + dy, cape)));
-      } else {
-        // 大陸との海は残し、沖の島は図面の外まで続いてよい。
-        cells[i] = Number(x < edge || (x > edge + 0.025 && value + jitter > 0));
-      }
+      // 大陸との海は残し、沖の島は図面の外まで続いてよい。
+      cells[i] = Number(x < edge || (x > edge + 0.025 && value + jitter > 0));
     } else if (recipe.kind === 'islands' || recipe.kind === 'single') {
       // 島を囲む海は輪郭を徐々に絞って確保し、外周に届いた候補は連結検査で除く。
-      const rim = Math.max(0, (recipe.kind === 'single' ? 0.105 : 0.07) - border) ** 2 * 20;
+      const rim = rimOffset(border, recipe.kind === 'single' ? 0.105 : 0.07);
       cells[i] = Number(value + jitter > rim);
     } else if (recipe.kind === 'basin' && basin) {
       const { core, bend, seaEdge, mouth } = basin;
@@ -292,11 +301,12 @@ export function sampleShape(cols: number, rows: number, recipe: Landform, worldS
       const line = core.y + bend * d + 0.044 * Math.sin(d * 6) + 0.26 * (v - y);
       const exit =
         recipe.open &&
-        (u + jitter * 0.5 > seaEdge ||
-          x > 0.97 ||
+        (u + jitter * 0.5 + rimOffset(1 - x, 0.05) > seaEdge ||
           (x >= core.x && Math.abs(y - line) < Math.max(0.022, mouth + 0.35 * jitter)));
+      // 奥の水域だけを陸で囲む。岸が平らにならないよう、補正の境界にも凹凸を残す。
       const lake =
-        border > 0.028 && value + jitter > 0 && (!recipe.open || x < 0.72 + 0.02 * noise(1, y * 12, seed + 505));
+        value + jitter > rimOffset(border + jitter * 0.6, 0.1) &&
+        (!recipe.open || x < 0.72 + 0.02 * noise(1, y * 12, seed + 505));
       cells[i] = Number(!(exit || lake));
     } else if (recipe.kind === 'passage' && passage) {
       const center = passage.center + passage.bend * (y - 0.5) + 0.064 * Math.sin(6.3 * y + passage.phase);
