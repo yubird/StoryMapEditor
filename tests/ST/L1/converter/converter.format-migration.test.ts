@@ -26,7 +26,7 @@ test('v12.0の移行・一括変換と段階変換でワールド・地域・間
   const original = (await openForConversion(source)).drawingBase();
   const migrated = await buildCandidate(source, { ...options, scale: 2 });
   assert.equal((await inspect(migrated)).version, 15);
-  assert.equal((await inspect(migrated)).subsetVersion, 0);
+  assert.equal((await inspect(migrated)).subsetVersion, 1);
   assert.deepEqual((await WorkPackage.open(migrated)).drawingBase(), original);
   const direct = await buildCandidate(source, options);
   const result = (await WorkPackage.open(direct)).drawingBase();
@@ -61,14 +61,14 @@ test('v12.0の移行・一括変換と段階変換でワールド・地域・間
   }
 });
 
-test('v13.0を縮尺維持でv15.0に更新し、線路の接続と開閉状態以外の建具設定を保つ', /** 公式サンプルを照合し形式維持と再変換も検査する。@param なし @returns 完了 */ async () => {
+test('v13.0を縮尺維持でv15.1に更新し、線路の接続と開閉状態以外の建具設定を保つ', /** 公式サンプルを照合し形式維持と再変換も検査する。@param なし @returns 完了 */ async () => {
   const source = new Blob([await readFile(officialSamplePath({ formatVersion: 13, subsetVersion: 0 }))]);
   const summary = await inspect(source), config = { ...options, scale: summary.cellKilometers };
   assert.equal(summary.subsetVersion, 0);
   await assert.rejects(buildCandidate(source, { ...config, migrate: false }), /形式更新/);
   const output = await buildCandidate(source, config);
   const before = await PackageZip.open(source), after = await PackageZip.open(output);
-  assert.deepEqual(await inspect(output), { ...summary, version: 15, subsetVersion: 0 });
+  assert.deepEqual(await inspect(output), { ...summary, version: 15, subsetVersion: 1 });
   assert.equal('draftImages' in (await WorkPackage.open(output)).world, false);
   for (const path of before.names()) if (path !== 'manifest.json') await compareEntry(before, after, path);
   await assert.rejects(buildCandidate(output, config), /変更がありません/);
@@ -88,7 +88,7 @@ test('v13.1の細分化でワールドの下書きだけを同じ実距離に保
   const factor = (await inspect(source)).cellKilometers;
   assert.ok(factor > 1);
   const output = await buildCandidate(source, options);
-  assert.equal((await inspect(output)).subsetVersion, 0);
+  assert.equal((await inspect(output)).subsetVersion, 1);
   assert.deepEqual((await WorkPackage.open(output)).drawingBase().draftImages, { images, placements: [
     { ...p, target: 'world', x: p.x * factor, y: p.y * factor, baseWidth: p.baseWidth * factor }, region, floor,
   ] });
@@ -167,7 +167,7 @@ test('v14.0の形式だけを更新しても建具に取っ手を追加せず全
   const source = new Blob([await readFile(officialSamplePath({ formatVersion: 14, subsetVersion: 0 }))]);
   const summary = await inspect(source);
   const output = await buildCandidate(source, { ...options, scale: summary.cellKilometers });
-  assert.deepEqual(await inspect(output), { ...summary, version:15, subsetVersion: 0 });
+  assert.deepEqual(await inspect(output), { ...summary, version:15, subsetVersion: 1 });
   const before = await PackageZip.open(source), after = await PackageZip.open(output);
   assert.deepEqual([...after.names()].sort(), [...before.names()].sort());
   for (const path of before.names()) if(path.endsWith('/region.json')) await compareEntry(before,after,path); else if (path !== 'manifest.json') assert.deepEqual(await after.read(path), await before.read(path), path);
@@ -232,4 +232,24 @@ test('v14.1の基準天井高・新木材・左の取っ手・矩形の端数を
       assert.deepEqual(floor.objects[0].rectTrim, desk.rectTrim);
       assert.deepEqual(objectBounds(floor.objects[0], floor.division), { x: 8, y: 8, width: 3.25, height: 3.5 });
     }
+  });
+
+test('v15.0の公式サンプルをv15.1に変換し、軌道ルートと線路網を含む全項目を維持する',
+  /** 変換結果と固定サンプルの内容を原本と照合する。@param なし @returns 完了 */
+  async () => {
+    const path = officialSamplePath({ formatVersion: 15, subsetVersion: 0 });
+    const original = await readFile(path), input = new Blob([original]);
+    const work = await WorkPackage.open(input), source = await PackageZip.open(input);
+    const converted = await buildCandidate(input, { ...options, scale: work.drawingBase().info.cellKilometers, migrate: true });
+    const sample = new Blob([await readFile(officialSamplePath({ formatVersion: 15, subsetVersion: 1 }))]);
+    for (const file of [converted, sample]) {
+      const result = await WorkPackage.open(file), zip = await PackageZip.open(file);
+      assert.deepEqual(result.format, { formatVersion: 15, subsetVersion: 1 });
+      assert.deepEqual(new Set(zip.names()), new Set(source.names()));
+      for (const entry of source.names()) {
+        if (entry !== 'manifest.json') assert.deepEqual(await zip.read(entry), await source.read(entry), entry);
+      }
+      for (const region of result.regions) await result.loadRegion(region.id);
+    }
+    assert.deepEqual(await readFile(path), original);
   });

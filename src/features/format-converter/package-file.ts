@@ -4,7 +4,7 @@
  */
 import { writeRegionGraph } from '../track/graph-file.ts';
 import { checkLegacyRoutes, readTravelPresets } from '../routing/persistence.ts';
-import { floorDrawings } from '../persistence/work-tiles.ts';
+import { checkSourceTileFormat, floorDrawings } from '../persistence/work-tiles.ts';
 import { parsePresets } from '../fixture-presets/persistence.ts';
 import { checkLegacyPresets, migrateFloorFixtures } from './fixtures.ts';
 import {
@@ -13,6 +13,7 @@ import {
   TILED_WORK_FORMAT,
   readPackageFormat,
   supportsDraftImages,
+  supportsRailRoutes,
   supportsDimensionSettings,
 } from '../persistence/package-format.ts';
 import { PackageZip, createPackageZip } from '../persistence/package-zip.ts';
@@ -243,7 +244,11 @@ export async function buildCandidate(input: Blob, options: Options): Promise<Blo
   const zip = await PackageZip.open(input);
   const files = new Map<string, Uint8Array<ArrayBuffer>>();
   for (const path of zip.names()) {
-    files.set(path, await zip.readForSave(path));
+    const bytes = await zip.readForSave(path);
+    if (path.endsWith('/index.json')) {
+      await checkSourceTileFormat(path, bytes, { formatVersion: info.version, subsetVersion: info.subsetVersion });
+    }
+    files.set(path, bytes);
   }
   const manifest = JSON.parse(decoder.decode(files.get('manifest.json')));
   const world = JSON.parse(decoder.decode(files.get('world.json')));
@@ -252,8 +257,8 @@ export async function buildCandidate(input: Blob, options: Options): Promise<Blo
   if (info.version === 12) {
     prepareV12(world, comments);
   }
-  // v14.0の建具は既に開閉状態を持たない。旧3形式だけを移行する。
-  if (!latest) {
+  // v15.0以降は軌道ルートと既存の線路網をそのまま引き継ぐ。
+  if (!supportsRailRoutes(manifest.fileInfo.format)) {
     const legacy = info.version < 14;
     const presets = JSON.parse(decoder.decode(await zip.read('fixture-presets.json')));
     if (legacy) {

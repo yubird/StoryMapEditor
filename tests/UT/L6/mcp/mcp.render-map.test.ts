@@ -18,8 +18,11 @@ test('選択フィルターの全項目で適用モードと本体・名称指�
   /** すべてオフの取得結果で、初回と再描画の優先関係を照合する。@param なし @returns なし */
   () => {
     const ids=objectVisibility([]).map(/** 全項目を対象外にする。@param item 公開項目 @returns 項目ID */ item=>item.id);
-    assert.equal(new Set(ids).size,34);
+    assert.equal(ids.length,35);
+    assert.equal(new Set(ids).size,ids.length);
     const states=objectVisibility(ids);
+    const grass=states.find(/** 草の公開項目を探す。@param item 項目 @returns 草か */ item=>item.id==='grass');
+    assert.deepEqual(grass, {id:'grass',label:'草',group:'地形',modes:['world','region','floorplan'],override:null,scope:'none',selectable:false});
     const direct=['track','set-route','comment'];
     const names=['facility','station','region','landmark','direction','tunnel','name-place','room','furniture','landscape'];
     for (const item of states) {

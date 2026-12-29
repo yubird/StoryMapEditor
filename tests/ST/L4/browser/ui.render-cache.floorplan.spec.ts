@@ -16,7 +16,7 @@ import { rectangle } from '../../../../src/utils/grid.ts';
 async function floorplanCache({ page }: { page: Page }): Promise<void> {
   await page.goto('/'); const result = await page.evaluate(check);
   expect(result.first).toEqual(result.reused); expect(result.coldFills).toBeGreaterThan(result.warmFills);
-  expect(result.scrolled).toEqual([180, 198, 231]); expect(result.edited).toEqual([226, 239, 217]);
+  expect(result.scrolled).toEqual([180, 198, 231]); expect(result.edited).toEqual([145, 197, 143]);
   expect(result.exported).toEqual(result.edited); expect(result.exportImages).toBe(0);
   expect(result.retina).toEqual(result.edited); expect(result.restored).toEqual(result.scrolled);
   expect(result.wallEdge).toEqual([23, 27, 32]);

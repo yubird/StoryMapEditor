@@ -6,7 +6,7 @@ import { test, expect, type Page } from '@playwright/test';
 /** 両モードの画像生成と変更直後の古い画像破棄を確認する。@param fixture 画面 @returns 完了 */
 async function workerCase({ page }: { page: Page }): Promise<void> {
   await page.goto('/'); const result = await page.evaluate(checkRaster);
-  expect(result.events).toContain('map'); expect(result.events).toContain('runs'); expect(result.mapPixel).toEqual([180, 198, 231]); expect(result.planPixel).toEqual([180, 198, 231]); expect(result.reused).toBe(true); expect(result.fallbackPixel).toEqual([226,239,217]);
+  expect(result.events).toContain('map'); expect(result.events).toContain('runs'); expect(result.mapPixel).toEqual([180, 198, 231]); expect(result.planPixel).toEqual([180, 198, 231]); expect(result.reused).toBe(true); expect(result.fallbackPixel).toEqual([145,197,143]);
 }
 /** 実画面と同じWorker経路で直後に形状を変更し、最新画像の画素を読む。@param なし @returns 画像と再利用結果 */
 async function checkRaster() {

@@ -98,15 +98,16 @@ test('下書き画像の割り当て・調整・参照切れと再指定を3モ�
       const opened=app.waitForEvent('window',{timeout:5000});
       await app.evaluate(invokeMenu,'selection-filter');
       const filter=await opened;
-      await expect(filter.locator('section > wa-checkbox')).toHaveCount(34);
+      await expect(filter.locator('section > wa-checkbox')).toHaveCount(35);
       return filter;
     }
     const temporary=panel.locator('.draft-filter');
     /** パネル内の全項目とグループがオフで、専用ボタンがないことを確認する。@param なし @returns 完了 */
     async function allOff():Promise<void>{
-      await expect(temporary.locator('section > wa-checkbox')).toHaveCount(34);
+      await expect(temporary.locator('section > wa-checkbox')).toHaveCount(35);
+      await expect(temporary.getByRole('checkbox',{name:'草',exact:true})).not.toBeChecked();
       await expect(temporary.locator('h4 wa-checkbox')).toHaveCount(5);
-      await expect(temporary.getByRole('checkbox',{checked:false})).toHaveCount(39);
+      await expect(temporary.getByRole('checkbox',{checked:false})).toHaveCount(40);
       await expect(temporary.getByRole('button')).toHaveCount(0);
     }
     /** 別ウィンドウを開かずに調整を開始する。@param なし @returns 完了 */
@@ -147,6 +148,13 @@ test('下書き画像の割り当て・調整・参照切れと再指定を3モ�
     await expect.poll(layout).toEqual([3,0]);
     await expect.poll(markerRed).toBeGreaterThan(190);
     const dialog=panel.locator('.draft-settings'), overlay=page.locator('.draft-area');
+    await temporary.getByText('水域',{exact:true}).click();
+    await expect(temporary.getByRole('checkbox',{name:'草',exact:true})).not.toBeChecked();
+    await page.mouse.move(100,100);
+    const area=(await page.locator('.extension-panel').boundingBox())!;
+    const terrain=(await temporary.locator('section').first().boundingBox())!;
+    await page.screenshot({path:join(directory,'draft-adjust.png'),scale:'css',animations:'disabled',clip:{x:area.x,y:area.y,width:area.width,height:terrain.y+terrain.height-area.y+6}});
+    await temporary.getByText('水域',{exact:true}).click();
     /** 調整中も通常のホイール処理で図面だけをズームする。@param world ワールドの場合 @returns 完了 */
     async function zoomDraft(world=false):Promise<void>{
       await expect(page.locator('dialog:modal')).toHaveCount(0);

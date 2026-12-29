@@ -106,7 +106,7 @@ async function placeAndPaintNearTracks({ page }: { page: Page }): Promise<void> 
   expect(placed.facilities).toHaveLength(2);
   expect(placed.trackLines![0].endConnection).toEqual({ facilityId: placed.facilities[1].id });
 
-  await page.getByRole('button', { name: '森林・林', exact: true }).click();
+  await page.getByRole('button', { name: '森林', exact: true }).click();
   await page.locator('#brush-size').fill('1');
   await click(page, 24, 33);
   const painted = await saved(page);

@@ -13,7 +13,7 @@ export interface GridPoint {
   SY: number;
 }
 export type CellKey = `${number},${number}`;
-export type Paint = 'road' | 'street' | 'water' | 'forest' | 'mountain' | 'earth' | 'stone' | 'gravel';
+export type Paint = 'road' | 'street' | 'water' | 'grass' | 'forest' | 'mountain' | 'earth' | 'stone' | 'gravel';
 export type StairDirection = 'horizontal' | 'vertical';
 export interface Track {
   kind: 'single' | 'double';
@@ -150,9 +150,10 @@ export const PAINTS: Record<Paint, { name: string; color: string }> = {
   road: { name: '街道', color: '#595959' },
   street: { name: 'その他の道', color: '#a5a5a5' },
   water: { name: '水域', color: '#b4c6e7' },
-  forest: { name: '森林・林', color: '#e2efd9' },
-  mountain: { name: '山', color: '#aab99a' },
+  forest: { name: '森林', color: '#91c58f' },
+  mountain: { name: '山', color: '#768ca1' },
   earth: { name: '土', color: '#e1c0a9' },
   gravel: { name: '砂利', color: '#bcb8ae' },
   stone: { name: '石垣', color: '#bfbfbf' },
+  grass: { name: '草', color: '#d2e69d' },
 };

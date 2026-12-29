@@ -16,8 +16,8 @@ import { startMap } from '../../../helpers/region-editor.ts';
 
 /** パレットの長押しで描き方を選ぶ。@param page 画面 @param mode 描き方 @returns 完了 */
 async function mode(page: Page, mode: string): Promise<void> {
-  const button = page.getByRole('button', { name: '森林・林', exact: true });
-  await button.hover(); await expect(page.getByRole('tooltip')).toContainText('森林・林');
+  const button = page.getByRole('button', { name: '森林', exact: true });
+  await button.hover(); await expect(page.getByRole('tooltip')).toContainText('森林');
   await page.mouse.down(); await expect(page.getByRole('menu', { name: 'ブラシの描き方' })).toBeVisible(); await page.mouse.up();
   await page.getByRole('menuitemradio', { name: mode, exact: true }).click();
   await expect(page.locator('#tool-tooltip')).toBeHidden();
@@ -29,7 +29,7 @@ async function lines({ page }: { page: Page }): Promise<void> {
     await page.goto('/'); await page.locator('#file').setInputFiles({ name: 'line.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)) });
     await enterRegionFromWorld(page);
     if (planMode) { await selectFacility(page, facility, doc.division); await enterFloorplan(page); }
-    await page.getByRole('button', { name: '森林・林', exact: true }).click();
+    await page.getByRole('button', { name: '森林', exact: true }).click();
     await expect(page.locator('#map-canvas')).toHaveAttribute('data-brush-mode', 'free');
     await mode(page, '直線'); await page.locator('#brush-size').fill('1');
     const area = (await page.locator('.workspace .map-area').boundingBox())!, controls = (await page.locator('#brush-controls').boundingBox())!;
@@ -45,7 +45,7 @@ async function lines({ page }: { page: Page }): Promise<void> {
     // 保存で予定線が破棄されるため、取消の対象となる線を改めて開始する。
     await page.mouse.click(ax, ay); await page.mouse.move(bx, by);
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('button', { name: '森林・林', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: '森林', exact: true })).toHaveAttribute('aria-pressed', 'true');
     expect(await saved(page)).toEqual(doc);
     await page.mouse.click(ax, ay); await page.mouse.move(bx, by);
     await page.screenshot({ path: pngPath(`brush-line-${planMode ? 'plan' : 'map'}-preview.png`) });

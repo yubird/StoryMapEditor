@@ -117,7 +117,7 @@ for (const fail of [false, true]) test(fail ? '地域から戻る際の退避失
     await expect(page.locator('.world-status')).toHaveText('作品を保存しました。');
     if (process.env.STORYMAP_TEST_MEASURE === '1') console.info('[地域作成・作品保存]', JSON.stringify({ enterMs, saveMs: Math.round(performance.now() - saveAt), bytes }));
     const work = await WorkPackage.open(new Blob([new Uint8Array(await readFile(path))]));
-    const manifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(manifest.fileInfo.format).toEqual({ formatVersion: 15, subsetVersion: 0 });
+    const manifest = JSON.parse(new TextDecoder().decode((await work.copyFiles()).get('manifest.json'))); expect(manifest.fileInfo.format).toEqual({ formatVersion: 15, subsetVersion: 1 });
     expect(work.regions).toHaveLength(2); expect((await work.loadRegion(work.regions[1].id)).document.north).toBe('left'); expect((await work.loadRegion(work.regions[0].id)).document.north).toBe('right'); expect(work.drawingBase().drawing.labels[0]).toMatchObject({ name: '北方', writing: 'vertical', translucent: true });
   } finally { await application.evaluate(quitApp); await application.close(); }
 });
@@ -138,26 +138,26 @@ test('パッケージ版でワールドを作成して表示する', /** 出力�
     await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
     await expect(page.getByText('世界', { exact: true })).toBeVisible();
     await expect.poll(/** 保存メニューが有効か確認する。@param なし @returns メニュー状態 */ async () => (await application.evaluate(menuStatus)).save).toBe(true);
-    await page.getByRole('button', { name: '森林・林', exact: true }).click();
+    await page.getByRole('button', { name: '森林', exact: true }).click();
     await expect(page.locator('.world-info').getByText('範囲拡張')).toHaveCount(0);
     for (const command of ['add-left', 'add-right', 'add-top', 'add-bottom']) { await application.evaluate(invokeMenu, command); await expect(page.getByRole('dialog').getByLabel('追加数')).toBeVisible(); await page.getByRole('dialog').getByRole('button', { name: 'キャンセル' }).click(); }
     const canvas = page.getByLabel('ワールド表示キャンバス'); await canvas.click({ position: { x: 96, y: 96 } });
     await page.getByRole('button', { name: '選択', exact: true }).click(); await canvas.click({ position: { x: 96, y: 96 } });
-    await expect(page.locator('.world-selection')).toHaveText('森林・林');
+    await expect(page.locator('.world-selection')).toHaveText('森林');
     await waitForNativeMenu(application, 'undo');
     await application.evaluate(invokeMenu, 'undo');
     await waitForNativeMenu(application, 'redo');
     await canvas.click({ position: { x: 96, y: 96 } }); await expect(page.locator('.world-selection')).toHaveText('選択されていません');
     await application.evaluate(invokeMenu, 'redo');
     await expect.poll(/** 最後のRedoが反映されたか調べる。@param なし @returns Redoの可否 */ async () => (await application.evaluate(menuStatus)).redo).toBe(false);
-    await canvas.click({ position: { x: 96, y: 96 } }); await expect(page.locator('.world-selection')).toHaveText('森林・林');
-    await page.getByRole('button', { name: '森林・林', exact: true }).click(); await expect(page.locator('.world-brush-controls')).toBeVisible();
+    await canvas.click({ position: { x: 96, y: 96 } }); await expect(page.locator('.world-selection')).toHaveText('森林');
+    await page.getByRole('button', { name: '森林', exact: true }).click(); await expect(page.locator('.world-brush-controls')).toBeVisible();
     await expect(page.locator('.world-tools wa-button[data-world-tool=forest] svg')).toHaveCount(1);
     await page.screenshot({ path: pngPath('world-brush-desktop.png') });
-    await focusPage(application, page); await page.getByRole('button', { name: '森林・林', exact: true }).hover(); await page.mouse.down(); await expect(page.getByRole('menu', { name: 'ブラシの描き方' })).toBeVisible(); await page.mouse.up();
+    await focusPage(application, page); await page.getByRole('button', { name: '森林', exact: true }).hover(); await page.mouse.down(); await expect(page.getByRole('menu', { name: 'ブラシの描き方' })).toBeVisible(); await page.mouse.up();
     await page.getByRole('menuitemradio', { name: '直線', exact: true }).click(); await expect(page.locator('#tool-tooltip')).toBeHidden();
     await canvas.click({ position: { x: 96, y: 256 } }); await canvas.click({ position: { x: 160, y: 256 } });
-    await page.getByRole('button', { name: '選択', exact: true }).click(); await canvas.click({ position: { x: 128, y: 256 } }); await expect(page.locator('.world-selection')).toHaveText('森林・林');
+    await page.getByRole('button', { name: '選択', exact: true }).click(); await canvas.click({ position: { x: 128, y: 256 } }); await expect(page.locator('.world-selection')).toHaveText('森林');
     await expect(page.locator('.world-tools [data-world-tool=set-route]')).toHaveAttribute('data-icon','arrow-fork');
     await expect(page.locator('.world-tools [data-world-tool=route]')).toBeEnabled();
     for (const name of ['街道', 'その他の道', '線路', 'トンネル', '線路の再接続']) await expect(page.locator('.world-tools').getByRole('button', { name, exact: true })).toHaveCount(0);
@@ -605,7 +605,7 @@ async function nativeReferencePackage(path: string, source?: string): Promise<vo
     const page = await application.firstWindow();
     if (source) {
       await page.locator('#file').setInputFiles(source);
-      await expect(page.locator('#status')).toContainText('StoryMapConverterで変換してください。対応形式はv15.0です。');
+      await expect(page.locator('#status')).toContainText('StoryMapConverterで変換してください。対応形式はv15.0・v15.1です。');
     }
     const started = performance.now();
     await page.locator('#file').setInputFiles(path);
@@ -772,9 +772,13 @@ async function nativeReferencePackage(path: string, source?: string): Promise<vo
   }
 }
 
+test('製品版Workerでv15.0の公式サンプルを直接開き全間取りを確認してv15.1へ別名保存する',
+  /** 旧版を変換せずに直接開き原本を保護する。@param なし @returns 完了 */
+  () => nativeReferencePackage(officialSamplePath({ formatVersion: 15, subsetVersion: 0 })));
+
 test('製品版Workerで公式サンプルの全地域を検証し全間取りへの入退場と別名保存を行う', /** 固定セーブで入退場を検証する。@param なし @returns 完了 */ () => nativeReferencePackage(PUBLIC_SAMPLE_FIXTURE));
 
-for (const version of [12,14]) test('v'+version+'.0の公式サンプルをv15.0に変換して製品版Workerで検証し別名保存する', /** 旧形式の案内と移行後の入退場・保存を検証する。@param fixtures 実行環境 @param info 出力先 @returns 完了 */ async ({}, info) => {
+for (const version of [12,14]) test('v'+version+'.0の公式サンプルをv15.1に変換して製品版Workerで検証し別名保存する', /** 旧形式の案内と移行後の入退場・保存を検証する。@param fixtures 実行環境 @param info 出力先 @returns 完了 */ async ({}, info) => {
   const path = officialSamplePath({ formatVersion: version, subsetVersion: 0 });
   const original = await readFile(path);
   const output = info.outputPath('converted.smepkg');

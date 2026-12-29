@@ -88,6 +88,7 @@ async function checkGuideNavigation(guide: Page): Promise<string> {
       await expect(guide.locator('main')).toHaveJSProperty('scrollTop', 0);
     }
   }
+  await expect(navigation.locator('a[href="#world-generation"]')).toBeVisible();
   for (const link of await navigation.locator('.topic-links a').all()) {
     const target = guide.locator((await link.getAttribute('href'))!);
     await link.click();

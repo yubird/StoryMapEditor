@@ -117,7 +117,8 @@ import { type OpenWorkRegion } from '../../features/persistence/region-read.ts';
 import { WorldRegionValidation } from './region-validation.ts';
 import { exportOptions } from '../../features/export/options.ts';
 import { exportView, renderPNG, shapeCenter } from '../../features/export/frame.ts';
-import { MAP_CELL_METERS, MAP_INITIAL_SIZE, MAP_MAX_SIZE, MAP_MIN_SIZE } from '../region/config.ts';
+import { MAP_CELL_METERS } from '../region/config.ts';
+import { promptRegion } from '../../features/world/region-input.ts';
 import { DEFAULT_FONT_SIZE } from '../../features/labels/defaults.ts';
 import type { EditorCommand } from '../../models/commands.ts';
 
@@ -250,6 +251,7 @@ export class WorldEditor {
    * @param onGlobal ファイル操作
    * @param paletteEditor 共通パレット画面
    * @param panels 共通の拡張パネル
+   * @param saved 読取元が保存済みの作品か
    * @returns 編集画面
    */
   constructor(
@@ -260,12 +262,13 @@ export class WorldEditor {
     private onGlobal?: (action: EditorCommand) => void,
     paletteEditor?: PaletteEditor,
     panels?: ExtensionPanels,
+    saved = !!source,
   ) {
     this.panels = panels ?? new ExtensionPanels(this.toggleStandalonePanel.bind(this));
     this.paletteEditor = paletteEditor ?? new PaletteEditor();
     this.state = 'drawing' in info ? cloneDrawing(info) : worldState(info);
     tileDrawing(this.state.drawing);
-    if (!source) {
+    if (!saved) {
       this.state.drawing.editGrid ??= {};
     }
     const editor = this;
@@ -324,11 +327,12 @@ export class WorldEditor {
         cancelGesture: this.cancelGesture.bind(this, true),
       },
       source,
+      saved,
     );
     const drafts = this.storage.drafts;
     if (drafts) {
       this.workHistory = new WorkHistory(
-        !!source,
+        saved,
         drafts.stage.bind(drafts, 'history'),
         undefined,
         this.storage.pruneHistorySources.bind(this.storage),
@@ -3101,38 +3105,11 @@ export class WorldEditor {
    */
   private async addRegion(position: WorldPosition): Promise<void> {
     try {
-      const values = await this.dialog.open(
-        '地域を作成',
-        [
-          { id: 'name', label: '地域名', value: '新しい地域' },
-          {
-            id: 'cols',
-            label: `列数（${MAP_MIN_SIZE}〜${MAP_MAX_SIZE}）`,
-            value: String(MAP_INITIAL_SIZE),
-            type: 'number',
-            min: MAP_MIN_SIZE,
-            max: MAP_MAX_SIZE,
-          },
-          {
-            id: 'rows',
-            label: `行数（${MAP_MIN_SIZE}〜${MAP_MAX_SIZE}）`,
-            value: String(MAP_INITIAL_SIZE),
-            type: 'number',
-            min: MAP_MIN_SIZE,
-            max: MAP_MAX_SIZE,
-          },
-        ],
-        '',
-        regionCreateNote,
-        '作成',
-      );
+      const values = await promptRegion(this.dialog);
       if (!values) {
         return;
       }
-      if (!values.name.trim() || values.name.trim().length > 300) {
-        throw new Error('地域名は1〜300文字で入力してください。');
-      }
-      const id = await this.storage.addRegion(position, values.name.trim(), Number(values.cols), Number(values.rows));
+      const id = await this.storage.addRegion(position, values.name, values.cols, values.rows);
       if (!id) {
         return;
       }
@@ -4024,25 +4001,4 @@ export class WorldEditor {
     invalidateMapRendering(this.state.drawing);
     this.root.remove();
   }
-}
-
-/**
- * 地域作成ダイアログの入力値から描画範囲と縮尺の説明文を生成する。
- * @param values ダイアログの入力値
- * @returns 説明文
- */
-function regionCreateNote(values: Record<string, string>): string {
-  const cols = Number(values.cols);
-  const rows = Number(values.rows);
-  const valid =
-    Number.isInteger(cols) &&
-    Number.isInteger(rows) &&
-    cols >= MAP_MIN_SIZE &&
-    cols <= MAP_MAX_SIZE &&
-    rows >= MAP_MIN_SIZE &&
-    rows <= MAP_MAX_SIZE;
-  const range = valid
-    ? `描画範囲：${cols * MAP_CELL_METERS}m × ${rows * MAP_CELL_METERS}m`
-    : `列数・行数は${MAP_MIN_SIZE}〜${MAP_MAX_SIZE}の整数で入力してください。`;
-  return `${range}\n基準セルは${MAP_CELL_METERS}m固定。256セル=2.048km、512セル=4.096km、2048セル=16.384km。\n基準セルの縮尺は作成後に変更できません。`;
 }

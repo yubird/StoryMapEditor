@@ -21,6 +21,8 @@
 
 新規作成はワールドから始める。作品名、1セルの縮尺、列数・行数を指定し、ワールド1つと複数の地域・間取りを一つの作品として扱う。作品名は作成後に変更できる。縮尺は1・2・4・8・16kmから選び、初期値は2km。作成後は本体で変更できない。[StoryMapConverter](../L3/converter/converter.world-scale.md)で実距離を維持して細かい縮尺に変更できる。作成画面は指定した範囲の縦横の距離と、徒歩・騎乗・船・自動車の1セル当たりの移動時間を表示する。時間は休憩・地形・天候を含まない参考値である。
 
+「作成」は空白のワールドを作る。「地形を生成」は縦横ともに2048セル以内で選べる。地形の選び方、地域と仮ルートの扱い、確定時の引き継ぎは[ワールド地形生成](editor.world-terrain.md)を参照。
+
 ワールドは基準セルのみを使う。初期サイズは256×256セル、各辺の下限は64セル、通常の上限は2048セル。広域ワールドを許可すると各辺4096セルまで指定できる。編集メニューから上下左右の端に空白の行・列を追加できる。未承認の作品を2049セル以上に拡張する際は負荷の警告と許可を求める。許可は作品に保存し、以後の拡張では繰り返し求めない。
 
 1kmでは通常最大2,048km四方、広域承認済みで最大4,096km四方。
@@ -63,7 +65,10 @@
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `showWorld` | ワールド画面に地域入場と共通操作の呼出先を渡す | [view.ts](../../../src/modes/world/view.ts) |
+| 実装 | `createWorldDialog / promptWorld` | 新規作成の操作と、地形生成時の寸法・縮尺の入力を受け付ける | [creation.ts](../../../src/features/world/creation.ts) |
+| 実装 | `promptRegion` | 通常編集と地形生成画面で空白地域の名称と寸法を受け取る | [region-input.ts](../../../src/features/world/region-input.ts) |
 | 実装 | `WorldEditor.addRegion / loadRegionSummary` | 作成の入力を受け、選択と概要・サムネイルの表示を更新する | [editor.ts](../../../src/modes/world/editor.ts) |
+| 実装 | `worldSnapshot` | タイルの配置や未使用の色を除いてワールドの未保存判定用に地形を比較する | [work-storage.ts](../../../src/modes/world/work-storage.ts) |
 | 実装 | `WorldWorkStorage.addRegion / worldBeforeDrafts / regionPreview` | 地域追加と保存の土台を組み立て、概要とサムネイルを同じ保存元から取得する | [work-storage.ts](../../../src/modes/world/work-storage.ts) |
 | テスト | ワールドのブラシ・履歴・計測・名称範囲と拡張の座標追従 | ドラッグの始点と終点の色が1回のUndo／Redoで戻り、再適用されることを確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |
 | テスト | 計測のEscapeはドラッグを取り消し、未計測から選択に戻る | 計測の状態に応じた取消と選択ツールへの復帰を確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |

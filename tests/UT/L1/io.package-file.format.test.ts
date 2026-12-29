@@ -19,7 +19,7 @@ test('作品の通常読込は不正な形式番号と未対応の番号の組�
     { formatVersion: 7, subsetVersion: -1 },
     { formatVersion: 7, subsetVersion: Number.MAX_SAFE_INTEGER + 1 },
   ];
-  const unsupported = [0, 1, 2, 3].map(/** 旧作品の形式番号を作る。@param subsetVersion サブセット番号 @returns 未対応の組 */ subsetVersion => ({ formatVersion: 9, subsetVersion })).concat([{ formatVersion: 12, subsetVersion: 0 }, { formatVersion: 13, subsetVersion: 3 }, { formatVersion: 14, subsetVersion: 3 }, { formatVersion: 13, subsetVersion: 0 }, { formatVersion: 13, subsetVersion: 1 }, { formatVersion: 15, subsetVersion: 1 }, { formatVersion: 14, subsetVersion: 2 }, {formatVersion:14,subsetVersion:1},{formatVersion:14,subsetVersion:0},{ formatVersion: 12, subsetVersion: 1 }, { formatVersion: 11, subsetVersion: 0 }, { formatVersion: 11, subsetVersion: 1 }, { formatVersion: 10, subsetVersion: 0 }, { formatVersion: 10, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 0 }, { formatVersion: 9, subsetVersion: 4 }, { formatVersion: 6, subsetVersion: 1 }, { formatVersion: 7, subsetVersion: 0 }, { formatVersion: 7, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 1 }]);
+  const unsupported = [0, 1, 2, 3].map(/** 旧作品の形式番号を作る。@param subsetVersion サブセット番号 @returns 未対応の組 */ subsetVersion => ({ formatVersion: 9, subsetVersion })).concat([{ formatVersion: 12, subsetVersion: 0 }, { formatVersion: 13, subsetVersion: 3 }, { formatVersion: 14, subsetVersion: 3 }, { formatVersion: 13, subsetVersion: 0 }, { formatVersion: 13, subsetVersion: 1 }, { formatVersion: 15, subsetVersion: 2 }, { formatVersion: 14, subsetVersion: 2 }, {formatVersion:14,subsetVersion:1},{formatVersion:14,subsetVersion:0},{ formatVersion: 12, subsetVersion: 1 }, { formatVersion: 11, subsetVersion: 0 }, { formatVersion: 11, subsetVersion: 1 }, { formatVersion: 10, subsetVersion: 0 }, { formatVersion: 10, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 0 }, { formatVersion: 9, subsetVersion: 4 }, { formatVersion: 6, subsetVersion: 1 }, { formatVersion: 7, subsetVersion: 0 }, { formatVersion: 7, subsetVersion: 1 }, { formatVersion: 8, subsetVersion: 1 }]);
   for (const [formats, reason] of [[invalidFormats, /番号が不正/], [unsupported, /対応していない作品の保存形式/]] as const) {
     for (const format of formats) {
       const blob = await changedZip('manifest.json', /** 形式番号を試験値へ差し替える。@param manifest マニフェスト @returns なし */ manifest => { manifest.fileInfo.format = format; });
@@ -35,7 +35,7 @@ test('本体はv12.0を拒否し、変換アプリだけが旧形式を検証で
   await assert.rejects(work.encodeWorld(work.drawingBase(), new Date().toISOString()), /v12.0/);
 });
 
-test('v13.0からの変換後はv15.0でワールドの位置指定を維持する', /** ワールドの再保存と地域保存の両経路を確認する。@param なし @returns 完了 */ async () => {
+test('v13.0からの変換後はv15.1でワールドの位置指定を維持する', /** ワールドの再保存と地域保存の両経路を確認する。@param なし @returns 完了 */ async () => {
   const timestamp = '2026-12-13T00:00:00.000Z', decoder = new TextDecoder();
   const input = await createPackageZip(sampleFiles(0, 13, true));
   await assert.rejects(WorkPackage.open(input), /StoryMapConverter/);
@@ -48,7 +48,7 @@ test('v13.0からの変換後はv15.0でワールドの位置指定を維持す�
   for (const saved of [world, region]) {
     const files = await saved.copyFiles();
     const manifest = JSON.parse(decoder.decode(files.get('manifest.json')));
-    assert.deepEqual(manifest.fileInfo.format, { formatVersion: 15, subsetVersion: 0 });
+    assert.deepEqual(manifest.fileInfo.format, { formatVersion: 15, subsetVersion: 1 });
     const drawing = JSON.parse(decoder.decode(files.get('world.json'))).drawingData;
     assert.equal(drawing.regionPoints[0].position.anchor, 'center');
     assert.equal(drawing.landmarks[0].position.anchor, 'corner');
@@ -77,7 +77,7 @@ test('形式と異なる縮尺、位置指定、接続座標を拒否する', /*
   }
 });
 
-test('v14.0の変換後の地域変更なし・ワールド・地域・建具設定の保存はいずれもv15.0になる', /** 原本を保持し各経路で直接読み直す。@param なし @returns 完了 */ async () => {
+test('v14.0の変換後の地域変更なし・ワールド・地域・建具設定の保存はいずれもv15.1になる', /** 原本を保持し各経路で直接読み直す。@param なし @returns 完了 */ async () => {
   const input = await previousWork();
   await assert.rejects(WorkPackage.open(input), /StoryMapConverter/);
   const work = await WorkPackage.open(await buildCandidate(input,{scale:(await inspect(input)).cellKilometers,migrate:true,approve:false,check:true})), id = work.regions[0].id;
@@ -89,7 +89,7 @@ test('v14.0の変換後の地域変更なし・ワールド・地域・建具設
     await work.replaceFixturePresets(work.fixturePresets),
   ]) {
     const reopened = await WorkPackage.open(output);
-    assert.deepEqual(reopened.format, { formatVersion: 15, subsetVersion: 0 });
+    assert.deepEqual(reopened.format, { formatVersion: 15, subsetVersion: 1 });
     assert.deepEqual(reopened.fixturePresets, work.fixturePresets);
     await reopened.loadRegion(id);
   }
@@ -109,7 +109,7 @@ async function previousWork(files=sampleFiles()):Promise<Blob>{
   return createPackageZip(files);
 }
 
-test('v15.0は天井追従する戸の基準天井高と開口高を独立に保存する', /** 形式、対象、刻みと追従指定を検証する。@param なし @returns 完了 */ async () => {
+test('v15.1は天井追従する戸の基準天井高と開口高を独立に保存する', /** 形式、対象、刻みと追従指定を検証する。@param なし @returns 完了 */ async () => {
   const configuration = { sillHeightCm: 0, openingHeightCm: 180, treatment: 'opening' };
   const preset = { id: crypto.randomUUID(), name: '試算用', referenceCeilingHeightCm: 240, configuration };
   /** プリセットだけを入れ替えた作品を作る。@param item プリセット @param subset 形式の小番号 @param window 窓に指定するか @returns 作品 */
@@ -140,7 +140,7 @@ test('v15.0は天井追従する戸の基準天井高と開口高を独立に保
   }
 });
 
-test('未表示の間取りも寸法補正をv15.0で保持し、v14.0への混入は変換前に拒否する', /** 読込・保存・変換で元の形式を検査する。@param なし @returns 完了 */ async () => {
+test('未表示の間取りも寸法補正をv15.1で保持し、v14.0への混入は変換前に拒否する', /** 読込・保存・変換で元の形式を検査する。@param なし @returns 完了 */ async () => {
   const files = sampleFiles(), decoder = new TextDecoder(), encoder = new TextEncoder();
   const manifest = JSON.parse(decoder.decode(files.get('manifest.json')));
   const { regionId, floorplans } = manifest.regions[0];
@@ -167,4 +167,41 @@ test('未公開の作品形式を本体と変換アプリの全入口で拒否�
     await assert.rejects(inspect(input),/v14\.2/);
     await assert.rejects(openForConversion(input),/v14\.2/);
     await assert.rejects(buildCandidate(input,{scale:2,migrate:true,approve:false,check:true}),/v14\.2/);
+  });
+
+test('v15.0の草とv15.1の未知素材を拒否し、形式変更で混入を見逃さない',
+  /** 未使用のパレット項目も元形式で照合する。@param なし @returns 完了 */
+  async () => {
+    for (const [subsetVersion, material] of [[0, 'grass'], [1, 'unknown']] as const) {
+      const files = sampleFiles(), encoder = new TextEncoder(), decoder = new TextDecoder();
+      const manifest = JSON.parse(decoder.decode(files.get('manifest.json')));
+      manifest.fileInfo.format = { formatVersion: 15, subsetVersion };
+      files.set('manifest.json', encoder.encode(JSON.stringify(manifest)));
+      const path = 'tiles/world/index.json', index = JSON.parse(decoder.decode(files.get(path)));
+      index.layers.terrain.palette.push(material);
+      files.set(path, encoder.encode(JSON.stringify(index)));
+      const input = await createPackageZip(files);
+      await assert.rejects(WorkPackage.open(input), /素材パレット/);
+      await assert.rejects(openForConversion(input), /素材パレット/);
+      if (!subsetVersion) {
+        await assert.rejects(buildCandidate(input, { scale: (await inspect(input)).cellKilometers, migrate: true, approve: false, check: true }), /素材パレット/);
+      }
+    }
+  });
+
+test('未入場の地域に混入した草はv15.0からの別名保存と変換でも拒否する',
+  /** 地域を展開せずにタイルを引き継ぐ経路で元形式を確認する。@param なし @returns 完了 */
+  async () => {
+    const files = sampleFiles(), encoder = new TextEncoder(), decoder = new TextDecoder();
+    const manifest = JSON.parse(decoder.decode(files.get('manifest.json')));
+    manifest.fileInfo.format = { formatVersion: 15, subsetVersion: 0 };
+    files.set('manifest.json', encoder.encode(JSON.stringify(manifest)));
+    const id = manifest.regions[0].regionId, path = 'tiles/regions/' + id + '/index.json';
+    const index = JSON.parse(decoder.decode(files.get(path)));
+    index.layers.terrain.palette.push('grass');
+    files.set(path, encoder.encode(JSON.stringify(index)));
+    const input = await createPackageZip(files, true, true), work = await WorkPackage.open(input);
+    await assert.rejects(work.loadRegion(id), /素材パレット/);
+    await assert.rejects(work.encodeRegions([], new Date().toISOString()), /素材パレット/);
+    await assert.rejects(buildCandidate(input, { scale: (await inspect(input)).cellKilometers, migrate: true, approve: false, check: true }), /素材パレット/);
   });

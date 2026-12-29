@@ -117,10 +117,11 @@ async function selectionFilterWindow():Promise<void> {
       return panel;
     }
     const panel=await openPanel();
-    await expect(panel.locator('section > wa-checkbox')).toHaveCount(34);
+    await expect(panel.locator('section > wa-checkbox')).toHaveCount(35);
     await expect(panel.locator('h2 wa-checkbox')).toHaveCount(5);
-    await expect(panel.locator('section > wa-checkbox > .filter-icon[aria-hidden=true] > svg')).toHaveCount(34);
+    await expect(panel.locator('section > wa-checkbox > .filter-icon[aria-hidden=true] > svg')).toHaveCount(35);
     await expect(panel.locator('h2 .filter-icon, .swatch')).toHaveCount(0);
+    await expect(panel.getByText('草',{exact:true}).locator('.filter-icon')).toHaveAttribute('data-icon','leaf');
     await expect(panel.getByText('柱',{exact:true}).locator('.filter-icon')).toHaveAttribute('data-icon','square');
     await expect(panel.getByText('砂利',{exact:true}).locator('.filter-icon svg')).toHaveAttribute('stroke-width','1');
     await expect(panel.getByText('土',{exact:true}).locator('.filter-icon svg')).toHaveAttribute('stroke-width','2');
@@ -172,7 +173,7 @@ async function selectionFilterWindow():Promise<void> {
     await expect(page.locator('#map-tools [data-tool=mountain]')).toHaveAttribute('disabled','');
     await water.click();
     await reset.click();
-    await expect(panel.locator('section > wa-checkbox').getByRole('checkbox',{checked:true})).toHaveCount(34);
+    await expect(panel.locator('section > wa-checkbox').getByRole('checkbox',{checked:true})).toHaveCount(35);
     await expect(cancel).toBeHidden();
     await expect(page.locator('#map-tools [data-tool=facility]')).not.toHaveAttribute('disabled','');
     const canvas=page.locator('#map-canvas'), at=await canvasPoint(page,{x:2.2,y:2.2});
@@ -353,14 +354,14 @@ async function sharedFilterFloorplan():Promise<void> {
       page.evaluate(/** 表示中の状態を取得する。@param header 元作品のヘッダー @returns 状態 */ header =>
         header?.isConnected ? document.querySelector('dialog[open]')?.textContent ?? document.querySelector('#status')?.textContent : '更新済み', previous)).toBe('更新済み');
     await expect(page.locator('.world-tools [data-world-tool=water]')).not.toHaveAttribute('disabled','');
-    await expect(panel.locator('section > wa-checkbox').getByRole('checkbox',{checked:true})).toHaveCount(34);
+    await expect(panel.locator('section > wa-checkbox').getByRole('checkbox',{checked:true})).toHaveCount(35);
     await expect(confirm).toBeDisabled();
     await panel.mouse.move(5,5);
     await panel.screenshot({path:pngPath('filter-all.png'),scale:'css',animations:'disabled'});
     await panel.getByText('山',{exact:true}).click();
     await expect(confirm).toBeEnabled();
     await page.locator('#file').setInputFiles(file);
-    await expect(panel.locator('section > wa-checkbox').getByRole('checkbox',{checked:true})).toHaveCount(34);
+    await expect(panel.locator('section > wa-checkbox').getByRole('checkbox',{checked:true})).toHaveCount(35);
     await expect(confirm).toBeDisabled();
     const furniture=panel.getByText('家具',{exact:true});
     await furniture.click();
@@ -416,7 +417,7 @@ async function sharedFilterFloorplan():Promise<void> {
     await page.locator('[data-action=world-back]').click();
     await expect(page.locator('.world-view')).toBeVisible();
     await expect(page.locator('.world-tools [data-world-tool=water]')).toHaveAttribute('disabled','');
-    await expect(panel.locator('section > wa-checkbox')).toHaveCount(34);
+    await expect(panel.locator('section > wa-checkbox')).toHaveCount(35);
   } finally { await application.evaluate(quitApp); await application.close(); }
 }
 test('選択フィルターはワールド・地域・間取りで共有し、作品を開くと初期化する',sharedFilterFloorplan);

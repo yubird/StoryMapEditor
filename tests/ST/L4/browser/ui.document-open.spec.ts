@@ -34,7 +34,7 @@ for (const mode of ['region', 'floorplan'] as const) {
 }
 
 test('未保存のワールドを閉じる際に取消と保存を選べる', /** 閉じる確認の取消と保存を検証する。@param page 画面 @returns 完了 */ async ({ page }) => {
-  await beginWorld(page); await page.getByRole('button', { name: '森林・林', exact: true }).click(); await clickWorld(page, 2, 2);
+  await beginWorld(page); await page.getByRole('button', { name: '森林', exact: true }).click(); await clickWorld(page, 2, 2);
   await page.locator('.world-header').getByRole('button', { name: '新規作成' }).click(); await expect(page.getByRole('dialog')).toBeVisible(); await page.keyboard.press('Escape');
   await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
   await page.locator('.world-header').getByRole('button', { name: '新規作成' }).click();

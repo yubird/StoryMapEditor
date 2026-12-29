@@ -147,7 +147,7 @@ test('ワールドの未保存編集をFinderからの切替時に取消また�
   const application = await _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
   try {
     const page = await application.firstWindow(); await application.evaluate(sendExternalFiles, [original]); await expect(page.locator('.world-name')).toHaveText('試験ワールド');
-    await page.getByRole('button', { name: '森林・林', exact: true }).click(); await page.getByLabel('ワールド表示キャンバス').click({ position: { x: 160, y: 160 } });
+    await page.getByRole('button', { name: '森林', exact: true }).click(); await page.getByLabel('ワールド表示キャンバス').click({ position: { x: 160, y: 160 } });
     await application.evaluate(sendExternalFiles, [broken]); await expect(page.locator('.world-status')).toContainText('不正'); await expect(page.locator('.world-name')).toHaveText('試験ワールド');
     await page.keyboard.press('Tab');
     await application.evaluate(sendExternalFiles, [next]);

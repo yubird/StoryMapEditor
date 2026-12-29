@@ -8,15 +8,17 @@
 
 ## `.smepkg` 内部ファイル目録
 
-1.10.0で採用した[保存形式v15.0](../../../formats/smepkg/v15.0/package.md)は[パッケージ構成](../../../formats/smepkg/v14.1/package.md#パッケージ構成)を引き継ぐ。各項目と型は[項目定義](../../../formats/smepkg/v15.0/jsonSpec.yaml)を参照する。
+1.11.0で採用した[保存形式v15.1](../../../formats/smepkg/v15.1/package.md)は[v15.0](../../../formats/smepkg/v15.0/package.md)の構成を維持し、地形に草を追加する。各項目と型は[項目定義](../../../formats/smepkg/v15.1/jsonSpec.yaml)を参照する。
 
 この節のリンクは、保存形式の改訂時に本体が保存する最新版へ更新する。過去版の定義とサンプルは、上位の [`formats/smepkg/`](../../../formats/smepkg/) から対象バージョンのフォルダを開いて確認できる。
 
-1.10.0・1.10.1の本体と地域検証Workerが受理するのは `formatVersion` が15で `subsetVersion` が0の組だけ。新規・通常・別名保存もv15.0。未対応の作品は形式番号を示して拒否し、元ファイルと開いていた作品を保持する。v12.0・v13.0・v13.1・v14.0・v14.1の作品は[StoryMapConverterで別名のv15.0へ変換](converter/converter.format-migration.md)する。
+1.11.0の本体と地域検証Workerは `formatVersion` が15で `subsetVersion` が0または1の組（v15.0・v15.1）を受理する。新規・通常・別名保存では草の使用にかかわらずv15.1を書き出す。v15.0を開くだけでは原本を変更しない。1.10.1以前で引き続き使う場合は別名で保存して原本を残す。未対応の作品は形式番号を示して拒否し、元ファイルと開いていた作品を保持する。v12.0・v13.0・v13.1・v14.0・v14.1の作品は[StoryMapConverterで別名のv15.1へ変換](converter/converter.format-migration.md)する。
 
 v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg/v13.1/package.md#図面と画像の対応) は任意。画像の登録がなければ項目を省略する。登録があればUUIDと別名、図面別の割り当て・表示・調整値を保存し、作品内の参照と値を検証する。元のPNGやそのパスは格納しない。Mac側で画像を参照できなくても作品は有効で、保存時にも割り当てと表示設定を保つ。
 
 ワールドの地域・目印・ワールド対象のコメントの位置には `anchor` が必須。`center` はセル中央、`corner` は所属セルの左上交点を表す。どちらも `SX`・`SY` は0。地域・間取りのコメントでは `anchor` を指定しない。接続済みルートの頂点は[ワールド上の実際の位置](../L5/editor.world.md#ワールドと地域の編集)と一致させる。
+
+ワールド・地域・間取りの `index.json` の `layers.terrain.palette` に `grass` を追加できる。既存のパレット番号は保ち、未登録の草は使用時に末尾へ追加する。画面のブラシ順は番号に影響しない。v15.0の草と各形式で未知の素材は拒否する。保存や変換で未入場の地域を引き継ぐ場合にも元の形式で検査する。[地形生成](../L5/editor.world-terrain.md)の結果は通常の地形と地域として保存し、生成条件や仮ルートを追加しない。
 
 ワールド・地域の地形タイルは山を保存できる。確定した地域トンネルは両端・中間点・坑口サイズを保存する。坑口の角度は経路から復元する。間取りにはトンネルを保存しない。
 
@@ -109,7 +111,7 @@ v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg
 
 矩形の家具・景観は整数の `cells` と任意の [`rectTrim`](../../../formats/smepkg/v14.1/package.md#矩形の家具景観) で実寸を保存する。吸着先のIDは持たない。v14.0の作品に戸の基準天井高や矩形の寸法補正がある場合は拒否する。行き先の設置時の表示指定は既存の文字設定に保存する。ポインティングの記号と座標は保存対象外。
 
-名称中心は親原点相対の分割セル座標で保存する。名称範囲・部屋はセル集合の最小X・最小Y、施設・駅・家具・景観は本体原点、登録建物は1階の探索基準、トンネルは始点を使う。トンネルの両端は個別の図面座標を持ち、隣の頂点から向きを復元する。点に付く名称は表示側と追加間隔 `labelGap` から描画時に位置を算出する。小数や10を超える間隔も保持できる。設定画面で入力できる値は[名称の位置と中央配置](../L5/editor.text-settings.md#名称の位置と中央配置)を参照する。間取りの通行可能域とそのタイルは保存対象から除く。[名称座標の変換](../../../src/features/persistence/label-coordinates.ts)・[図面タイル](../../../src/features/persistence/work-tiles.ts)・[v15.0の項目定義](../../../formats/smepkg/v15.0/jsonSpec.yaml)
+名称中心は親原点相対の分割セル座標で保存する。名称範囲・部屋はセル集合の最小X・最小Y、施設・駅・家具・景観は本体原点、登録建物は1階の探索基準、トンネルは始点を使う。トンネルの両端は個別の図面座標を持ち、隣の頂点から向きを復元する。点に付く名称は表示側と追加間隔 `labelGap` から描画時に位置を算出する。小数や10を超える間隔も保持できる。設定画面で入力できる値は[名称の位置と中央配置](../L5/editor.text-settings.md#名称の位置と中央配置)を参照する。間取りの通行可能域とそのタイルは保存対象から除く。[名称座標の変換](../../../src/features/persistence/label-coordinates.ts)・[図面タイル](../../../src/features/persistence/work-tiles.ts)・[v15.1の項目定義](../../../formats/smepkg/v15.1/jsonSpec.yaml)
 
 ## 保存時の正規化
 
@@ -139,6 +141,12 @@ v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
+| 実装 | `supportsGrass`・`checkSourceTileFormat` | 草を使える形式と変換前の目録を照合する | [形式判定](../../../src/features/persistence/package-format.ts)・[図面タイル](../../../src/features/persistence/work-tiles.ts) |
+| テスト | v15.0からの再保存で既存のパレット番号を保ち、全図面の草をv15.1で復元する | 地形の追加とワールド、地域、間取りの保存往復 | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
+| テスト | v15.0の草とv15.1の未知素材を拒否し、形式変更で混入を見逃さない | 元の形式で地形IDを検証する | [io.package-file.format.test.ts](../../../tests/UT/L1/io.package-file.format.test.ts) |
+| テスト | 未入場の地域に混入した草はv15.0からの別名保存と変換でも拒否する | 未展開の圧縮目録も確認する | [io.package-file.format.test.ts](../../../tests/UT/L1/io.package-file.format.test.ts) |
+| テスト | 地域検証Workerは地域と間取りの草をv15.1で受理し、v15.0では拒否する | 両図面の素材IDと形式の組を照合する | [editor.fixture-preset-world.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-world.spec.ts) |
+| テスト | 製品版Workerでv15.0の公式サンプルを直接開き全間取りを確認してv15.1へ別名保存する | v15.0の原本保持と直接読込を確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
 | テスト | 地域検証Workerは軌道ルートの未対応版と必須項目の欠落を拒否する | 不正な形式と経路の欠落を地域検証で拒否する | [editor.fixture-preset-world.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-world.spec.ts) |
 | テスト | 軌道ルートの通過と0分停車は別名保存と縮尺変換後も同じ線路を参照する | 線路参照と停車設定の往復を確認する | [io.package-file.routes.test.ts](../../../tests/UT/L1/io.package-file.routes.test.ts) |
 | テスト | 軌道ルートの必須値、駅・線路・手段の参照、重複と旧形式への混入を拒否する | 不正な軌道ルートの読み込みを拒否する | [io.package-file.routes.test.ts](../../../tests/UT/L1/io.package-file.routes.test.ts) |
@@ -167,7 +175,7 @@ v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg
 | 実装 | `heightDraft` | 保存・退避前に修正対象の間取りを取り出す | [document-session.ts](../../../src/app/document-session.ts) |
 | 実装 | `checkBeforeLeaving / needsFixtureRepair` | 間取りを離れる前の確認と退避の可否を判定する | [document-session.ts](../../../src/app/document-session.ts) |
 | テスト | 地域のない新規作品をタイル形式に出力する | 新規作品の形式番号とタイル目録を検証する | [model.world.test.ts](../../../tests/UT/L3/model.world.test.ts) |
-| テスト | 作品形式v15.0の表示位置は保存往復し旧形式と不正値を拒否する | 表示位置の復元と形式・値の拒否条件を確認する | [model.world.test.ts](../../../tests/UT/L3/model.world.test.ts) |
+| テスト | 作品形式v15.1の表示位置は保存往復し旧形式と不正値を拒否する | 表示位置の復元と形式・値の拒否条件を確認する | [model.world.test.ts](../../../tests/UT/L3/model.world.test.ts) |
 | テスト | 地域トンネルの定義サンプルを復元し、形式違い・必須項目の欠落・不正な座標を拒否する | 山トンネルの復元と保存形式の境界を検証する | [io.package-file.tunnels.test.ts](../../../tests/UT/L1/io.package-file.tunnels.test.ts) |
 | テスト | 登録棟・建具の実寸・天井灯は読み込みと再保存で維持される | 棟の天井高と配置時の寸法を保存往復で照合する | [io.package-file.lights.test.ts](../../../tests/UT/L1/io.package-file.lights.test.ts) |
 | テスト | 作品の通常読込は不正な形式番号と未対応の番号の組を拒否する | 不正な番号と未対応の組を区別して拒否する | [io.package-file.format.test.ts](../../../tests/UT/L1/io.package-file.format.test.ts) |
@@ -186,7 +194,7 @@ v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg
 | テスト | 地域のルートを退避しワールドから保存して開き直す | 退避済み・未表示・表示中の地域で移動手段の削除、徒歩への置換と比率維持、保存後のUndo／Redoを確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
 | 実装 | WorkPackage.open / loadRegion | 作品を解析し、地域ごとに編集用データを復元する | [work-package.ts](../../../src/features/persistence/work-package.ts) |
 | 実装 | readLightPresets / saveLightPresets / readLights / saveLight | 光源プリセットと設置時の設定、壁の取付面を変換・検証する | [persistence.ts](../../../src/features/lights/persistence.ts) |
-| テスト | 15.0の地域と各階の配置光源は共有プリセット削除後も保存往復する | 地域・間取りと独立したプリセットの復元、光源のない作品の保存を確認する | [io.package-file.lights.test.ts](../../../tests/UT/L1/io.package-file.lights.test.ts) |
+| テスト | 15.1の地域と各階の配置光源は共有プリセット削除後も保存往復する | 地域・間取りと独立したプリセットの復元、光源のない作品の保存を確認する | [io.package-file.lights.test.ts](../../../tests/UT/L1/io.package-file.lights.test.ts) |
 | 実装 | readPackageFormat | マニフェストの形式番号が有効な整数か検証する | [package-format.ts](../../../src/features/persistence/package-format.ts) |
 | 実装 | `saveFile / acceptProjectPath / setProjectFile` | ウィンドウごとの保存先と照合元を読み込み・保存の成功時に更新する | [main.ts](../../../src/desktop/main.ts) |
 | 実装 | `loadFile` | ファイル入力で読み込んだ作品のスナップショットから照合値を得る | [document-session.ts](../../../src/app/document-session.ts) |
@@ -216,8 +224,8 @@ v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg
 | テスト | 作品のプリセット・形式・各階の建具の不正を拒否する | 必須ファイル、形式番号と全階の建具設定の異常を拒否することを確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | テスト | 保存した迂回経路は読み込みだけで変更せず、再編集の確定時に最短経路へ更新する | 保存済み区間の復元と再編集時の再計算を区別する | [io.package-file.routes.test.ts](../../../tests/UT/L1/io.package-file.routes.test.ts) |
 | テスト | 未表示地域の軌道ルートを削除して保存し、履歴から接続点と停車設定を復元する | ワールドからの削除と復元で線路の接続網と軌道ルートの参照を照合する | [io.package-file.routes.test.ts](../../../tests/UT/L1/io.package-file.routes.test.ts) |
-| テスト | v15.0の地域はT字分岐を共有し、駅面と分岐、交差だけの線路を分離して保存する | 分岐を使う経路の保存往復と不正な接続点の拒否を確認する | [io.package-file.routes.test.ts](../../../tests/UT/L1/io.package-file.routes.test.ts) |
-| テスト | 地域検証Workerはv15.0の線路の共有点の欠落と旧線分の混入を拒否する | 地域の検証で接続点と線路の必須項目、旧構造の混在を確認する | [editor.fixture-preset-world.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-world.spec.ts) |
+| テスト | v15.1の地域はT字分岐を共有し、駅面と分岐、交差だけの線路を分離して保存する | 分岐を使う経路の保存往復と不正な接続点の拒否を確認する | [io.package-file.routes.test.ts](../../../tests/UT/L1/io.package-file.routes.test.ts) |
+| テスト | 地域検証Workerはv15.1の線路の共有点の欠落と旧線分の混入を拒否する | 地域の検証で接続点と線路の必須項目、旧構造の混在を確認する | [editor.fixture-preset-world.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-world.spec.ts) |
 | テスト | 未公開の作品形式を本体と変換アプリの全入口で拒否する | 公開しなかった番号の作品を移行対象から除外する | [io.package-file.format.test.ts](../../../tests/UT/L1/io.package-file.format.test.ts) |
 | テスト | 製品アプリの地域・間取りで線路を描きネイティブ保存する | 地域・間取りで描いた線路がネイティブ保存で作品に書き込まれることを確認する | [editor.track-lines.e2e.ts](../../../tests/ST/L5/desktop/editor.track-lines.e2e.ts) |
 | テスト | smepkg拡張子・圧縮保存再読込・間取り保持・破損時の編集保持 | 圧縮保存と読み込みの往復、および破損ファイルを開いたときの編集状態の保持を確認する | [editor.region-document.package.spec.ts](../../../tests/ST/L5/browser/editor.region-document.package.spec.ts) |
@@ -225,6 +233,7 @@ v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg
 | テスト | 地域項目の圧縮方式の混在と壊れたZstandardフレームを拒否する | 不正な圧縮データを通常の読み込み口で拒否することを確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
 | テスト | 保存時に残ったタイルIDとPNGを維持し、未使用PNGを除く | タイルの追加・削除後の目録とPNGの保持・除外を確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
 | テスト | 地域の外周と空白列、間取りの空白列の削除で横切るタイルだけを再生成する | 行列削除後に必要なタイルを再生成し、保存・再読込後の配置が整合することを確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
+| テスト | 複数地域の一括追加でワールド地形を一度だけ読み出し、編集結果を保存する | 追加・再保存の各回で地形の取得回数と再読込後の素材を確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
 | テスト | 端のタイルと重なる名称範囲を復元し、未編集間取りのタイルを保存で引き継ぐ | 境界の名称範囲と未編集タイルの保持を確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
 | テスト | 地域の目録にあるタイルの欠落と重なりを拒否する | タイル目録と図面の不整合を検出する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
 | テスト | 任意座標の既存タイルを維持し、隣接する新規セルを重ねずに保存する | 既存タイルと新規セルを重複なく書き出せることを確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
@@ -242,17 +251,17 @@ v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg
 | テスト | 本体はv12.0を拒否し、変換アプリだけが旧形式を検証できる | 本体と変換アプリの受理範囲を区別する | [io.package-file.format.test.ts](../../../tests/UT/L1/io.package-file.format.test.ts) |
 | 実装 | validateDraftImages・savedDrafts | 下書き画像の登録・図面参照・数値を検証し、削除済みの図面を保存対象から除く | [model.ts](../../../src/features/draft-images/model.ts) |
 | 実装 | `isReadableWorkFormat / supportsDimensionSettings / checkObjectFormat` | 読める形式の組と、戸の基準天井高・矩形の補正を指定できる形式を区別する | [package-format.ts](../../../src/features/persistence/package-format.ts) |
-| テスト | v14.0・v14.1・v15.0の下書き設定は別名・負座標・非表示・倍率上限を保持する | 保存往復と不正な設定の拒否を確認する | [io.draft-images.test.ts](../../../tests/UT/L1/io.draft-images.test.ts) |
-| テスト | v13.0からの変換後はv15.0でワールドの位置指定を維持する | 変換後の再保存で位置指定を維持する | [io.package-file.format.test.ts](../../../tests/UT/L1/io.package-file.format.test.ts) |
+| テスト | v14.0・v14.1・v15.1の下書き設定は別名・負座標・非表示・倍率上限を保持する | 保存往復と不正な設定の拒否を確認する | [io.draft-images.test.ts](../../../tests/UT/L1/io.draft-images.test.ts) |
+| テスト | v13.0からの変換後はv15.1でワールドの位置指定を維持する | 変換後の再保存で位置指定を維持する | [io.package-file.format.test.ts](../../../tests/UT/L1/io.package-file.format.test.ts) |
 | テスト | 形式と異なる縮尺、位置指定、接続座標を拒否する | 形式別の位置と接続の条件を検証する | [io.package-file.format.test.ts](../../../tests/UT/L1/io.package-file.format.test.ts) |
 | テスト | ワールドコメントに限り中央または交点を必須とする | 対象ごとの位置指定を確認する | [io.package-file.comments.test.ts](../../../tests/UT/L1/io.package-file.comments.test.ts) |
-| テスト | v12.0の公式サンプルをv15.0に変換して製品版Workerで検証し別名保存する | 移行案内、変換後の地域入場と再保存を確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
+| テスト | v12.0の公式サンプルをv15.1に変換して製品版Workerで検証し別名保存する | 移行案内、変換後の地域入場と再保存を確認する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
 | テスト | 地下と上階の建具も各階の高さで検証する | 地上階と異なる設置高の検証 | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | テスト | 壁接続で親壁IDが変わった窓は要確認でも実際の所属で検証し、再探索後は保存できる | 親壁が変わった場合の所属と保存可否を検証する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | テスト | 未登録の屋外窓が床の追加で天井を超えたら書き出しを止め、修正後は保存往復できる | 床の増設で生じる不正な保存を防ぐ | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
-| テスト | 地域検証Workerはv15.0の戸の基準高と矩形の寸法補正を検証する | Workerによる追加寸法の受理と不正値の拒否を確認する | [editor.fixture-preset-world.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-world.spec.ts) |
-| テスト | v14.0の公式サンプルをv15.0に変換して製品版Workerで検証し別名保存する | 全地域を検証し、v14.0の原本と別名保存後の間取りを照合する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
-| テスト | v14.0の変換後の地域変更なし・ワールド・地域・建具設定の保存はいずれもv15.0になる | 保存経路によらず同じ番号を出力することを確認する | [io.package-file.format.test.ts](../../../tests/UT/L1/io.package-file.format.test.ts) |
-| テスト | v15.0は天井追従する戸の基準天井高と開口高を独立に保存する | 基準天井高の指定対象と範囲・刻みを確認する | [io.package-file.format.test.ts](../../../tests/UT/L1/io.package-file.format.test.ts) |
-| テスト | 未表示の間取りも寸法補正をv15.0で保持し、v14.0への混入は変換前に拒否する | 未表示の階の補正値の保持と旧版での拒否を検証する | [io.package-file.format.test.ts](../../../tests/UT/L1/io.package-file.format.test.ts) |
-| テスト | 木材32点を戸・窓ともにv15.0で保存して両アプリで復元する | 全木材の素材IDを両アプリで復元する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
+| テスト | 地域検証Workerはv15.1の戸の基準高と矩形の寸法補正を検証する | Workerによる追加寸法の受理と不正値の拒否を確認する | [editor.fixture-preset-world.spec.ts](../../../tests/ST/L5/browser/editor.fixture-preset-world.spec.ts) |
+| テスト | v14.0の公式サンプルをv15.1に変換して製品版Workerで検証し別名保存する | 全地域を検証し、v14.0の原本と別名保存後の間取りを照合する | [editor.region-document.e2e.ts](../../../tests/ST/L5/desktop/editor.region-document.e2e.ts) |
+| テスト | v14.0の変換後の地域変更なし・ワールド・地域・建具設定の保存はいずれもv15.1になる | 保存経路によらず同じ番号を出力することを確認する | [io.package-file.format.test.ts](../../../tests/UT/L1/io.package-file.format.test.ts) |
+| テスト | v15.1は天井追従する戸の基準天井高と開口高を独立に保存する | 基準天井高の指定対象と範囲・刻みを確認する | [io.package-file.format.test.ts](../../../tests/UT/L1/io.package-file.format.test.ts) |
+| テスト | 未表示の間取りも寸法補正をv15.1で保持し、v14.0への混入は変換前に拒否する | 未表示の階の補正値の保持と旧版での拒否を検証する | [io.package-file.format.test.ts](../../../tests/UT/L1/io.package-file.format.test.ts) |
+| テスト | 木材32点を戸・窓ともにv15.1で保存して両アプリで復元する | 全木材の素材IDを両アプリで復元する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |

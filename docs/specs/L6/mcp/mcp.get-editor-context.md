@@ -17,7 +17,7 @@
 | `north` / `cellKilometers` / `cellMeters` | string / number | 北を指す画面方向。ワールドは基準セル幅を km、地域・間取りは m で返す。 |
 | `pointing` | array | `viewport.diagram` 上の[指示点](../../L5/editor.floorplan-editing.md#ポインティング)を指定順に返す。各点は `label`（A〜Z）と `x`・`y`（図面左上を0とする基準セル単位、小数可）。点がなければ `[]`。 |
 | `selection` | object または null | 選択なしは null。種類は kind。対象に応じて id・name、複数選択は count・ids（先頭100件）・truncated、地形等は material・cellCount。選択光源は設置時の設定を含み、間取りでは verticalContext を返す。 |
-| `objectVisibility` | array | [選択フィルター](../../L4/ui.application-menu.md#選択フィルター)の全34項目。種類ID `id`、表示名 `label`、グループ `group`、適用モード `modes`、確定済みの選択可否 `selectable`、画像用の個別指定名 `override`（指定なしは null）、対象 `scope`（本体 object・文字 names・指定なし none）。 |
+| `objectVisibility` | array | [選択フィルター](../../L4/ui.application-menu.md#選択フィルター)の全35項目（地形に `grass` を含む）。種類ID `id`、表示名 `label`、グループ `group`、適用モード `modes`、確定済みの選択可否 `selectable`、画像用の個別指定名 `override`（指定なしは null）、対象 `scope`（本体 object・文字 names・指定なし none）。 |
 | `viewport` | object | diagram、area、layers、excludedObjects、pixelsPerCell、zoomPercent、pixelWidth、pixelHeight と座標の単位・原点。cellsOneBasedInclusive は実在セルの開始・終了列行（両端を含む）。表示範囲が図面と重ならない場合は null。 |
 
 3モードともポインティング中は `tool` が `pointing` になる。例えば `"pointing": [{"label":"A","x":2.5,"y":1.25}]` は図面左上から右へ2.5セル、下へ1.25セルの点を示す。点は `selection` と独立しており、表示範囲外に移っても座標は変わらない。`render_map` の画像には含めない。
@@ -69,6 +69,6 @@
 ## 関連実装・テスト
 
 - [`Pointing.snapshot`](../../../../src/features/canvas/pointing.ts) と [`get_editor_context` の説明](../../../../src/desktop/mcp/tools.ts)。[製品版試験](../../../../tests/ST/L6/mcp/mcp.tools.e2e.ts)では [`recordPointLabels / expectPoint`](../../../../tests/helpers/pointing.ts) を使って画面と座標の対応、画像・編集通番の不変性を確認する。
-- [全モードの項目と確定値 `objectVisibility`](../../../../src/features/mcp/object-visibility.ts)
+- [全モードの項目と確定値 `objectVisibility`](../../../../src/features/mcp/object-visibility.ts) と[単体試験「選択フィルターの全項目で適用モードと本体・名称指定の優先範囲を区別する」](../../../../tests/UT/L6/mcp/mcp.render-map.test.ts)
 - [`editorViewport`](../../../../src/features/mcp/context.ts)
 - [編集状態からの要求振り分け](../../../../src/app/editor.ts)・[製品版テスト「ローカルMCPで起動中の編集状態を取得し、再起動後に再接続する」](../../../../tests/ST/L6/mcp/mcp.tools.e2e.ts)

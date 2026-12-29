@@ -1,3 +1,9 @@
+/**
+ * @file ワールドの新規作成と地形生成時の寸法見直しに共通の入力を扱う。
+ * @see [ワールド](../../../docs/specs/L5/editor.world.md)
+ * @see [ワールド地形生成](../../../docs/specs/L5/editor.world-terrain.md)
+ */
+import { showTerrain, type PrepareTerrain, type TerrainDraft } from './terrain/screen.ts';
 import { themedButton } from '../../components/themed-button.ts';
 import { labelInput, numberStepperIcons, WaInput, WaNumberInput } from '../../components/themed-input.ts';
 import { mountDropdown } from '../../components/themed-dropdown.ts';
@@ -8,10 +14,46 @@ import { WORLD_TRAVEL, travelTime } from './travel.ts';
 
 /**
  * ワールドの作成設定を入力する。
- * @param なし
- * @returns 設定、取消時はnull
+ * @param prepare 生成した作品の組み立て
+ * @returns 設定と生成時の作品、取消時はnull
  */
-export function createWorldDialog(): Promise<WorldDocument | null> {
+export async function createWorldDialog<T>(
+  prepare: PrepareTerrain<T>,
+): Promise<{ world: WorldDocument; prepared?: T } | null> {
+  let initial: WorldDocument | undefined;
+  const draft: TerrainDraft = {};
+  for (;;) {
+    const choice = await promptWorld(initial);
+    if (!choice || !choice.generate) {
+      return choice ? { world: choice.world } : null;
+    }
+    const result = await showTerrain(choice.world, draft, resizeWorld, prepare);
+    if ('prepared' in result) {
+      return result;
+    }
+    initial = result.world;
+  }
+}
+
+/**
+ * 縮尺と図面寸法の変更案を受け取る。
+ * @param world 現在の設定
+ * @returns 新しい設定、取消時はnull
+ */
+async function resizeWorld(world: WorldDocument): Promise<WorldDocument | null> {
+  return (await promptWorld(world, true))?.world ?? null;
+}
+
+/**
+ * 新規作成または寸法変更の入力を検証する。
+ * @param initial 復元する設定
+ * @param resize 寸法だけを変更するか
+ * @returns 操作と入力結果
+ */
+function promptWorld(
+  initial?: WorldDocument,
+  resize = false,
+): Promise<{ world: WorldDocument; generate: boolean } | null> {
   const descriptions: Record<WorldDocument['cellKilometers'], string> = {
     1: '近隣の地域を詳しく描く',
     2: '地域間を細かく描く',
@@ -21,7 +63,8 @@ export function createWorldDialog(): Promise<WorldDocument | null> {
   };
   const dialog = document.createElement('dialog');
   dialog.className = 'world-create';
-  dialog.innerHTML = `<form><h2>ワールドを作成</h2>
+  dialog.setAttribute('aria-labelledby', 'world-input-title');
+  dialog.innerHTML = `<form><h2 id="world-input-title">${resize ? '縮尺とセル数' : 'ワールドを作成'}</h2>
     <div class="dialog-input-field"><wa-input name="name" label="作品名" maxlength="300" required></wa-input></div>
     <label>1セルの縮尺<select name="scale" aria-label="1セルの縮尺"></select></label>
     <div class="dialog-input-field"><wa-number-input name="cols" label="列数" min="64" max="2048" step="1" value="256" required></wa-number-input></div>
@@ -38,18 +81,50 @@ export function createWorldDialog(): Promise<WorldDocument | null> {
   const cols = form.querySelector<WaNumberInput>('[name=cols]')!;
   const rows = form.querySelector<WaNumberInput>('[name=rows]')!;
   const scale = form.querySelector<HTMLSelectElement>('[name=scale]')!;
+  if (initial) {
+    name.value = initial.name;
+    cols.value = String(initial.cols);
+    rows.value = String(initial.rows);
+  }
+  if (resize && initial) {
+    name.parentElement!.hidden = true;
+    const previous = document.createElement('p');
+    previous.textContent =
+      '変更前の描画範囲：' +
+      initial.cols * initial.cellKilometers +
+      ' km × ' +
+      initial.rows * initial.cellKilometers +
+      ' km';
+    form.querySelector('.world-range')!.before(previous);
+  }
   labelInput(name, '作品名');
   labelInput(cols, '列数');
   labelInput(rows, '行数');
   numberStepperIcons(cols);
   numberStepperIcons(rows);
   for (const km of WORLD_SCALES) {
-    scale.add(new Option(String(km) + ' km（' + descriptions[km] + '）', String(km), km === 2, km === 2));
+    scale.add(
+      new Option(
+        String(km) + ' km（' + descriptions[km] + '）',
+        String(km),
+        km === 2,
+        km === (initial?.cellKilometers ?? 2),
+      ),
+    );
   }
   mountDropdown(scale, '1セルの縮尺');
   const cancel = themedButton('キャンセル');
-  form.querySelector('.dialog-actions')!.append(cancel, themedButton('作成', form.requestSubmit.bind(form), true));
-  const wide = themedSwitch('広域ワールドを許可（最大4096セル）', false);
+  const actions = form.querySelector('.dialog-actions')!;
+  const generate = themedButton('地形を生成');
+  if (!resize) {
+    generate.classList.add('dialog-secondary');
+    actions.append(generate);
+  }
+  const submitButton = themedButton(resize ? '再生成' : '作成', form.requestSubmit.bind(form), true);
+  actions.append(cancel, submitButton);
+  const terrainButton = resize ? submitButton : generate;
+  const terrainLimit = '地形生成は列数・行数ともに' + WORLD_STANDARD_MAX + 'セルまでです。';
+  const wide = themedSwitch('広域ワールドを許可（最大4096セル）', initial?.wideWorldApproved ?? false);
   form.querySelector('.dialog-switch-field')!.append(wide);
   /**
    * 入力値から上限、描画範囲と移動時間を更新する。
@@ -87,7 +162,8 @@ export function createWorldDialog(): Promise<WorldDocument | null> {
       }
       body.append(row);
     }
-    form.querySelector('.world-error')!.textContent = '';
+    terrainButton.disabled = x > WORLD_STANDARD_MAX || y > WORLD_STANDARD_MAX;
+    form.querySelector('.world-error')!.textContent = terrainButton.disabled && wide.checked ? terrainLimit : '';
   }
   update();
   form.addEventListener('input', update);
@@ -99,7 +175,17 @@ export function createWorldDialog(): Promise<WorldDocument | null> {
      * @param なし
      * @returns なし
      */
-    () => name.focus(),
+    () => {
+      if (dialog.open) {
+        if (resize) {
+          form.querySelector<HTMLElement>('.dropdown-trigger')?.focus();
+        } else if (initial) {
+          generate.focus();
+        } else {
+          name.focus();
+        }
+      }
+    },
   );
   return new Promise(
     /**
@@ -111,38 +197,62 @@ export function createWorldDialog(): Promise<WorldDocument | null> {
       /**
        * ダイアログを閉じて結果を返す。
        * @param result 作成結果
+       * @param generate 生成画面を使うか
        * @returns なし
        */
-      function finish(result: WorldDocument | null): void {
+      function finish(result: WorldDocument | null, generate = false): void {
         dialog.close();
         dialog.remove();
-        resolve(result);
+        resolve(result ? { world: result, generate } : null);
       }
-      form.addEventListener(
-        'submit',
-        /**
-         * 検証して作成する。
-         * @param event 送信イベント
-         * @returns なし
-         */
-        event => {
-          event.preventDefault();
-          const x = Number(cols.value);
-          const y = Number(rows.value);
-          const km = Number(scale.value);
-          const error = worldCreationError(name.value ?? '', x, y, km, wide.checked);
-          if (error) {
-            form.querySelector('.world-error')!.textContent = error;
-            return;
-          }
-          finish({
+      /**
+       * 検証した設定を選択した操作に渡す。
+       * @param terrain 地形生成を開くか
+       * @returns なし
+       */
+      function submit(terrain: boolean): void {
+        if (!dialog.open || !form.reportValidity()) {
+          return;
+        }
+        const x = Number(cols.value);
+        const y = Number(rows.value);
+        const km = Number(scale.value);
+        const error = worldCreationError(name.value ?? '', x, y, km, wide.checked);
+        if (error || (terrain && terrainButton.disabled)) {
+          form.querySelector('.world-error')!.textContent = error || terrainLimit;
+          return;
+        }
+        finish(
+          {
             name: (name.value ?? '').trim(),
             cols: x,
             rows: y,
             cellKilometers: km as WorldDocument['cellKilometers'],
             wideWorldApproved: wide.checked,
             north: 'top',
-          });
+          },
+          terrain,
+        );
+      }
+      generate.addEventListener(
+        'click',
+        /**
+         * 専用画面で生成する。
+         * @param なし
+         * @returns なし
+         */
+        () => submit(true),
+      );
+      form.addEventListener(
+        'submit',
+        /**
+         * 作成または再生成を確定する。
+         * @param event 送信
+         * @returns なし
+         */
+        event => {
+          event.preventDefault();
+          submit(resize);
         },
       );
       cancel.addEventListener(

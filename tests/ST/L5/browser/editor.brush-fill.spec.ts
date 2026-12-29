@@ -19,7 +19,7 @@ async function fills({ page }: { page: Page }): Promise<void> {
     for (let i = 20; i <= 28; i++) { view.paint[key(i, 20)] = 'forest'; view.paint[key(i, 28)] = 'forest'; view.paint[key(20, i)] = 'forest'; view.paint[key(28, i)] = 'forest'; } view.paint['24,24'] = 'water';
     if (mode === 'floor') { facility.floorplan.entrances = []; facility.floorplan.site = rectangle({ x: 0, y: 0 }, { x: 47, y: 47 }); for (const value of Object.keys(view.paint)) if (value !== '24,24') facility.floorplan.floors[value as `${number},${number}`] = 'wood'; view.paint = {}; }
     await load(page, doc); if (floor) { await selectFacility(page, facility); await enterFloorplan(page); }
-    const forest = page.getByRole('button', { name: mode === 'floor' ? '板張り' : '森林・林', exact: true }); await forest.hover(); await page.mouse.down(); await expect(page.getByRole('menu', { name: 'ブラシの描き方' })).toBeVisible(); await page.mouse.up(); await page.getByRole('menuitemradio', { name: '塗りつぶし' }).click(); await resetStage(page);
+    const forest = page.getByRole('button', { name: mode === 'floor' ? '板張り' : '森林', exact: true }); await forest.hover(); await page.mouse.down(); await expect(page.getByRole('menu', { name: 'ブラシの描き方' })).toBeVisible(); await page.mouse.up(); await page.getByRole('menuitemradio', { name: '塗りつぶし' }).click(); await resetStage(page);
     await clickCell(page, mode === 'terrain' ? 23 : 24, mode === 'terrain' ? 23 : 24); const result = parseMapModel(JSON.stringify(await savedProject(page))), paint = mode === 'floor' ? result.facilities[0].floorplan!.floors : floor ? result.facilities[0].floorplan!.paint : result.paint; expect(Object.keys(paint)).toHaveLength(81); expect(paint['24,24']).toBe(mode === 'floor' ? 'wood' : mode === 'terrain' ? 'water' : 'forest'); expect(paint['23,23']).toBe(mode === 'floor' ? 'wood' : 'forest');
     await clickCell(page, 40, 40); await expect(page.locator('#toast')).toContainText('閉じた範囲'); expect(parseMapModel(JSON.stringify(await savedProject(page)))).toEqual(result);
     await page.getByRole('button', { name: '戻す', exact: true }).click(); expect(parseMapModel(JSON.stringify(await savedProject(page)))).toEqual(doc);
@@ -36,7 +36,7 @@ test('通常とShiftの塗りつぶしはクリック前に内側だけを表示
   }
   await load(page, doc);
   await resetStage(page);
-  const canvas = page.locator('#map-canvas'), forest = page.getByRole('button', { name: '森林・林', exact: true });
+  const canvas = page.locator('#map-canvas'), forest = page.getByRole('button', { name: '森林', exact: true });
   /** 内側の別セルと囲いの外の中心色を読む。@param なし @returns 内外の画素 */
   async function colors(): Promise<number[]> {
     return canvas.evaluate(/** 表示倍率に合わせて画素を取得する。@param node キャンバス @returns 緑成分 */ node => {
@@ -87,7 +87,7 @@ test('直線の始点とペンの未確定パスはShift塗りつぶし後に続
   for (const mode of ['直線', 'ペン曲線']) {
     await load(page, doc);
     await resetStage(page);
-    await page.getByRole('button', { name: '森林・林', exact: true }).press('ArrowDown');
+    await page.getByRole('button', { name: '森林', exact: true }).press('ArrowDown');
     await page.getByRole('menuitemradio', { name: mode, exact: true }).click();
     await page.locator('#brush-size').fill('1');
     await clickCell(page, 3, 4);

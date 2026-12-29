@@ -10,7 +10,7 @@ import { encodeNewWork, WorkPackage } from '../../../src/features/persistence/wo
 import { createPackageZip } from '../../../src/features/persistence/package-zip.ts';
 import { fitDraft, validateDraftImages } from '../../../src/features/draft-images/model.ts';
 
-test('v14.0・v14.1・v15.0の下書き設定は別名・負座標・非表示・倍率上限を保持する', /** 保存往復と不正な読み込みを調べる。@param なし @returns 完了 */ async () => {
+test('v14.0・v14.1・v15.1の下書き設定は別名・負座標・非表示・倍率上限を保持する', /** 保存往復と不正な読み込みを調べる。@param なし @returns 完了 */ async () => {
   const state = worldState({ name:'試験', cols:64, rows:128, north:'top', cellKilometers:2, wideWorldApproved:false });
   const id = crypto.randomUUID(), name = 'あ'.repeat(300);
   const placement = fitDraft({target:'world'},id,state.info,{width:200,height:100});
@@ -36,7 +36,7 @@ test('v14.0・v14.1・v15.0の下書き設定は別名・負座標・非表示�
     files.set('manifest.json',encoder.encode(JSON.stringify(manifest)));
     assert.deepEqual(old.drawingBase().draftImages, data);
     const saved = await WorkPackage.open(await old.encodeWorld(old.drawingBase(), now));
-    assert.deepEqual(saved.format, { formatVersion:15, subsetVersion:0 });
+    assert.deepEqual(saved.format, { formatVersion:15, subsetVersion:1 });
     assert.deepEqual(saved.drawingBase().draftImages, data);
   }
   for (const invalid of [null,{}, {images:[],placements:[]}, {...data, imagePath:'/private'}, {...data,images:[{id,name:' '}]}, {...data,images:[{id,name:name+'1'}]}, {...data,images:[{id,name:'a\nb'}]}, {...data,images:[data.images[0],data.images[0]]}, {...data,placements:[placement,placement]}]) {

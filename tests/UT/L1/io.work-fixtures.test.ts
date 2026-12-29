@@ -116,7 +116,7 @@ test('戸・窓の素材と大型引手・輪取っ手を保存し、両アプ�
   assert.deepEqual((await openForConversion(saved)).fixturePresets, presets);
 });
 
-test('木材32点を戸・窓ともにv15.0で保存して両アプリで復元する',
+test('木材32点を戸・窓ともにv15.1で保存して両アプリで復元する',
   /** 新しい色を別項目にせず、素材IDだけで復元できることを確認する。@param なし @returns 完了 */
   async () => {
     const work = await WorkPackage.open(await createPackageZip(sampleFiles()));
@@ -138,7 +138,7 @@ test('木材32点を戸・窓ともにv15.0で保存して両アプリで復元�
     assert.deepEqual((await openForConversion(saved)).fixturePresets, presets);
     const files = await reopened.copyFiles();
     const decoder = new TextDecoder();
-    assert.deepEqual(JSON.parse(decoder.decode(files.get('manifest.json'))).fileInfo.format,{formatVersion:15,subsetVersion:0});
+    assert.deepEqual(JSON.parse(decoder.decode(files.get('manifest.json'))).fileInfo.format,{formatVersion:15,subsetVersion:1});
     const stored = JSON.parse(decoder.decode(files.get('fixture-presets.json')));
     for (const preset of [...stored.doors,...stored.windows]) {
       assert.deepEqual(Object.keys(preset.configuration.segments[0]).sort(),['heightCm','materialId']);

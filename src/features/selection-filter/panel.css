@@ -22,7 +22,7 @@
 .filter-checks section {
   display: grid;
   grid-template-columns: repeat(2,minmax(0,1fr));
-  gap: 10px 8px;
+  gap: 8px;
   padding-left: 14px;
 }
 .filter-checks section + section { margin-top: 17px; }

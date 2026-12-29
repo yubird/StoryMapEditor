@@ -8,7 +8,7 @@ import { test, expect, type Page } from '@playwright/test';
 async function overviewCache({ page }: { page: Page }): Promise<void> {
   await page.goto('/');
   const result = await page.evaluate(checkRendering);
-  expect(result.reused).toBe(1); expect(result.changed).toEqual([226, 239, 217]);
+  expect(result.reused).toBe(1); expect(result.changed).toEqual([145, 197, 143]);
   expect(result.before).toEqual([180, 198, 231]); expect(result.restored).toEqual(result.before);
   expect(result.assetChanged).toBeGreaterThan(1); expect(result.exportDraws).toBeGreaterThan(1);
   /** 実際のCanvasで再利用と編集無効化を検証する。@param なし @returns 色と描画回数 */

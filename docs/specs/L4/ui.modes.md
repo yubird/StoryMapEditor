@@ -21,11 +21,12 @@
 | 操作 | 計測 | ○ | ○ | ○ | [計測](../L5/editor.floorplan-editing.md#計測) |
 | 操作 | ポインティング | ○ | ○ | ○ | [ポインティング](../L5/editor.floorplan-editing.md#ポインティング) |
 | 操作 | カット | ― | ― | ○ | [壁・部屋](../L5/editor.floorplan-editing.md#壁部屋) |
-| 地形 | 水域 | ○ | ○ | 1階 | [地形ブラシ](../L5/editor.terrain.md) |
-| 地形 | 森林・林 | ○ | ○ | 1階 | [地形ブラシ](../L5/editor.terrain.md) |
-| 地形 | 山 | ○ | ○ | ― | [地形ブラシ](../L5/editor.terrain.md) |
 | 地形 | 土 | ○ | ○ | 1階 | [地形ブラシ](../L5/editor.terrain.md) |
 | 地形 | 砂利 | ○ | ○ | 1階 | [地形ブラシ](../L5/editor.terrain.md) |
+| 地形 | 水域 | ○ | ○ | 1階 | [地形ブラシ](../L5/editor.terrain.md) |
+| 地形 | 草 | ○ | ○ | 1階 | [地形ブラシ](../L5/editor.terrain.md) |
+| 地形 | 森林 | ○ | ○ | 1階 | [地形ブラシ](../L5/editor.terrain.md) |
+| 地形 | 山 | ○ | ○ | ― | [地形ブラシ](../L5/editor.terrain.md) |
 | 地形 | 石垣 | ― | ○ | 1階 | [地形ブラシ](../L5/editor.terrain.md) |
 | 通行 | 街道 | ― | ○ | 1階 | [道路ブラシ](../L5/editor.terrain.md#道路ブラシ) |
 | 通行 | その他の道 | ― | ○ | 1階 | [道路ブラシ](../L5/editor.terrain.md#道路ブラシ) |

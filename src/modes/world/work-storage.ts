@@ -4,17 +4,18 @@
  * @see [作業領域](../../../docs/specs/L2/io.workspace.md)
  * @see [地域と間取りの入場制限](../../../docs/specs/L4/ui.region-entry.md)
  * @see [共有色の使用箇所](../../../docs/specs/L5/editor.brush-fill-and-palettes.md)
+ * @see [ワールド地形生成](../../../docs/specs/L5/editor.world-terrain.md)
  */
 import { saveRailRoutes, readRailRoutes, type SavedRailRoute } from '../../features/routing/rail-persistence.ts';
 import { draftJSON } from '../../features/persistence/serialization.ts';
-import { cloneDrawing } from '../../models/tile-layer.ts';
+import { cloneDrawing, pixelView, tileLayer } from '../../models/tile-layer.ts';
 import { walking } from '../../features/routing/network.ts';
 import { validateRegionHeights } from '../../features/floorplan/persistence.ts';
 import type { TravelReference } from '../../features/history/work-history.ts';
 import { createDocument } from '../../features/map/document.ts';
 import type { WorldPosition } from '../../features/world/position.ts';
 import { regionThumbnail } from '../../features/world/thumbnail.ts';
-import type { MapDocument } from '../../models/map.ts';
+import { PAINTS, type MapDocument } from '../../models/map.ts';
 import type { PackageStore } from '../../features/persistence/package-store.ts';
 import type { PresetCollection } from '../../features/fixture-presets/model.ts';
 import { defaultPresets } from '../../features/fixture-presets/model.ts';
@@ -29,7 +30,10 @@ import { InputDialog } from '../../components/dialog.ts';
 import { BrushLineTool } from '../../features/brush/line-tool.ts';
 import { WorkHistory, type HistoryDirection, type WorkEdit } from '../../features/history/work-history.ts';
 import { restore } from '../../features/history/history.ts';
-import { type WorldState } from '../../features/world/editing.ts';
+import type { PlannedRegion } from '../../features/world/terrain/plan.ts';
+import { TERRAIN_PALETTE } from '../../features/world/terrain/presets.ts';
+import type { WorldDocument } from '../../features/world/model.ts';
+import { worldState, hasNearbyWorldPoint, type WorldState } from '../../features/world/editing.ts';
 import { encodeNewWork, WorkPackage, type WorkRegionUpdate } from '../../features/persistence/work-package.ts';
 import {
   readRegionFloorplan,
@@ -43,6 +47,44 @@ import { WorkSession } from '../../features/persistence/work-session.ts';
 import { PreparedWork } from '../../features/persistence/prepared-work.ts';
 import { WorldRegionValidation } from './region-validation.ts';
 import { download, ProjectSave } from '../../features/persistence/files.ts';
+
+// 一時比較用の番号。保存ファイルのパレット順には依存しない。
+const snapshotMaterials = Object.keys(PAINTS);
+
+/**
+ * 未保存判定でタイルの分割やUndo後に残る未使用色を無視し、行ごとにセルの素材を比較する。
+ * @param state 現在のワールド
+ * @returns 削除確認と未保存判定に使う比較値
+ */
+function worldSnapshot(state: WorldState): string {
+  const layer = tileLayer(state.drawing.paint);
+  if (!layer) {
+    return JSON.stringify(state);
+  }
+  const rows: Uint8Array[] = [];
+  layer.visit(
+    /**
+     * 地形がある行だけ記録する。未設定のセルは0とする。
+     * @param x 列
+     * @param y 行
+     * @param id 素材
+     * @returns なし
+     */
+    (x, y, id) => {
+      const row = (rows[y] ??= new Uint8Array(state.info.cols));
+      row[x] = snapshotMaterials.indexOf(id) + 1;
+    },
+  );
+  const paint = rows.map(
+    /**
+     * 1行を比較用の文字列にする。
+     * @param row その行の素材番号
+     * @returns 比較値
+     */
+    row => btoa(String.fromCharCode(...row)),
+  );
+  return JSON.stringify({ ...state, drawing: { ...state.drawing, paint } });
+}
 
 export type SaveProgress = (target: ProjectSave, save: (target: ProjectSave) => Promise<boolean>) => Promise<boolean>;
 
@@ -88,14 +130,18 @@ export class WorldWorkStorage {
    * 作品の保存元と画面の状態を受け取る。
    * @param host 画面との接続
    * @param source 初期の作品
+   * @param saved 読取元が保存済みの作品か
    * @returns なし
    */
   constructor(
     private readonly host: WorldStorageHost,
     public source?: WorkPackage,
+    saved = !!source,
   ) {
     if (source) {
-      this.savedSnapshot = JSON.stringify(host.state);
+      if (saved) {
+        this.savedSnapshot = worldSnapshot(host.state);
+      }
       for (const region of source.regions) {
         this.regionArchive.set(region.id, source);
       }
@@ -1050,7 +1096,7 @@ export class WorldWorkStorage {
     }
     this.source = source;
     this.draftPresets = undefined;
-    this.savedSnapshot = JSON.stringify(this.host.state);
+    this.savedSnapshot = worldSnapshot(this.host.state);
     this.host.notify('作品を保存しました。');
     return true;
   }
@@ -1068,7 +1114,7 @@ export class WorldWorkStorage {
     }
     this.host.state.commentData = structuredClone(source.commentData);
     if (regionId) {
-      this.host.state.scenarioLayers = source.drawingBase().scenarioLayers;
+      this.host.state.scenarioLayers = source.drawingBase(true).scenarioLayers;
     }
     this.source = source;
     this.acceptDrafts(source);
@@ -1086,7 +1132,7 @@ export class WorldWorkStorage {
         delete region.name;
       }
     }
-    this.savedSnapshot = JSON.stringify(this.host.state);
+    this.savedSnapshot = worldSnapshot(this.host.state);
     this.host.workHistory?.markSaved();
     return true;
   }
@@ -1250,7 +1296,7 @@ export class WorldWorkStorage {
       (!!this.draftPresets ||
         this.hasRegionDrafts() ||
         this.savedSnapshot === null ||
-        this.savedSnapshot !== JSON.stringify(this.host.state))
+        this.savedSnapshot !== worldSnapshot(this.host.state))
     );
   }
 
@@ -1280,4 +1326,63 @@ export class WorldWorkStorage {
     }
     return false;
   }
+}
+
+/**
+ * 生成画面の地形と空白地域を一括検証する。作業領域と履歴は切り替えまで変更しない。
+ * @param info 新規作成の設定
+ * @param cells 行優先の素材番号
+ * @param regions 配置済みの地域
+ * @param signal 確定の取消
+ * @returns 検証済みの編集状態と地域の読取元
+ */
+export async function prepareTerrainWork(
+  info: WorldDocument,
+  cells: Uint8Array,
+  regions: readonly PlannedRegion[],
+  signal: AbortSignal,
+): Promise<{ world: WorldState; source: WorkPackage }> {
+  const state = worldState(info);
+  const timestamp = new Date().toISOString();
+  // 地域を追加する場合は最後の一括書き出しで地形も反映する。
+  const base = regions.length ? await WorkPackage.open(await encodeNewWork(state, timestamp)) : undefined;
+  signal.throwIfAborted();
+  state.drawing.paint = pixelView({
+    tiles: [{ x: 0, y: 0, width: info.cols, height: info.rows, pixels: cells }],
+    palette: [...TERRAIN_PALETTE],
+  }) as WorldState['drawing']['paint'];
+  for (const { x, y } of regions) {
+    const point = {
+      id: crypto.randomUUID(),
+      position: { X: Math.floor(x), Y: Math.floor(y), SX: 0, SY: 0, anchor: 'center' as const },
+    };
+    if (hasNearbyWorldPoint(state, point)) {
+      throw new Error('地域の間隔が不足しています。');
+    }
+    state.regions.push(point);
+  }
+  /**
+   * 大きな空白図面を同時に保持せず、配置順に組み立てる。
+   * @param initial 地域追加前の作品
+   * @returns 地域の図面とサムネイル
+   */
+  async function* updates(initial: WorkPackage): AsyncGenerator<WorkRegionUpdate> {
+    const palettes = await initial.sharedPalettes();
+    for (const [i, region] of regions.entries()) {
+      signal.throwIfAborted();
+      const doc = createDocument(region.cols, region.rows);
+      doc.name = region.name;
+      doc.palettes = palettes;
+      const thumbnail = await regionThumbnail(doc);
+      signal.throwIfAborted();
+      yield { id: state.regions[i].id, doc, ids: new Map(), sources: new Map(), thumbnail };
+    }
+  }
+  const blob = base
+    ? await base.encodeRegions(updates(base), timestamp, new Set(), state)
+    : await encodeNewWork(state, timestamp);
+  signal.throwIfAborted();
+  const source = await WorkPackage.open(blob);
+  signal.throwIfAborted();
+  return { world: source.drawingBase(true), source };
 }
