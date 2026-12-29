@@ -4,6 +4,7 @@
 
 | 進行中の計画・概要 | 計画・進捗 | 対応する現行仕様 |
 | --- | --- | --- |
+| ワールドの地形生成、空白地域の配置と仮ルートでの計測を検討（#43・#42） | [調査と試作](work_20261229_terrain-generator/README.md) | [地形](../specs/L5/editor.terrain.md)・[地域](../specs/L5/editor.region.md)・[ワールド](../specs/L5/editor.world.md)・[ルート](../specs/L5/editor.route-search.md) |
 
 リリースはパッチも含めて版ごとに、独立した計画は作業ごとに着手時に登録する。`main` にマージしたら完了欄に移す。[計画と作業フォルダの運用](../specs/application-version.md#文書の役割と保存形式との区別)
 
@@ -79,3 +80,5 @@
 - [#30 地域のルート探索をさらに高速化し、経由地が多い場合のMCPタイムアウトを減らせるか検討する](https://github.com/yubird/StoryMapEditor/issues/30)
 - [#40 軌道ルート探索で乗降駅・利用路線・継続乗車を任意指定できるようにする案を検討する](https://github.com/yubird/StoryMapEditor/issues/40)
 - [#41 MCPの地域ルート探索結果に移動手段の優先補正条件を含める](https://github.com/yubird/StoryMapEditor/issues/41)
+- [#42 地形ブラシに草を追加](https://github.com/yubird/StoryMapEditor/issues/42)
+- [#43 新規作成時にワールドの地形を生成し、地域の配置と仮ルートで距離感を確認できるようにする](https://github.com/yubird/StoryMapEditor/issues/43)
