@@ -63,6 +63,13 @@
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `showWorld` | ワールド画面に地域入場と共通操作の呼出先を渡す | [view.ts](../../../src/modes/world/view.ts) |
+| 実装 | `LANDFORMS / COVERS / TERRAIN_PALETTE` | 地形の骨格、素材の配分、生成用のセル値を定義する | [presets.ts](../../../src/features/world/terrain/presets.ts) |
+| 実装 | `sampleShape / hills` | シードに従って骨格を抽選し、海岸線に凹凸を加える | [shape.ts](../../../src/features/world/terrain/shape.ts)・[noise.ts](../../../src/features/world/terrain/noise.ts) |
+| 実装 | `generateOutline` | 変形後の陸と水域の面積と接続を検査する | [outline.ts](../../../src/features/world/terrain/outline.ts) |
+| 実装 | `createRelief / drainage` | 標高と集水量から植生に使う水分を求める | [relief.ts](../../../src/features/world/terrain/relief.ts) |
+| 実装 | `TerrainGenerator.generate` | 輪郭と起伏を再利用し、指定した素材でセル列を生成する | [generator.ts](../../../src/features/world/terrain/generator.ts) |
+| テスト | 12地形の面積と外周への接続を最小寸法と縦長・横長で守る | 最終的な輪郭の面積と連結した領域の数を調べる | [model.world-terrain.test.ts](../../../tests/UT/L3/model.world-terrain.test.ts) |
+| テスト | 湿潤度と素材の変更では山と水域を保ち、平地の配分だけを変える | 山と水域の位置と、平地で多く使われる素材を確認する | [model.world-terrain.test.ts](../../../tests/UT/L3/model.world-terrain.test.ts) |
 | 実装 | `WorldEditor.addRegion / loadRegionSummary` | 作成の入力を受け、選択と概要・サムネイルの表示を更新する | [editor.ts](../../../src/modes/world/editor.ts) |
 | 実装 | `WorldWorkStorage.addRegion / worldBeforeDrafts / regionPreview` | 地域追加と保存の土台を組み立て、概要とサムネイルを同じ保存元から取得する | [work-storage.ts](../../../src/modes/world/work-storage.ts) |
 | テスト | ワールドのブラシ・履歴・計測・名称範囲と拡張の座標追従 | ドラッグの始点と終点の色が1回のUndo／Redoで戻り、再適用されることを確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |
