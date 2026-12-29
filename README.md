@@ -12,11 +12,12 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 
 ## ダウンロードと保存形式
 
-**[StoryMapEditor 1.11.0 をダウンロード](https://github.com/yubird/StoryMapEditor/releases/tag/v1.11.0)**（Apple Silicon搭載のMac向け）　[インストールと初回起動](#インストールと初回起動)
+**[StoryMapEditor 1.11.1 をダウンロード](https://github.com/yubird/StoryMapEditor/releases/tag/v1.11.1)**（Apple Silicon搭載のMac向け）　[インストールと初回起動](#インストールと初回起動)
 
 <details>
 <summary>過去のバージョンをダウンロード</summary>
 
+- [1.11.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.11.0)
 - [1.10.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.10.1)
 - [1.9.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.9.0)
 - [1.8.2](https://github.com/yubird/StoryMapEditor/releases/tag/v1.8.2)　[1.8.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.8.0)
@@ -88,10 +89,10 @@ v14.1以前からv15.0以降への変換では、地域の線路の接続点と�
 
 ### インストールと初回起動
 
-GitHub Releasesで同じ版の `.dmg` と `.dmg.sha256` を同じフォルダに保存してください。ターミナルでそのフォルダに移動し、次のコマンドで照合できます。例は1.11.0です。
+GitHub Releasesで同じ版の `.dmg` と `.dmg.sha256` を同じフォルダに保存してください。ターミナルでそのフォルダに移動し、次のコマンドで照合できます。例は1.11.1です。
 
 ```sh
-shasum -a 256 -c StoryMapEditor-1.11.0-arm64.dmg.sha256
+shasum -a 256 -c StoryMapEditor-1.11.1-arm64.dmg.sha256
 ```
 
 `OK` と表示されたらDMGを開き、StoryMapEditorを「アプリケーション」フォルダにドラッグします。作品の変換や修復を行う場合は、同じDMGからStoryMapConverterもコピーしてください。照合に失敗した場合は開かず、入手元とファイルを確認してください。
