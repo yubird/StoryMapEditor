@@ -1,6 +1,6 @@
 /**
  * @file 地形の抽選と起伏に使う滑らかな乱数を座標とシードから再現する。
- * @see [ワールド](../../../../docs/specs/L5/editor.world.md)
+ * @see [ワールド地形生成](../../../../docs/specs/L5/editor.world-terrain.md)
  */
 /**
  * 格子の乱数を滑らかにつなぐ。

@@ -109,7 +109,7 @@ StoryMapEditorとStoryMapConverterは、Developer IDによる署名とAppleの�
 
 ### 動作確認済み環境
 
-StoryMapEditor 1.10.1とStoryMapConverter 1.10.1をmacOS 27.2.1、Apple M6、メモリ32GBのMacで確認しました。ほかのApple Silicon搭載Macでの動作や、対応するmacOSの下限は未確認です。
+開発版のStoryMapEditor 1.11.0とStoryMapConverter 1.11.0をmacOS 27.2.1、Apple M6、メモリ32GBのMacで確認しました。ほかのApple Silicon搭載Macでの動作や、対応するmacOSの下限は未確認です。
 
 ### 作品の切り替えと上書き保護
 

@@ -1,6 +1,6 @@
 /**
  * @file 海岸の変形後に面積と接続を調べ、選択した地形の条件を満たす輪郭を確定する。
- * @see [ワールド](../../../../docs/specs/L5/editor.world.md)
+ * @see [ワールド地形生成](../../../../docs/specs/L5/editor.world-terrain.md)
  */
 import type { Landform } from './presets.ts';
 import { sampleShape, type Shape } from './shape.ts';

@@ -1,6 +1,6 @@
 /**
  * @file 開発用アプリに同梱した地形生成Workerと、生成中のメニュー操作の扱いを確認する。
- * @see [ワールド](../../../../docs/specs/L5/editor.world.md)
+ * @see [ワールド地形生成](../../../../docs/specs/L5/editor.world-terrain.md)
  */
 import { expect, test, _electron } from '@playwright/test';
 import { clickWorld } from '../../../helpers/world-editor.ts';

@@ -1,6 +1,7 @@
 /**
  * @file ワールドの新規作成と地形生成時の寸法見直しに共通の入力を扱う。
  * @see [ワールド](../../../docs/specs/L5/editor.world.md)
+ * @see [ワールド地形生成](../../../docs/specs/L5/editor.world-terrain.md)
  */
 import { showTerrain, type PrepareTerrain, type TerrainDraft } from './terrain/screen.ts';
 import { themedButton } from '../../components/themed-button.ts';

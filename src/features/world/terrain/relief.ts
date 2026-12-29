@@ -1,6 +1,6 @@
 /**
  * @file 海岸からの距離と起伏から流出先と集水量を決め、植生に使う水分を計算する。
- * @see [ワールド](../../../../docs/specs/L5/editor.world.md)
+ * @see [ワールド地形生成](../../../../docs/specs/L5/editor.world-terrain.md)
  */
 import { hills } from './noise.ts';
 import { MATERIAL } from './presets.ts';

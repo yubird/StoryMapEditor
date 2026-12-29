@@ -1,6 +1,6 @@
 /**
  * @file 同じ入力から同じワールド地形を生成し、変更した設定に関係する部分だけを再計算する。
- * @see [ワールド](../../../../docs/specs/L5/editor.world.md)
+ * @see [ワールド地形生成](../../../../docs/specs/L5/editor.world-terrain.md)
  */
 import { worldCreationError, type WorldDocument } from '../model.ts';
 import { generateOutline } from './outline.ts';

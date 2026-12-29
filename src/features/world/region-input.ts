@@ -1,6 +1,7 @@
 /**
  * @file 通常編集と地形生成画面で地域の名称と寸法を入力する。
  * @see [ワールド](../../../docs/specs/L5/editor.world.md)
+ * @see [ワールド地形生成](../../../docs/specs/L5/editor.world-terrain.md)
  */
 import type { InputDialog } from '../../components/dialog.ts';
 import { MAP_CELL_METERS, MAP_INITIAL_SIZE, MAP_MAX_SIZE, MAP_MIN_SIZE } from '../../modes/region/config.ts';

@@ -1,6 +1,6 @@
 /**
  * @file ワールド地形の輪郭、集水と山岳・植生の独立した調整を確認する。
- * @see [ワールド](../../../docs/specs/L5/editor.world.md)
+ * @see [ワールド地形生成](../../../docs/specs/L5/editor.world-terrain.md)
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

@@ -1,6 +1,6 @@
 /**
  * @file 正規化した座標で陸と海の骨格を抽選し、海岸線の細かな凹凸を加える。
- * @see [ワールド](../../../../docs/specs/L5/editor.world.md)
+ * @see [ワールド地形生成](../../../../docs/specs/L5/editor.world-terrain.md)
  */
 import { noise, hills } from './noise.ts';
 import type { Landform } from './presets.ts';

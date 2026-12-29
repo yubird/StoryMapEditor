@@ -1,6 +1,6 @@
 /**
  * @file 地形生成プレビューで地域と仮ルートを操作し、右ペインの計測結果と同期する。
- * @see [ワールド](../../../../docs/specs/L5/editor.world.md)
+ * @see [ワールド地形生成](../../../../docs/specs/L5/editor.world-terrain.md)
  */
 import { InputDialog } from '../../../components/dialog.ts';
 import { pressButton, themedButton } from '../../../components/themed-button.ts';

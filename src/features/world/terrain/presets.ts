@@ -1,6 +1,6 @@
 /**
  * @file ワールドの輪郭と陸地の塗り方を独立して定義する。
- * @see [ワールド](../../../../docs/specs/L5/editor.world.md)
+ * @see [ワールド地形生成](../../../../docs/specs/L5/editor.world-terrain.md)
  */
 import { PAINTS, type Paint } from '../../../models/map.ts';
 

@@ -4,6 +4,7 @@
  * @see [作業領域](../../../docs/specs/L2/io.workspace.md)
  * @see [地域と間取りの入場制限](../../../docs/specs/L4/ui.region-entry.md)
  * @see [共有色の使用箇所](../../../docs/specs/L5/editor.brush-fill-and-palettes.md)
+ * @see [ワールド地形生成](../../../docs/specs/L5/editor.world-terrain.md)
  */
 import { saveRailRoutes, readRailRoutes, type SavedRailRoute } from '../../features/routing/rail-persistence.ts';
 import { draftJSON } from '../../features/persistence/serialization.ts';

@@ -1,6 +1,6 @@
 /**
  * @file 新規作成中だけ地形の入力値と表示中の候補を保持し、手動での再生成を制御する。
- * @see [ワールド](../../../../docs/specs/L5/editor.world.md)
+ * @see [ワールド地形生成](../../../../docs/specs/L5/editor.world-terrain.md)
  */
 import { themedButton } from '../../../components/themed-button.ts';
 import { mountDropdown } from '../../../components/themed-dropdown.ts';

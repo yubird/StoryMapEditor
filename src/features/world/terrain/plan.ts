@@ -1,6 +1,6 @@
 /**
  * @file 地形候補上の空白地域と、地域を端点として参照する計測専用の折れ線を管理する。
- * @see [ワールド](../../../../docs/specs/L5/editor.world.md)
+ * @see [ワールド地形生成](../../../../docs/specs/L5/editor.world-terrain.md)
  */
 import type { Cell } from '../../../models/map.ts';
 import { lengthOf } from '../../routing/network.ts';

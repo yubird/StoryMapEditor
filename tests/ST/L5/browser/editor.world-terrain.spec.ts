@@ -1,6 +1,6 @@
 /**
  * @file ワールドの地形生成専用画面で候補の保持、再生成、操作ロックと取消を確認する。
- * @see [ワールド](../../../../docs/specs/L5/editor.world.md)
+ * @see [ワールド地形生成](../../../../docs/specs/L5/editor.world-terrain.md)
  */
 import { readFile } from 'node:fs/promises';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';

@@ -1,6 +1,6 @@
 /**
  * @file 地形の計算と表示色への変換を画面の外で行う。
- * @see [ワールド](../../../../docs/specs/L5/editor.world.md)
+ * @see [ワールド地形生成](../../../../docs/specs/L5/editor.world-terrain.md)
  */
 /// <reference lib="webworker" />
 import type { WorldDocument } from '../model.ts';

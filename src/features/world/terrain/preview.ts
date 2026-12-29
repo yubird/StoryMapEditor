@@ -1,6 +1,6 @@
 /**
  * @file 生成したワールドをセル単位で描画し、移動・倍率変更と全体表示を扱う。
- * @see [ワールド](../../../../docs/specs/L5/editor.world.md)
+ * @see [ワールド地形生成](../../../../docs/specs/L5/editor.world-terrain.md)
  */
 import { bindZoomInput, displayZoom, type WaNumberInput } from '../../../components/themed-input.ts';
 import { labelZoomControls } from '../../../components/tool-icons.ts';
