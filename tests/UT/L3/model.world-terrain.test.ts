@@ -198,6 +198,32 @@ test('大陸と島々では沖の島が図面の四辺まで自然に続く', /*
   }
 });
 
+test('内海・大湖・半島・大陸と半島の岸が外周に沿って長い直線で切れない', /** 固定幅で切れていた岸とその周辺を調べる。@param なし @returns なし */ () => {
+  for (const [id, seed, n] of [
+    ['inlet', 24, 360],
+    ['inlet', 61, 128],
+    ['lake', 191, 128],
+    ['peninsula', 35, 128],
+    ['cape', 202, 128],
+  ] as const) {
+    const cells = generateOutline(n, n, LANDFORMS[id], seed);
+    // 再抽選による向きの変化も考慮し、四辺から10%以内の縦横の岸を調べる。
+    let longest = 0;
+    for (const [start, along, inward] of [[0, 1, n], [n * (n - 1), 1, -n], [0, n, 1], [n - 1, n, -1]]) {
+      for (let depth = 1; depth <= n * 0.1; depth++) {
+        let run = 0;
+        for (let i = 0; i < n; i++) {
+          const p = start + depth * inward + i * along;
+          run = cells[p] !== cells[p - inward] ? run + 1 : 0;
+          longest = Math.max(longest, run);
+        }
+      }
+    }
+    // 旧版では最短でも128セル中12セル、内海の下岸は360セル中107セルが連続した。
+    assert.ok(longest < n * 0.09, `${id} seed=${seed} 最長${longest}セル`);
+  }
+});
+
 test('地形定義ごとに抽選し、条件を満たせないときは生成を中止する', /** 既存定義への影響を確認する。@param なし @returns なし */ () => {
   const original = generateOutline(64, 64, LANDFORMS.single, 42);
   const extra = { ...LANDFORMS.single, title: '追加の島', salt: 123 };

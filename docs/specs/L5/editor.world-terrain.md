@@ -42,6 +42,8 @@
 | 海峡 | 水路が向かい合う二辺を結ぶ。両側の陸はそれぞれ図面の14%以上。 |
 | 地峡 | 海峡の海陸を反転し、陸が向かい合う二辺を結ぶ。両側の水域はそれぞれ図面の14%以上。 |
 
+大湖と内海の奥は外周に近づくほど水域を絞り、内海の外海側は海を広げる。半島と大陸の岬は付け根を保ち、ほかの三辺に近づくほど岬を絞る。いずれも補正量を距離に応じて二次的に変え、外周から一定幅の位置で岸を切り取らない。セルの並びで生じる直線は許容する。変形後に上表の条件を満たさない候補は再抽選する。
+
 ### 雛形を追加するとき
 
 既存の骨格で表現できる場合は、安定したキー、表示名、既存と重ならない `salt`、系統とその条件を定義する。配列の順番は乱数に使わない。新しい骨格が必要なら `Pattern`、[骨格の生成](../../../src/features/world/terrain/shape.ts)、[成立判定](../../../src/features/world/terrain/outline.ts)を一緒に追加する。最小寸法・縦長・横長で面積や外周への接続を検証し、既存の定義で同じ輪郭を再現できることも確認する。
@@ -120,7 +122,7 @@
 | 実装 | `TerrainPreview.show` | プレビュー画像と凡例を入れ替え、移動・倍率変更と全体表示を扱う | [preview.ts](../../../src/features/world/terrain/preview.ts) |
 | 実装 | `self.onmessage` | 地形と画像を生成し、使用した素材の情報と一緒に画面に返す | [terrain.worker.ts](../../../src/features/world/terrain/terrain.worker.ts) |
 | 実装 | `LANDFORMS / COVERS / TERRAIN_PALETTE` | 地形の骨格、素材の配分、生成用のセル値を定義する | [presets.ts](../../../src/features/world/terrain/presets.ts) |
-| 実装 | `sampleShape / hills` | シードに従って骨格を抽選し、海岸線に凹凸を加える | [shape.ts](../../../src/features/world/terrain/shape.ts)・[noise.ts](../../../src/features/world/terrain/noise.ts) |
+| 実装 | `sampleShape / rimOffset / hills` | シードに従って骨格を抽選し、海岸線の凹凸と外周付近の補正を適用する | [shape.ts](../../../src/features/world/terrain/shape.ts)・[noise.ts](../../../src/features/world/terrain/noise.ts) |
 | 実装 | `generateOutline` | 変形後の陸と水域の面積と接続を検査する | [outline.ts](../../../src/features/world/terrain/outline.ts) |
 | 実装 | `createRelief / elevation / drainage / moisture` | 岸の起伏、8方向の流出と合流を計算し、地形に沿って水分を広げる | [relief.ts](../../../src/features/world/terrain/relief.ts) |
 | 実装 | `TerrainGenerator.generate` | 輪郭と起伏を再利用し、指定した素材でセル列を生成する | [generator.ts](../../../src/features/world/terrain/generator.ts) |
@@ -141,6 +143,7 @@
 | テスト | 地域配置後は各再生成の前に警告し、取消や失敗で残した配置と計測を成功時だけ消す | 再生成の確認、取消、失敗と成功を照合する | [editor.world-terrain.spec.ts](../../../tests/ST/L5/browser/editor.world-terrain.spec.ts) |
 | テスト | 12地形の面積と外周への接続を最小寸法と縦長・横長で守る | 最終的な輪郭の面積と連結した領域の数を調べる | [model.world-terrain.test.ts](../../../tests/UT/L3/model.world-terrain.test.ts) |
 | テスト | 大陸と島々では沖の島が図面の四辺まで自然に続く | 方向別の再現例で、大陸から離れた島が外周まで続くことを確認する | [model.world-terrain.test.ts](../../../tests/UT/L3/model.world-terrain.test.ts) |
+| テスト | 内海・大湖・半島・大陸と半島の岸が外周に沿って長い直線で切れない | 再現例5件で四辺付近の岸の最長直線を測る | [model.world-terrain.test.ts](../../../tests/UT/L3/model.world-terrain.test.ts) |
 | テスト | 地形定義ごとに抽選し、条件を満たせないときは生成を中止する | 別の定義を追加しても元の輪郭を再現できることと、面積条件を満たせない場合の失敗を確認する | [model.world-terrain.test.ts](../../../tests/UT/L3/model.world-terrain.test.ts) |
 | テスト | 陸の水は隣接セルを通って岸か外周に全量流出する | 川筋の循環、行またぎと水域への混入を検出する | [model.world-terrain.test.ts](../../../tests/UT/L3/model.world-terrain.test.ts) |
 | テスト | 水は斜めの距離も考慮し、最も勾配の急な下流へ合流する | 斜めが最も低い場合と最も急な場合を分ける | [model.world-terrain.test.ts](../../../tests/UT/L3/model.world-terrain.test.ts) |
