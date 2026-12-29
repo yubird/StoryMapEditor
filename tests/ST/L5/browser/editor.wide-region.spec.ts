@@ -53,7 +53,7 @@ async function broadPaint({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '水域', exact: true }).click(); await page.locator('#map-canvas').click({ position: { x: 36, y: 36 } });
   /** 原点の描画色を読む。@param なし @returns RGB */
   function originColor(): number[] { const canvas = document.querySelector<HTMLCanvasElement>('#map-canvas')!, ratio = canvas.width / canvas.clientWidth; return Array.from(canvas.getContext('2d')!.getImageData(36 * ratio, 36 * ratio, 1, 1).data).slice(0, 3); }
-  expect(await page.evaluate(originColor)).toEqual([180, 198, 231]); await page.getByRole('button', { name: '戻す', exact: true }).click(); expect(await page.evaluate(originColor)).toEqual([226, 239, 217]);
+  expect(await page.evaluate(originColor)).toEqual([180, 198, 231]); await page.getByRole('button', { name: '戻す', exact: true }).click(); expect(await page.evaluate(originColor)).toEqual([145, 197, 143]);
   await page.getByRole('button', { name: 'やり直す', exact: true }).click(); await expect.poll(/** 再描画完了後の画素を確認する。@param なし @returns RGB */ async () => page.evaluate(originColor)).toEqual([180, 198, 231]);
   await page.getByRole('button', { name: '全体表示', exact: true }).click(); await page.getByRole('button', { name: '拡大', exact: true }).click(); await page.getByRole('button', { name: '縮小', exact: true }).click();
   await page.screenshot({ path: pngPath('region-wide-paint.png') });

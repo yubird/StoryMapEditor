@@ -4,8 +4,8 @@
  */
 import { worldCreationError, type WorldDocument } from '../model.ts';
 import { generateOutline } from './outline.ts';
-import { COVERS, LANDFORMS, MATERIAL, type TerrainSettings } from './presets.ts';
-import { createRelief } from './relief.ts';
+import { COVERS, DEFAULT_HUMIDITY, LANDFORMS, MATERIAL, type TerrainSettings } from './presets.ts';
+import { createRelief, MOISTURE_SCALE } from './relief.ts';
 
 type Relief = ReturnType<typeof createRelief>;
 type Vegetation = NonNullable<(typeof COVERS)[keyof typeof COVERS]['vegetation']>;
@@ -62,6 +62,22 @@ function mountainBoundary(sorted: Float32Array, mountains: number) {
 }
 
 /**
+ * 初期値を境に、素材ごとの乾燥側・湿潤側の範囲へそれぞれ線形に割り当てる。
+ * @param humidity スライダーの値
+ * @param range 湿潤度0と100で使う水分
+ * @returns 地形補正と同じ単位の水分
+ */
+function baseMoisture(humidity: number, range: readonly [number, number]): number {
+  const [low, high] = range;
+  const center = DEFAULT_HUMIDITY;
+  const value =
+    humidity < center
+      ? low + ((center - low) * humidity) / center
+      : center + ((high - center) * (humidity - center)) / (100 - center);
+  return Math.round(value * MOISTURE_SCALE);
+}
+
+/**
  * 地形の素材を決める。川筋そのものは水域として描かない。
  * @param land 陸地の位置
  * @param relief 起伏と水分
@@ -72,6 +88,9 @@ function mountainBoundary(sorted: Float32Array, mountains: number) {
 function paint(land: Uint8Array, relief: Relief, settings: TerrainSettings, vegetation: Vegetation): Uint8Array {
   const { height, sorted, dry, bias } = relief;
   const boundary = mountainBoundary(sorted, settings.mountains);
+  const base = baseMoisture(settings.humidity, vegetation.moistureRange);
+  const forest = vegetation.forest * MOISTURE_SCALE - base;
+  const grass = vegetation.grass * MOISTURE_SCALE - base;
   const cells = new Uint8Array(land.length);
   for (let p = 0; p < land.length; p++) {
     if (!land[p]) {
@@ -86,10 +105,9 @@ function paint(land: Uint8Array, relief: Relief, settings: TerrainSettings, vege
       cells[p] = MATERIAL.mountain;
       continue;
     }
-    const moisture = settings.humidity + bias[p];
-    if (moisture >= vegetation.forest) {
+    if (bias[p] >= forest) {
       cells[p] = MATERIAL.forest;
-    } else if (moisture >= vegetation.grass) {
+    } else if (bias[p] >= grass) {
       cells[p] = MATERIAL.grass;
     } else if (dry[p] === MATERIAL.earth && h > vegetation.gravelAbove) {
       cells[p] = MATERIAL.gravel;

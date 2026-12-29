@@ -712,6 +712,14 @@ async function inspectEditor(): Promise<void> {
       const allLayers=(await call('render_map',{renderId:beforePaint.renderId,includeGrid:true,includeComments:true,includeLights:true})).structuredContent;
       expect(allLayers.hiddenLayers).toEqual([]);
       expect((await call('get_map_legend',{renderId:allLayers.renderId})).structuredContent.hiddenLayers).toEqual([]);
+      for (const [brush,name,color] of [['forest','森林','#91c58f'],['mountain','山','#768ca1']]) {
+        await page.getByRole('button',{name,exact:true}).click();
+        await page.locator('#brush-size').fill('1');
+        await page.locator('#map-canvas').click({position:await canvasPoint(page,authoredPoint)});
+        const legend=(await call('get_map_legend',probePaint)).structuredContent;
+        expect(legend.entries).toContainEqual(expect.objectContaining({brush,name,color}));
+        await page.locator('#undo').click();
+      }
       await page.getByRole('button',{name:'草',exact:true}).click();
       await page.locator('#brush-size').fill('1');
       await page.locator('#map-canvas').click({position:await canvasPoint(page,authoredPoint)});

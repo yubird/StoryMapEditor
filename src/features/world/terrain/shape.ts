@@ -279,11 +279,13 @@ export function sampleShape(cols: number, rows: number, recipe: Landform, worldS
         const dy = 0.49 * (v - y) - 0.37 * jitter;
         cells[i] = Number(x < edge || (border > 0.025 && onCape(x + dx, y + dy, cape)));
       } else {
-        cells[i] = Number(x < edge || (x > edge + 0.025 && value + jitter > 0 && border > 0.025));
+        // 大陸との海は残し、沖の島は図面の外まで続いてよい。
+        cells[i] = Number(x < edge || (x > edge + 0.025 && value + jitter > 0));
       }
     } else if (recipe.kind === 'islands' || recipe.kind === 'single') {
-      const rim = recipe.kind === 'single' ? Math.max(0, 0.105 - border) ** 2 * 20 : 0;
-      cells[i] = Number(value + jitter > rim && border > 0.019);
+      // 島を囲む海は輪郭を徐々に絞って確保し、外周に届いた候補は連結検査で除く。
+      const rim = Math.max(0, (recipe.kind === 'single' ? 0.105 : 0.07) - border) ** 2 * 20;
+      cells[i] = Number(value + jitter > rim);
     } else if (recipe.kind === 'basin' && basin) {
       const { core, bend, seaEdge, mouth } = basin;
       const d = Math.min(1, Math.max(0, (x - core.x) / (0.88 - core.x)));

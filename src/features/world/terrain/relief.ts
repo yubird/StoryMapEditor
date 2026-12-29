@@ -5,6 +5,9 @@
 import { hills } from './noise.ts';
 import { MATERIAL } from './presets.ts';
 
+// 水分補正は小数第2位まで保持し、スライダー1段分の小さな差を残す。
+export const MOISTURE_SCALE = 100;
+
 /**
  * 横と縦の往復で最も近い海・湖までのマンハッタン距離を求める。
  * @param cols 列数
@@ -222,7 +225,9 @@ export function createRelief(cols: number, land: Uint8Array, seed: number, mount
     const x = p % cols;
     const y = Math.floor(p / cols);
     const woods = Math.fround(hills((8 * (x + 0.5)) / cols, (8 * (y + 0.5)) / rows, seed + 17));
-    bias[p] = Math.round(woods * 13 + 6 - 5 * height[p]) + near[p];
+    // 従来の四捨五入の境界で素材が変わるようにし、境界間の差も残す。
+    const local = woods * 13 + 6 - 5 * height[p];
+    bias[p] = Math.floor((local + 0.5) * MOISTURE_SCALE) + near[p] * MOISTURE_SCALE;
     if (hills((5 * x) / cols, (5 * y) / rows, seed + 102) <= 0.99) {
       dry[p] =
         hills((6 * x) / cols, (6 * y) / rows, seed + 70) + 0.8 * height[p] > 1.66 ? MATERIAL.gravel : MATERIAL.earth;

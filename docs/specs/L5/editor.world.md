@@ -63,12 +63,24 @@
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `showWorld` | ワールド画面に地域入場と共通操作の呼出先を渡す | [view.ts](../../../src/modes/world/view.ts) |
+| 実装 | `createWorldDialog / promptWorld` | 新規作成の操作と、地形生成時の寸法・縮尺の入力を受け付ける | [creation.ts](../../../src/features/world/creation.ts) |
+| 実装 | `showTerrain` | 入力と表示中の候補を管理し、生成・再生成と取消を制御する | [screen.ts](../../../src/features/world/terrain/screen.ts) |
+| 実装 | `TerrainPreview.show` | プレビュー画像と凡例を入れ替え、移動・倍率変更と全体表示を扱う | [preview.ts](../../../src/features/world/terrain/preview.ts) |
+| 実装 | `self.onmessage` | 地形と画像を生成し、使用した素材の情報と一緒に画面に返す | [terrain.worker.ts](../../../src/features/world/terrain/terrain.worker.ts) |
 | 実装 | `LANDFORMS / COVERS / TERRAIN_PALETTE` | 地形の骨格、素材の配分、生成用のセル値を定義する | [presets.ts](../../../src/features/world/terrain/presets.ts) |
 | 実装 | `sampleShape / hills` | シードに従って骨格を抽選し、海岸線に凹凸を加える | [shape.ts](../../../src/features/world/terrain/shape.ts)・[noise.ts](../../../src/features/world/terrain/noise.ts) |
 | 実装 | `generateOutline` | 変形後の陸と水域の面積と接続を検査する | [outline.ts](../../../src/features/world/terrain/outline.ts) |
 | 実装 | `createRelief / drainage` | 標高と集水量から植生に使う水分を求める | [relief.ts](../../../src/features/world/terrain/relief.ts) |
 | 実装 | `TerrainGenerator.generate` | 輪郭と起伏を再利用し、指定した素材でセル列を生成する | [generator.ts](../../../src/features/world/terrain/generator.ts) |
+| テスト | 地形生成は設定を手動で反映し、別の山並みでは未反映の入力と海岸線を保つ | 素材・山岳度・湿潤度と山岳位置を別々に反映し、画像を比較する | [editor.world-terrain.spec.ts](../../../tests/ST/L5/browser/editor.world-terrain.spec.ts) |
+| テスト | 縮尺とセル数を見直し、戻る操作で入力と直前の地形を復元する | 上部の寸法表示と収まり、拡縮と移動、実寸の比較、寸法と未反映の入力の復元を確認する | [editor.world-terrain.spec.ts](../../../tests/ST/L5/browser/editor.world-terrain.spec.ts) |
+| テスト | 生成直後から操作を止め、150ms前後の取消・失敗では直前の候補を維持する | 操作ロック、待機表示と、遅れて届いた結果の破棄を確認する | [editor.world-terrain.spec.ts](../../../tests/ST/L5/browser/editor.world-terrain.spec.ts) |
+| テスト | 既存ワールドから新規作成に進み、初回の生成失敗後に再試行できる | 初回の異常終了と再試行後に入力画面へ戻って新規作成を取り消せることを確認する | [editor.world-terrain.spec.ts](../../../tests/ST/L5/browser/editor.world-terrain.spec.ts) |
+| テスト | パッケージ版で地形を生成し、メニューからの新規作成の割り込みを防ぐ | 出力アプリでの生成と作品メニューの扱いを確認する | [editor.world-terrain.e2e.ts](../../../tests/ST/L5/desktop/editor.world-terrain.e2e.ts) |
 | テスト | 12地形の面積と外周への接続を最小寸法と縦長・横長で守る | 最終的な輪郭の面積と連結した領域の数を調べる | [model.world-terrain.test.ts](../../../tests/UT/L3/model.world-terrain.test.ts) |
+| テスト | 大陸と島々では沖の島が図面の四辺まで自然に続く | 方向別の再現例で、大陸から離れた島が外周まで続くことを確認する | [model.world-terrain.test.ts](../../../tests/UT/L3/model.world-terrain.test.ts) |
+| テスト | 各素材で湿潤度45の配分を保ち、高い湿潤度でも森林が段階的に増える | 固定した半島で湿潤度0〜100の変化を確認する | [model.world-terrain.test.ts](../../../tests/UT/L3/model.world-terrain.test.ts) |
+| テスト | 凡例は表示中の色だけを示し、移動や再生成で位置と開閉状態を保つ | 使用色と表示名の対応、再生成前後の項目と開閉状態を確認する | [editor.world-terrain.spec.ts](../../../tests/ST/L5/browser/editor.world-terrain.spec.ts) |
 | テスト | 湿潤度と素材の変更では山と水域を保ち、平地の配分だけを変える | 山と水域の位置と、平地で多く使われる素材を確認する | [model.world-terrain.test.ts](../../../tests/UT/L3/model.world-terrain.test.ts) |
 | 実装 | `WorldEditor.addRegion / loadRegionSummary` | 作成の入力を受け、選択と概要・サムネイルの表示を更新する | [editor.ts](../../../src/modes/world/editor.ts) |
 | 実装 | `WorldWorkStorage.addRegion / worldBeforeDrafts / regionPreview` | 地域追加と保存の土台を組み立て、概要とサムネイルを同じ保存元から取得する | [work-storage.ts](../../../src/modes/world/work-storage.ts) |

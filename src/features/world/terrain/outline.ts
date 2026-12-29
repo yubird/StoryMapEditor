@@ -171,9 +171,11 @@ function valid(shape: Shape, cols: number, recipe: Landform, { land, water }: Re
     if (water.length !== 1 || water[0].edges !== [14, 11, 13, 7][turn] || cut(0.12) !== 0) {
       return false;
     }
+    // 海が接しない一辺が大陸の奥。ほかの辺には沖の島も届くことがある。
+    const inland = [1, 4, 2, 8][turn];
     let coast = 0;
     for (const g of land) {
-      if (!g.edges) {
+      if (!(g.edges & inland)) {
         continue;
       }
       if (g.edges !== [13, 7, 14, 11][turn] || g.area < 0.22 * total) {

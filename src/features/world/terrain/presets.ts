@@ -2,7 +2,7 @@
  * @file ワールドの輪郭と陸地の塗り方を独立して定義する。
  * @see [ワールド](../../../../docs/specs/L5/editor.world.md)
  */
-import type { Paint } from '../../../models/map.ts';
+import { PAINTS, type Paint } from '../../../models/map.ts';
 
 type Pattern =
   | { kind: 'inland' | 'peninsula' }
@@ -30,12 +30,15 @@ export const LANDFORMS = {
   bridge: { title: '地峡', salt: 5, kind: 'passage', invert: true },
 } as const satisfies Record<string, Landform>;
 
-// 草・森林の下限は水分値。土・砂利主体では高地の土を砂利にする。
+export const DEFAULT_HUMIDITY = 45;
+
+// moistureRangeは湿潤度0・100に対応する水分の基準値。初期値45はすべて共通。
+// 草・森林の下限は川筋と標高の補正後に使う。土・砂利主体では高地の土を砂利にする。
 export const COVERS = {
   water: { title: '水域のみ', vegetation: null },
-  forest: { title: '森林主体', vegetation: { grass: 31, forest: 44, gravelAbove: Infinity } },
-  grass: { title: '草原主体', vegetation: { grass: 36, forest: 63, gravelAbove: Infinity } },
-  dry: { title: '土・砂利主体', vegetation: { grass: 65, forest: 82, gravelAbove: 1.81 } },
+  forest: { title: '森林主体', vegetation: { moistureRange: [0, 55], grass: 31, forest: 44, gravelAbove: Infinity } },
+  grass: { title: '草原主体', vegetation: { moistureRange: [0, 68], grass: 36, forest: 63, gravelAbove: Infinity } },
+  dry: { title: '土・砂利主体', vegetation: { moistureRange: [18, 82], grass: 65, forest: 82, gravelAbove: 1.81 } },
 } as const;
 
 // 生成中だけ使うセル値。0は未設定。既存の地形IDを通して描画色を得る。
@@ -48,6 +51,15 @@ export const TERRAIN_PALETTE = [
   'earth',
   'gravel',
 ] as const satisfies readonly (Paint | null)[];
+// 表示画像と凡例で同じ色を参照する。未設定は白地。
+export const TERRAIN_SWATCHES = TERRAIN_PALETTE.map(
+  /**
+   * パレットの地形IDから色と表示名を得る。
+   * @param id 地形ID
+   * @returns 凡例項目
+   */
+  id => (id ? PAINTS[id] : { name: '未設定', color: '#ffffff' }),
+);
 export interface TerrainSettings {
   landform: keyof typeof LANDFORMS;
   cover: keyof typeof COVERS;

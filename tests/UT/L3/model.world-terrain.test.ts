@@ -151,6 +151,9 @@ test('12地形の面積と外周への接続を最小寸法と縦長・横長で
             assert.ok(id === 'offshore' ? land.length >= 3 && land.length <= 6 : land.length === 1);
             let mainland = 0;
             for (const part of land) {
+              if (id === 'offshore' && (part.edges & water[0].edges) === part.edges) {
+                continue;
+              }
               if (part.edges) {
                 mainland++;
                 assert.ok(
@@ -173,6 +176,25 @@ test('12地形の面積と外周への接続を最小寸法と縦長・横長で
     }
   }
   assert.equal(roots.size, 4);
+});
+
+test('大陸と島々では沖の島が図面の四辺まで自然に続く', /** 以前は端の3セルが海になった例を各辺で調べる。@param なし @returns なし */ () => {
+  const n = 128;
+  for (const [seed, edge, start, step] of [
+    [6, 1, 50 * n, 1],
+    [48, 2, 84 * n + n - 1, -1],
+    [11, 4, 76, n],
+    [13, 8, (n - 1) * n + 75, -n],
+  ]) {
+    const cells = generateOutline(n, n, LANDFORMS.offshore, seed);
+    const [water, land] = areas(cells, n);
+    assert.equal(water.length, 1);
+    assert.ok(land.length >= 3 && land.length <= 6);
+    assert.ok(land.some(/** 大陸から離れた島を探す。@param part 陸地 @returns 指定の一辺だけに届くか */ part => part.edges === edge));
+    for (let offset = 0; offset <= 3; offset++) {
+      assert.equal(cells[start + offset * step], 1);
+    }
+  }
 });
 
 test('地形定義ごとに抽選し、条件を満たせないときは生成を中止する', /** 既存定義への影響を確認する。@param なし @returns なし */ () => {
@@ -353,5 +375,25 @@ test('ワールドの作成条件と生成パラメータの範囲外を拒否�
       },
       RangeError,
     );
+  }
+});
+
+test('各素材で湿潤度45の配分を保ち、高い湿潤度でも森林が段階的に増える', /** 同じ半島の湿潤度を変え、初期値と変化の方向を検証する。@param なし @returns なし */ () => {
+  const generator = new TerrainGenerator();
+  // 調整前の半島、全体シード42、山岳位置0、山岳度30の森林と草のセル数。
+  const original = { forest: [16458, 3824], grass: [7077, 12239], dry: [1333, 4950] };
+  for (const cover of ['forest', 'grass', 'dry'] as const) {
+    let forests = 0;
+    let green = 0;
+    for (let humidity = 0; humidity <= 100; humidity++) {
+      const cells = generator.generate(world, { ...settings, cover, landform: 'peninsula', humidity });
+      const trees = count(cells, MATERIAL.forest);
+      const grass = count(cells, MATERIAL.grass);
+      if (humidity === 45) assert.deepEqual([trees, grass], original[cover]);
+      assert.ok(trees >= forests && trees + grass >= green);
+      if (humidity > 45) assert.ok(trees > forests, cover + ' ' + humidity);
+      forests = trees;
+      green = trees + grass;
+    }
   }
 });

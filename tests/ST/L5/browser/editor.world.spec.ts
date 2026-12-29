@@ -282,14 +282,14 @@ test('ワールドのブラシ・履歴・計測・名称範囲と拡張の座�
   await beginWorld(page);
   await page.getByRole('button', { name: '森林', exact: true }).click();
   await dragWorld(page, [2, 2], [18, 2]);
-  await expect.poll(/** 終点の描画を確認する。@param なし @returns RGBA */ () => worldPixel(page, 18, 2)).toEqual([226, 239, 217, 255]);
-  await expect.poll(/** ブラシが画面へ反映されるまで待つ。@param なし @returns RGBA */ () => worldPixel(page, 2, 2)).toEqual([226, 239, 217, 255]);
+  await expect.poll(/** 終点の描画を確認する。@param なし @returns RGBA */ () => worldPixel(page, 18, 2)).toEqual([145, 197, 143, 255]);
+  await expect.poll(/** ブラシが画面へ反映されるまで待つ。@param なし @returns RGBA */ () => worldPixel(page, 2, 2)).toEqual([145, 197, 143, 255]);
   await page.getByRole('button', { name: '選択', exact: true }).click(); await clickWorld(page, 2, 2); await expect(page.locator('.world-selection')).toHaveText('森林');
   await page.getByRole('button', { name: '戻す', exact: true }).click(); await clickWorld(page, 2, 2); await expect(page.locator('.world-selection')).toHaveText('選択されていません');
   await expect.poll(/** 1回で終点まで元に戻る。@param なし @returns RGBA */ () => worldPixel(page, 18, 2)).toEqual([255, 254, 249, 255]);
   await expect.poll(/** Undo後の描画を確認する。@param なし @returns RGBA */ () => worldPixel(page, 2, 2)).toEqual([255, 254, 249, 255]);
   await page.getByRole('button', { name: 'やり直す', exact: true }).click(); await clickWorld(page, 2, 2); await expect(page.locator('.world-selection')).toHaveText('森林');
-  await expect.poll(/** 1回で終点まで再適用される。@param なし @returns RGBA */ () => worldPixel(page, 18, 2)).toEqual([226, 239, 217, 255]);
+  await expect.poll(/** 1回で終点まで再適用される。@param なし @returns RGBA */ () => worldPixel(page, 18, 2)).toEqual([145, 197, 143, 255]);
   await page.getByRole('button', { name: '計測', exact: true }).click(); await dragWorld(page, [2, 4], [5, 8]); await expect(page.locator('.world-status')).toHaveText('距離：5 セル / 10 km'); await expect(page.locator('.world-selection-distance')).toHaveText('5 セル / 10 km');
   await page.screenshot({ path: pngPath('world-measurement.png') });
   await page.getByLabel('ワールド表示キャンバス').press('Escape');
@@ -313,7 +313,7 @@ test('ワールドのブラシ・履歴・計測・名称範囲と拡張の座�
   const eraseTerrain = page.locator('.world-erase-targets').getByRole('switch', { name: '地形', exact: true });
   await expect(eraseTerrain).toBeChecked();
   await eraseTerrain.press('Space'); await clickWorld(page, 4, 2);
-  await expect.poll(/** 消去対象外の地形を確認する。@param なし @returns RGBA */ () => worldPixel(page, 4, 2)).toEqual([226, 239, 217, 255]);
+  await expect.poll(/** 消去対象外の地形を確認する。@param なし @returns RGBA */ () => worldPixel(page, 4, 2)).toEqual([145, 197, 143, 255]);
   await eraseTerrain.press('Space'); await clickWorld(page, 4, 2);
   await page.getByRole('button', { name: '選択', exact: true }).click(); await clickWorld(page, 4, 2); await expect(page.locator('.world-selection')).toHaveText('選択されていません');
   await selectChoice(page.locator('.world-view').getByLabel('北の向き', { exact: true }), 'right'); await expect(page.locator('.world-view').getByLabel('北の向き', { exact: true })).toHaveValue('right');
@@ -364,7 +364,7 @@ async function worldBrushMode(page: Page, tool: string, mode: string): Promise<v
 test('ワールドの共通ブラシで直線・ペン曲線・閉塞塗りつぶしとUndoを使う', /** 確定前の一時状態、確定と取消を検証する。@param page 画面 @returns 完了 */ async ({ page }) => {
   await beginWorld(page);
   await worldBrushMode(page, '森林', '直線'); await clickWorld(page, 2, 2); await clickWorld(page, 8, 2);
-  await expect.poll(/** 直線の途中セルの描画を待つ。@param なし @returns RGBA */ () => worldPixel(page, 5, 2)).toEqual([226, 239, 217, 255]);
+  await expect.poll(/** 直線の途中セルの描画を待つ。@param なし @returns RGBA */ () => worldPixel(page, 5, 2)).toEqual([145, 197, 143, 255]);
   await page.getByRole('button', { name: '戻す', exact: true }).click();
   await expect.poll(/** 一操作のUndoで線が消えるか確認する。@param なし @returns RGBA */ () => worldPixel(page, 5, 2)).toEqual([255, 254, 249, 255]);
   await clickWorld(page, 2, 4); await page.getByLabel('ワールド表示キャンバス').press('Escape');
@@ -373,7 +373,7 @@ test('ワールドの共通ブラシで直線・ペン曲線・閉塞塗りつ�
   await clickWorld(page, 2, 8); await clickWorld(page, 6, 8); await clickWorld(page, 6, 12); await clickWorld(page, 2, 12); await clickWorld(page, 2, 8);
   await expect(page.locator('.world-pen-actions .pen-controls')).toContainText('閉じたパス');
   await selectChoice(page.getByLabel('閉じたパスの描画', { exact: true }), 'fill'); await page.locator('.world-pen-actions').getByRole('button', { name: '確定', exact: true }).click();
-  await expect.poll(/** ペンの内部を含む確定を確認する。@param なし @returns RGBA */ () => worldPixel(page, 4, 10)).toEqual([226, 239, 217, 255]);
+  await expect.poll(/** ペンの内部を含む確定を確認する。@param なし @returns RGBA */ () => worldPixel(page, 4, 10)).toEqual([145, 197, 143, 255]);
   await page.getByRole('button', { name: '戻す', exact: true }).click();
   await expect.poll(/** ペン全体のUndoを確認する。@param なし @returns RGBA */ () => worldPixel(page, 4, 10)).toEqual([255, 254, 249, 255]);
   await worldBrushMode(page, '森林', 'フリー');
@@ -409,7 +409,7 @@ test('ワールドの共通ブラシで直線・ペン曲線・閉塞塗りつ�
   await page.locator('.world-header').getByRole('button', { name: '新規作成' }).click(); await page.getByRole('dialog').getByRole('button', { name: '保存せず作成' }).click();
   await page.getByRole('dialog').getByLabel('作品名').fill('次のワールド'); await page.getByRole('dialog').getByRole('button', { name: '作成' }).click();
   await worldBrushMode(page, '森林', '直線'); await clickWorld(page, 2, 2); await clickWorld(page, 4, 2);
-  await expect.poll(/** 再作成後も以前のイベントに妨げられず塗れるか確認する。@param なし @returns RGBA */ () => worldPixel(page, 3, 2)).toEqual([226, 239, 217, 255]);
+  await expect.poll(/** 再作成後も以前のイベントに妨げられず塗れるか確認する。@param なし @returns RGBA */ () => worldPixel(page, 3, 2)).toEqual([145, 197, 143, 255]);
 });
 
 test('計測のEscapeはドラッグを取り消し、未計測から選択に戻る', /** ブラシからの計測とドラッグ途中の取消を確認する。@param page 画面 @returns 完了 */ async ({ page }) => {
