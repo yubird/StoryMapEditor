@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import type { WorldDocument } from '../../../src/features/world/model.ts';
 import { TerrainGenerator } from '../../../src/features/world/terrain/generator.ts';
 import { generateOutline } from '../../../src/features/world/terrain/outline.ts';
+import { TerrainPlan, measureTrial } from '../../../src/features/world/terrain/plan.ts';
 import { LANDFORMS, MATERIAL, type TerrainSettings } from '../../../src/features/world/terrain/presets.ts';
 import { drainage, elevation } from '../../../src/features/world/terrain/relief.ts';
 import { WORLD_SCALES } from '../../../src/modes/world/config.ts';
@@ -395,5 +396,44 @@ test('各素材で湿潤度45の配分を保ち、高い湿潤度でも森林が
       forests = trees;
       green = trees + grass;
     }
+  }
+});
+
+test('地域間の仮ルートは各縮尺で折れ線の総距離を徒歩時間に換算し、端点の移動と削除に追従する', /** 候補内の参照と計測を確認する。@param なし @returns なし */ () => {
+  const plan = new TerrainPlan();
+  const start = { x: 4.5, y: 2.5, name: '港', cols: 16, rows: 2048 };
+  const end = { ...start, x: 12.5, y: 10.5, name: '王都' };
+  const other = { ...start, x: 23.5, name: '村' };
+  plan.add(start);
+  assert.equal(plan.available({ x: 5.5, y: 2.5 }), false);
+  assert.equal(plan.available({ x: 5.5, y: 3.5 }), true);
+  assert.equal(plan.available(start, start), true);
+  plan.add(end);
+  plan.add(other);
+  const route = { start, end, via: [{ x: 12.5, y: 2.5 }] };
+  const onward = { start: end, end: other, via: [] };
+  plan.routes.push(route, onward, { start: other, end: start, via: [] });
+  for (const km of WORLD_SCALES) {
+    assert.deepEqual(measureTrial(route, km), { meters: 16000 * km, minutes: 240 * km });
+  }
+  start.x += 2;
+  assert.equal(measureTrial(route, 2).meters, 28000);
+  assert.equal(measureTrial(plan.routes[2], 2).meters, 34000);
+  route.via[0].y += 2;
+  assert.equal(measureTrial(route, 2).meters, (Math.hypot(6, 2) + 6) * 2000);
+  plan.remove(start);
+  assert.deepEqual(plan.routes, [onward]);
+  assert.deepEqual(plan.regions, [end, other]);
+});
+
+test('地域の配置数に上限を設けず、10件目の通知は再生成後にも繰り返さない', /** 通知は新規作成中に一度に限る。@param なし @returns なし */ () => {
+  const plan = new TerrainPlan();
+  for (let round = 0; round < 2; round++) {
+    for (let i = 0; i < 100; i++) {
+      assert.equal(plan.add({ x: i * 2 + 0.5, y: 0.5, name: String(i), cols: 128, rows: 128 }), round === 0 && i === 9);
+    }
+    assert.equal(plan.regions.length, 100);
+    plan.clear();
+    assert.equal(plan.regions.length, 0);
   }
 });

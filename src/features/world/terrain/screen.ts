@@ -6,10 +6,13 @@ import { themedButton } from '../../../components/themed-button.ts';
 import { mountDropdown } from '../../../components/themed-dropdown.ts';
 import type { WorldDocument } from '../model.ts';
 import { COVERS, DEFAULT_HUMIDITY, LANDFORMS, type TerrainSettings } from './presets.ts';
+import { TerrainPlan } from './plan.ts';
+import { TerrainPlanning } from './planning.ts';
 import { TerrainPreview } from './preview.ts';
 import type { TerrainOutput, TerrainRequest, TerrainResult } from './terrain.worker.ts';
 
 export interface TerrainDraft {
+  plan?: TerrainPlan;
   input?: TerrainSettings;
   candidate?: TerrainRequest & TerrainOutput;
 }
@@ -103,7 +106,10 @@ export function showTerrain(
         </div>
       </div>
       <div class="terrain-map">
-        <div class="terrain-stage ui-canvas-background" tabindex="0"><div class="terrain-sheet"></div></div>
+        <div class="terrain-stage ui-canvas-background" tabindex="0"><div class="terrain-sheet">
+          <div class="terrain-surface"><div class="terrain-overlay"></div></div>
+        </div></div>
+        <div class="toast" role="status" hidden></div>
         <details class="terrain-legend ui-surface" open hidden><summary>凡例</summary><ul></ul></details>
       </div>
       <aside>
@@ -113,11 +119,16 @@ export function showTerrain(
         <label>湿潤度<output></output><input type="range" min="0" max="100" step="1" aria-label="湿潤度"></label>
         <div class="terrain-actions"></div>
         <p class="world-error" role="alert"></p>
+        <h3 class="section-heading"><span>地域と仮ルート</span></h3>
+        <div class="terrain-tools"></div>
+        <div class="terrain-list"></div>
       </aside>
     </div>`;
   const layout = dialog.querySelector<HTMLElement>('.terrain-layout')!;
   const toolbar = layout.querySelector<HTMLElement>('.world-toolbar')!;
   const header = layout.querySelector('header')!;
+  const plan = (draft.plan ??= new TerrainPlan());
+  const planning = new TerrainPlanning(layout, plan);
   const preview = new TerrainPreview(layout);
   const name = layout.querySelector<HTMLElement>('.terrain-name')!;
   name.textContent = name.title = initial.name;
@@ -133,6 +144,7 @@ export function showTerrain(
   const error = layout.querySelector<HTMLElement>('.world-error')!;
   const pending = layout.querySelector<HTMLElement>('.terrain-pending')!;
   let world = initial;
+  let confirming = false;
   let worker: Worker | undefined;
   let cancelJob: (() => void) | undefined;
   const busy = document.createElement('dialog');
@@ -203,11 +215,21 @@ export function showTerrain(
   /**
    * 取消、失敗時には画面も設定も変更せず、同じWorkerからの遅延通知も無視する。
    * @param next 生成する条件
-   * @returns なし
+   * @returns 生成開始または確認の取消
    */
-  function generate(next: TerrainRequest): void {
-    if (cancelJob || !dialog.open) {
+  async function generate(next: TerrainRequest): Promise<void> {
+    if (confirming || cancelJob || !dialog.open) {
       return;
+    }
+    if (plan.regions.length) {
+      confirming = true;
+      try {
+        if (!(await planning.confirmReset()) || !dialog.open) {
+          return;
+        }
+      } finally {
+        confirming = false;
+      }
     }
     const focus = draft.candidate && document.activeElement instanceof HTMLElement ? document.activeElement : first;
     error.textContent = '';
@@ -299,6 +321,7 @@ export function showTerrain(
             preview.show(result);
             draft.candidate = { ...next, ...result };
             world = next.world;
+            planning.show(world, true);
             input.seed = next.settings.seed;
             input.mountainSeed = next.settings.mountainSeed;
             update();
@@ -314,12 +337,14 @@ export function showTerrain(
   }
 
   /**
-   * 縮尺や寸法を変更しても入力中の設定と直前の候補を混ぜない。
+   * 縮尺だけの変更でも地形全体を再抽選する。未反映の入力は次の「生成」まで残す。
    * @param size 変更案
    * @returns なし
    */
   function changeSize(size: WorldDocument): void {
-    generate({ world: size, settings: { ...(draft.candidate?.settings ?? input) } });
+    const shown = draft.candidate?.settings;
+    const settings = shown ? { ...shown, seed: drawSeed(shown.seed) } : { ...input };
+    generate({ world: size, settings });
   }
 
   const anotherRange = themedButton(
@@ -391,6 +416,7 @@ export function showTerrain(
           return;
         }
         worker?.terminate();
+        planning.dispose();
         preview.dispose();
         busy.remove();
         dialog.close();
@@ -409,7 +435,7 @@ export function showTerrain(
           event.preventDefault();
           if (cancelJob) {
             cancelJob();
-          } else {
+          } else if (!planning.escape()) {
             back();
           }
         },
@@ -419,6 +445,7 @@ export function showTerrain(
       if (draft.candidate) {
         world = { ...draft.candidate.world, name: initial.name };
         preview.show(draft.candidate);
+        planning.show(world, false);
       }
       update();
       void first.updateComplete.then(

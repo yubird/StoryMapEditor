@@ -43,12 +43,29 @@ test('パッケージ版で地形を生成し、メニューからの新規作�
     );
     expect(hasMountain).toBe(false);
     await expect(form).toHaveCount(0);
+    const canvas = (await screen.locator('canvas').boundingBox())!;
+    const input = page.getByRole('dialog', { name: '地域を作成' });
+    for (const [name, col] of [['港町', 120], ['王都', 136]] as const) {
+      await screen.getByRole('button', { name: '地域を配置' }).click();
+      await page.mouse.click(canvas.x + (col + 0.5) * canvas.width / 256, canvas.y + canvas.height / 2);
+      await input.getByLabel('地域名').fill(name);
+      await input.getByRole('button', { name: '作成', exact: true }).click();
+    }
+    await screen.getByRole('button', { name: '仮ルート', exact: true }).click();
+    await screen.getByRole('button', { name: /港町/ }).click();
+    await screen.getByRole('button', { name: /王都/ }).click();
+    await expect(screen.locator('.terrain-list')).toContainText('32km　徒歩約8時間');
     await screen.getByRole('button', { name: '戻る' }).click();
     await expect(form.getByLabel('作品名')).toHaveValue('生成の試験');
     await form.getByRole('button', { name: 'キャンセル' }).click();
     await expect(page.locator('#empty-map')).toBeVisible();
     await application.evaluate(invokeMenu, 'new');
     await expect(form.getByLabel('作品名')).toHaveValue('');
+    await form.getByLabel('作品名').fill('次の作品');
+    await form.getByRole('button', { name: '地形を生成' }).click();
+    await expect(screen.locator('canvas')).toBeVisible();
+    await expect(screen.locator('.terrain-list')).toBeEmpty();
+    await screen.getByRole('button', { name: '戻る' }).click();
     await form.getByRole('button', { name: 'キャンセル' }).click();
   } finally {
     await application.evaluate(quitApp);

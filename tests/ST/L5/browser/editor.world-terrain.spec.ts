@@ -85,7 +85,7 @@ test('地形生成は設定を手動で反映し、別の山並みでは未反�
   expect(after.water === before.water).toBe(true);
   expect(after.mountains).toBe(before.mountains);
   await expect(pending).toBeVisible();
-  await expect(screen.locator('.section-heading')).toContainText('未反映');
+  await expect(screen.getByRole('heading', { name: /生成設定/ })).toContainText('未反映');
   await expect(screen.locator('.terrain-actions wa-button')).toHaveText(['別の山並み', '生成']);
   await expect(screen.getByRole('heading', { name: 'プレビュー' })).toHaveCount(0);
   await apply.click();
@@ -129,8 +129,24 @@ test('縮尺とセル数を見直し、戻る操作で入力と直前の地形�
   await expect(form).toBeVisible();
   await x.fill('256');
   await selectChoice(form.getByLabel('1セルの縮尺'), '1');
+  await page.evaluate(
+    /** プレビューの計算要求だけを数える。@param なし @returns なし */ () => {
+      const send = Worker.prototype.postMessage;
+      let requests = 0;
+      Worker.prototype.postMessage =
+        /** 実Workerへの送信を記録する。@param message 要求 @param options 転送条件 @returns なし */
+        function (this: Worker, message, options?: StructuredSerializeOptions | Transferable[]) {
+          if (message?.settings?.landform) {
+            document.body.dataset.terrainRequests = String(++requests);
+          }
+          Reflect.apply(send, this, [message, options]);
+        };
+    },
+  );
   const screen = await enter(page);
   const before = await pixels(page);
+  const body = page.locator('body');
+  await expect(body).toHaveAttribute('data-terrain-requests', '1');
   const toolbar = screen.locator('.world-toolbar');
   const dimensions = toolbar.locator('.terrain-size');
   const size = toolbar.getByRole('button', { name: '変更', exact: true });
@@ -176,16 +192,22 @@ test('縮尺とセル数を見直し、戻る操作で入力と直前の地形�
   await expect(form.getByText('描画範囲：4096 km × 4096 km', { exact: true })).toBeVisible();
   await form.getByRole('button', { name: '再生成' }).click();
   await expect(dimensions).toHaveText('1セル 16km / 4096km × 4096km');
-  expect((await pixels(page)).png === before.png).toBe(true);
+  await expect(body).toHaveAttribute('data-terrain-requests', '2');
+  const scaled = await pixels(page);
+  expect(scaled.water !== before.water).toBe(true);
+  await page.screenshot({ path: pngPath('world-terrain-rescaled.png') });
   await size.click();
   await x.fill('128');
   await page.keyboard.press('Escape');
   await expect(toolbar.locator('wa-button').first()).toBeFocused();
   await expect(dimensions).toHaveText('1セル 16km / 4096km × 4096km');
+  await expect(body).toHaveAttribute('data-terrain-requests', '2');
+  expect((await pixels(page)).png === scaled.png).toBe(true);
   await size.click();
   await x.fill('128');
   await form.getByRole('button', { name: '再生成' }).click();
   await expect(screen.locator('canvas')).toHaveAttribute('width', '128');
+  await expect(body).toHaveAttribute('data-terrain-requests', '3');
   await expect(dimensions).toHaveText('1セル 16km / 2048km × 4096km');
   await screen.getByRole('slider', { name: '山岳度' }).press('Home');
   const resized = await pixels(page);
@@ -196,6 +218,7 @@ test('縮尺とセル数を見直し、戻る操作で入力と直前の地形�
   await expect(form.locator('wa-button.dialog-secondary')).toBeFocused();
   await enter(page);
   await expect(screen.getByText('未反映')).toBeVisible();
+  await expect(body).toHaveAttribute('data-terrain-requests', '3');
   expect((await pixels(page)).png === resized.png).toBe(true);
   await page.setViewportSize({ width: 760, height: 580 });
   await checkToolbar();
@@ -392,4 +415,201 @@ test('凡例は表示中の色だけを示し、移動や再生成で位置と�
   await expect(labels.first()).toBeVisible();
   await expect(labels).toHaveText(['未設定', '水域']);
   await expect(labels.first().locator('span')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+});
+
+/** 64セル四方の実プレビュー上で配置と移動を行う。@param page ブラウザ @returns 操作と表示領域 */
+async function planning(page: Page) {
+  const form = await start(page);
+  await form.getByLabel('列数').fill('64');
+  await form.getByLabel('行数').fill('64');
+  const screen = await enter(page);
+  const rect = (await screen.locator('canvas').boundingBox())!;
+  const pins = screen.locator('.terrain-pin');
+  const place = screen.getByRole('button', { name: '地域を配置' });
+  const connect = screen.getByRole('button', { name: '仮ルート', exact: true });
+  const input = page.getByRole('dialog', { name: '地域を作成' });
+  const notice = screen.locator('.toast');
+  /** セル中央の画面位置を計算する。@param x 列 @param y 行 @returns 画面位置 */
+  function at(x: number, y: number): [number, number] {
+    return [rect.x + (x + 0.5) * rect.width / 64, rect.y + (y + 0.5) * rect.height / 64];
+  }
+  /** 地域を追加する。@param name 地域名 @param x 列 @param y 行 @returns 完了 */
+  async function add(name: string, x: number, y: number) {
+    await place.click();
+    await page.mouse.click(...at(x, y));
+    await input.getByLabel('地域名').fill(name);
+    await input.getByRole('button', { name: '作成', exact: true }).click();
+    await expect(pins.getByText(name, {exact:true})).toBeAttached();
+  }
+  /** 指定の地点をドラッグする。@param x 元の列 @param y 元の行 @param col 先の列 @param row 先の行 @param cancel 取消 @returns 完了 */
+  async function drag(x:number, y:number, col:number, row:number, cancel=false) {
+    await page.mouse.move(...at(x, y));
+    await page.mouse.down();
+    await page.mouse.move(...at(col, row), { steps: 4 });
+    if (cancel) await page.keyboard.press('Escape');
+    await page.mouse.up();
+  }
+  return { screen, at, pins, add, drag, place, connect, input, notice };
+}
+
+test('地域の配置と仮ルートの折れ線編集で距離と徒歩時間が追従する', /** 記号の移動・取消と経由点の追加・解除を確認する。@param page ブラウザ @returns 完了 */ async ({page}) => {
+  const {screen, at, pins, add, drag, place, connect, input, notice} = await planning(page);
+  await expect(connect).toBeDisabled();
+  await add('港町', 16, 26);
+  await expect(connect).toBeDisabled();
+  await screen.getByRole('button',{name:'地域の設定'}).click();
+  const edit = page.getByRole('dialog',{name:'地域の設定'});
+  await edit.getByLabel('列数（16〜2048）').fill('15');
+  await edit.getByRole('button',{name:'確定'}).click();
+  await expect(edit).toBeVisible();
+  await edit.getByLabel('列数（16〜2048）').fill('16');
+  await edit.getByLabel('行数（16〜2048）').fill('2048');
+  await edit.getByRole('button',{name:'確定'}).click();
+  await expect(screen.locator('.terrain-row')).toContainText('16 × 2048 セル');
+  await place.click();
+  await page.mouse.click(...at(17,26));
+  await expect(notice).toContainText('1基準セル以内');
+  await expect(input).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(place).toHaveAttribute('aria-pressed','false');
+  await add('王都',24,34);
+  await connect.click();
+  await pins.first().click();
+  await page.keyboard.press('Escape');
+  await expect(connect).toHaveAttribute('aria-pressed','true');
+  await pins.first().click();
+  await pins.last().click();
+  const result=screen.locator('.terrain-row').filter({hasText:'港町 → 王都'});
+  await expect(result).toContainText('22.63km');
+  await page.mouse.click(...at(20,30));
+  await drag(20,30,24,26);
+  await expect(result).toContainText('32km　徒歩約8時間');
+  await drag(24,26,16,26);
+  await expect(result).toContainText('32km　徒歩約8時間');
+  await drag(24,26,20,30,true);
+  await expect(result).toContainText('32km　徒歩約8時間');
+  await drag(16,26,24,33);
+  await expect(result).toContainText('32km　徒歩約8時間');
+  await drag(16,26,18,26);
+  await expect(result).toContainText('28km　徒歩約7時間');
+  await drag(18,26,16,26);
+  await result.click();
+  await expect(notice).toBeHidden({timeout:6000});
+  await screen.getByRole('button',{name:'拡大'}).click();
+  await expect(screen.locator('.terrain-via')).toBeVisible();
+  await screen.getByRole('button',{name:'全体表示'}).click();
+  await page.screenshot({path:pngPath('world-terrain-route.png')});
+  await screen.getByRole('button',{name:'戻る'}).click();
+  await enter(page);
+  await expect(result).toContainText('32km　徒歩約8時間');
+  await result.click();
+  await screen.locator('.terrain-via').click();
+  await screen.getByRole('button',{name:'経由点を削除'}).click();
+  await expect(result).toContainText('22.63km');
+  await screen.getByRole('button',{name:'仮ルートを削除'}).click();
+  await expect(result).toHaveCount(0);
+  await connect.click();
+  await pins.first().click();
+  await pins.last().click();
+  await expect(result).toBeVisible();
+  await pins.first().click();
+  await screen.getByRole('button',{name:'地域を削除'}).click();
+  const remove=page.getByRole('dialog',{name:'地域を削除'});
+  await expect(remove).toContainText('仮ルート');
+  await remove.getByRole('button',{name:'削除',exact:true}).click();
+  await expect(result).toHaveCount(0);
+  await expect(pins).toHaveCount(1);
+});
+
+test('10地域目の配置通知は操作を妨げず再追加では繰り返さない', /** 地域の追加と削除で一度だけ4秒表示する。@param page ブラウザ @returns 完了 */ async ({page}) => {
+  const {screen, at, pins, add, place, input, notice} = await planning(page);
+  for(let i=1;i<=9;i++) await add('地域'+i, i*5, 25);
+  await place.click();
+  await page.mouse.click(...at(50,25));
+  await input.getByRole('button',{name:'キャンセル'}).click();
+  await expect(pins).toHaveCount(9);
+  await expect(notice).toBeHidden();
+  await page.keyboard.press('Escape');
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now()+60000));
+  await add('地域10',50,25);
+  await expect(notice).toHaveText('作品作成後も、地域の追加や地形の編集ができます。');
+  await add('地域11',55,25);
+  await expect(pins).toHaveCount(11);
+  await page.clock.fastForward(3999);
+  await expect(notice).toBeVisible();
+  await page.clock.fastForward(1);
+  await expect(notice).toBeHidden();
+  for(let i=0;i<2;i++){
+    await pins.last().click();
+    await screen.getByRole('button',{name:'地域を削除'}).click();
+    await page.getByRole('dialog',{name:'地域を削除'}).getByRole('button',{name:'削除',exact:true}).click();
+  }
+  await add('別の地域',50,25);
+  await expect(notice).toBeHidden();
+});
+
+test('地域配置後は各再生成の前に警告し、取消や失敗で残した配置と計測を成功時だけ消す', /** 破棄確認と計算結果の境界を確認する。@param page ブラウザ @returns 完了 */ async ({page}) => {
+  const {screen, pins, add, connect} = await planning(page);
+  const original = await pixels(page);
+  const warning = page.getByRole('dialog',{name:'地形を再生成'});
+  const generate = screen.getByRole('button',{name:'生成',exact:true});
+  const again = warning.getByRole('button',{name:'再生成',exact:true});
+  const routes = screen.locator('.terrain-row').filter({hasText:'徒歩'});
+  await add('港町',16,26);
+  await generate.click();
+  await expect(warning).toContainText('配置した地域がすべて消えます');
+  await expect(warning).not.toContainText('仮ルート');
+  await expect(warning.locator('wa-button').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(pins).toHaveCount(1);
+  await add('王都',32,26);
+  await connect.click();
+  await pins.first().click();
+  await pins.last().click();
+  await screen.getByRole('slider',{name:'山岳度'}).press('Home');
+  await expect(warning).toHaveCount(0);
+  await screen.getByRole('button',{name:'別の山並み'}).click();
+  await expect(warning).toContainText('地域と仮ルート');
+  await warning.getByRole('button',{name:'キャンセル'}).click();
+  await screen.getByRole('button',{name:'変更'}).click();
+  const form = page.locator('.world-create');
+  await form.getByLabel('列数').fill('128');
+  await form.getByRole('button',{name:'再生成'}).click();
+  await expect(warning).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(screen.locator('canvas')).toHaveAttribute('width','64');
+  await page.evaluate(
+    /** 最初の再生成を保留し、次の要求だけ失敗させる。@param なし @returns なし */ () => {
+      const send = Worker.prototype.postMessage;
+      let count = 0;
+      Worker.prototype.postMessage =
+        /** 再生成だけを差し替える。@param message 生成要求 @param options 転送設定 @returns なし */ function(this: Worker,message,options?:StructuredSerializeOptions|Transferable[]) {
+          if (!message?.settings?.landform) {
+            Reflect.apply(send,this,[message,options]);
+            return;
+          }
+          if (++count===2) {
+            Worker.prototype.postMessage = send;
+            this.dispatchEvent(new MessageEvent('message',{data:{error:'再生成の失敗'}}));
+          }
+        };
+    });
+  await generate.click();
+  await again.click();
+  await page.locator('.terrain-busy').getByRole('button',{name:'キャンセル'}).click();
+  await expect(pins).toHaveCount(2);
+  await expect(routes).toContainText('32km　徒歩約8時間');
+  await generate.click();
+  await again.click();
+  await expect(screen.getByRole('alert')).toHaveText('再生成の失敗');
+  expect((await pixels(page)).png===original.png).toBe(true);
+  await expect(routes).toContainText('32km　徒歩約8時間');
+  await generate.click();
+  await again.click();
+  await expect(screen.getByText('未反映')).toBeHidden();
+  await expect(pins).toHaveCount(0);
+  await expect(routes).toHaveCount(0);
+  await expect(connect).toBeDisabled();
+  expect((await pixels(page)).mountains).toBe(0);
 });

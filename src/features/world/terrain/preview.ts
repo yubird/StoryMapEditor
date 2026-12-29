@@ -10,7 +10,7 @@ import type { TerrainOutput } from './terrain.worker.ts';
 /** 候補を入れ替えても寸法が同じなら注目位置を維持する。 */
 export class TerrainPreview {
   private readonly stage: HTMLElement;
-  private readonly sheet: HTMLElement;
+  private readonly surface: HTMLElement;
   private readonly legend: HTMLDetailsElement;
   private readonly zoom: WaNumberInput;
   private readonly observer: ResizeObserver;
@@ -26,7 +26,7 @@ export class TerrainPreview {
    */
   constructor(root: HTMLElement) {
     this.stage = root.querySelector('.terrain-stage')!;
-    this.sheet = root.querySelector('.terrain-sheet')!;
+    this.surface = root.querySelector('.terrain-surface')!;
     this.legend = root.querySelector('.terrain-legend')!;
     this.zoom = root.querySelector('.zoom-value')!;
     labelZoomControls(root);
@@ -91,7 +91,7 @@ export class TerrainPreview {
        * @returns なし
        */
       event => {
-        if (this.drag || event.button > 1 || !this.canvas) {
+        if (event.defaultPrevented || this.drag || event.button > 1 || !this.canvas) {
           return;
         }
         this.drag = {
@@ -171,7 +171,8 @@ export class TerrainPreview {
     if (!fit && this.canvas) {
       next.style.cssText = this.canvas.style.cssText;
     }
-    this.sheet.replaceChildren(next);
+    this.canvas?.remove();
+    this.surface.prepend(next);
     this.legend.querySelector('ul')!.replaceChildren(labels);
     this.legend.hidden = false;
     this.canvas = next;
