@@ -2,6 +2,11 @@
  * @file ワールドの地形生成専用画面で候補の保持、再生成、操作ロックと取消を確認する。
  * @see [ワールド](../../../../docs/specs/L5/editor.world.md)
  */
+import { readFile } from 'node:fs/promises';
+import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
+import { worldPoint } from '../../../../src/features/world/position.ts';
+import { PAINTS } from '../../../../src/models/map.ts';
+import { clickWorld } from '../../../helpers/world-editor.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
@@ -612,4 +617,144 @@ test('地域配置後は各再生成の前に警告し、取消や失敗で残�
   await expect(routes).toHaveCount(0);
   await expect(connect).toBeDisabled();
   expect((await pixels(page)).mountains).toBe(0);
+});
+
+/** 保存したファイルを読み直す。@param page ブラウザ @returns 復元した作品 */
+async function savedWorld(page: Page) {
+  const pending = page.waitForEvent('download');
+  await page.locator('.world-header [data-world-command=save]').click();
+  const path = await (await pending).path();
+  return WorkPackage.open(new Blob([new Uint8Array(await readFile(path!))]));
+}
+
+test('地形と複数地域の確定は失敗と取消から再試行でき、仮ルートを残さない', /** 二つ目の地域で失敗させ、再試行後の全セルと地域を照合する。@param page ブラウザ @returns 完了 */ async ({page}) => {
+  const {screen, pins, add, connect} = await planning(page);
+  await add('港町', 16, 26);
+  await screen.getByRole('button',{name:'地域の設定'}).click();
+  const edit = page.getByRole('dialog',{name:'地域の設定'});
+  await edit.getByLabel('列数（16〜2048）').fill('25');
+  await edit.getByLabel('行数（16〜2048）').fill('48');
+  await edit.getByRole('button',{name:'確定'}).click();
+  await add('王都', 24, 34);
+  await connect.click();
+  await pins.first().click();
+  await pins.last().click();
+  const preview = await screen.locator('canvas').evaluate(/** 全セルの色を記録する。@param canvas 候補 @returns RGBA */ (canvas:HTMLCanvasElement) => Array.from(canvas.getContext('2d')!.getImageData(0,0,64,64).data));
+  await page.evaluate(/** 二件目のサムネイルで失敗、次の試行では取消まで待つ。@param なし @returns なし */ () => {
+    const original = HTMLCanvasElement.prototype.toBlob;
+    let count = 0;
+    HTMLCanvasElement.prototype.toBlob = /** 地域サムネイルだけ制御する。@param callback 受取先 @param args 形式 @returns なし */ function(callback,...args) {
+      if (this.width === 128 && this.height === 128) {
+        if (++count === 1) {
+          callback(null);
+          return;
+        }
+        HTMLCanvasElement.prototype.toBlob = original;
+        window.addEventListener('resume-thumbnail', original.bind(this, callback,...args), {once:true});
+        document.body.dataset.waiting = 'yes';
+        return;
+      }
+      original.call(this, callback,...args);
+    };
+  });
+  const create = screen.getByRole('button',{name:'作品を作成'});
+  await create.click();
+  await expect(screen.getByRole('alert')).toContainText('作品を作成できませんでした');
+  await expect(page.locator('.world-view')).toHaveCount(0);
+  await create.click();
+  await expect(page.locator('body')).toHaveAttribute('data-waiting','yes');
+  await page.getByRole('dialog',{name:'作品を作成中'}).getByRole('button',{name:'キャンセル'}).click();
+  await page.evaluate(/** 取り消した地域の画像を返す。@param なし @returns なし */ () => window.dispatchEvent(new Event('resume-thumbnail')));
+  await expect(create).toBeFocused();
+  await expect(screen.locator('.terrain-list')).toContainText('港町 → 王都');
+  await expect(pins).toHaveCount(2);
+  await create.click();
+  await expect(page.locator('.world-name')).toHaveText('青い海と山の島');
+  await expect(page.locator('.world-header [data-world-command=undo]')).toHaveAttribute('disabled','');
+  await page.locator('.world-header').getByRole('button',{name:'新規作成'}).click();
+  await expect(page.getByText('現在の作品に保存していない編集があります。')).toBeVisible();
+  await page.keyboard.press('Escape');
+  const work = await savedWorld(page);
+  const world = work.drawingBase();
+  expect(world.drawing.routes).toEqual([]);
+  const colors:number[] = [];
+  for (let y=0;y<64;y++) for (let x=0;x<64;x++) {
+    const material = world.drawing.paint[`${x},${y}`];
+    const rgb = material ? parseInt(PAINTS[material].color.slice(1),16) : 0xffffff;
+    colors.push(rgb>>16,(rgb>>8)&255,rgb&255,255);
+  }
+  expect(colors).toEqual(preview);
+  expect(world.regions.map(/** 記号の位置を復元する。@param item 地域 @returns 地点 */ item => worldPoint(item.position))).toEqual([{x:16.5,y:26.5},{x:24.5,y:34.5}]);
+  const details = [];
+  for (const {id} of world.regions) {
+    const {document:doc} = await work.loadRegion(id);
+    expect(Object.keys(doc.paint)).toHaveLength(0);
+    expect((await work.thumbnailBytes(id)).length).toBeGreaterThan(0);
+    details.push([doc.name,doc.cols,doc.rows]);
+  }
+  expect(details).toEqual([['港町',25,48],['王都',128,128]]);
+  await page.getByRole('button',{name:'選択',exact:true}).click();
+  await clickWorld(page,16,26);
+  await page.getByRole('button',{name:'地域を編集',exact:true}).click();
+  await expect(page.locator('[data-action=world-back]')).toBeVisible();
+});
+
+test('地域なしの水域のみを確定し、手描きの履歴と保存後の未設定セルを保つ', /** 初期地形は履歴に入れず、その後の編集を取り消せる。@param page ブラウザ @returns 完了 */ async ({page}) => {
+  const {screen} = await planning(page);
+  await selectChoice(screen.getByLabel('素材',{exact:true}),'water');
+  await screen.getByRole('button',{name:'生成',exact:true}).click();
+  await expect(screen.getByText('未反映')).toBeHidden();
+  const before = await pixels(page);
+  expect(before.blank).toBeGreaterThan(0);
+  await screen.getByRole('button',{name:'作品を作成'}).click();
+  const undo = page.locator('.world-header [data-world-command=undo]');
+  await expect(undo).toHaveAttribute('disabled','');
+  await page.getByRole('button',{name:'森林',exact:true}).click();
+  await clickWorld(page,2,2);
+  await undo.click();
+  await expect(undo).toHaveAttribute('disabled','');
+  await page.locator('.world-header [data-world-command=redo]').click();
+  await undo.click();
+  const world = (await savedWorld(page)).drawingBase();
+  expect(world.regions).toEqual([]);
+  let water = '';
+  for (let y=0;y<64;y++) for (let x=0;x<64;x++) {
+    const id = world.drawing.paint[`${x},${y}`];
+    water += id === 'water' ? '1' : id === undefined ? '0' : 'x';
+  }
+  expect(water).toBe(before.water);
+  await page.getByRole('button',{name:'山',exact:true}).click();
+  await clickWorld(page,2,2);
+  await undo.click();
+  await page.locator('.world-header').getByRole('button',{name:'新規作成'}).click();
+  await expect(page.locator('.world-create')).toBeVisible();
+});
+
+test('地形生成は両辺2048セルまでとし、広域の空白作成と編集を保つ', /** 広域の境界と再生成の取消を検証する。@param page ブラウザ @returns 完了 */ async ({page}) => {
+  const form = await start(page);
+  await form.getByRole('switch').press('Space');
+  const generate = form.getByRole('button',{name:'地形を生成'});
+  await form.getByLabel('列数').fill('2049');
+  await expect(generate).toBeDisabled();
+  await expect(form.getByRole('alert')).toContainText('2048セルまで');
+  await form.getByLabel('列数').fill('2048');
+  await form.getByLabel('行数').fill('64');
+  const screen = await enter(page);
+  const before = await pixels(page);
+  await screen.getByRole('button',{name:'変更',exact:true}).click();
+  await form.getByLabel('行数').fill('2049');
+  const reroll = form.getByRole('button',{name:'再生成'});
+  await expect(reroll).toBeDisabled();
+  await form.getByLabel('行数').press('Enter');
+  await expect(form).toBeVisible();
+  await form.getByLabel('行数').fill('2048');
+  await expect(reroll).toBeEnabled();
+  await form.getByRole('button',{name:'キャンセル'}).click();
+  expect((await pixels(page)).png).toEqual(before.png);
+  await screen.getByRole('button',{name:'戻る'}).click();
+  await form.getByLabel('列数').fill('4096');
+  await form.getByRole('button',{name:'作成',exact:true}).click();
+  await page.getByRole('button',{name:'森林',exact:true}).click();
+  await clickWorld(page,2,2);
+  await expect(page.locator('.world-header [data-world-command=undo]')).toBeEnabled();
 });

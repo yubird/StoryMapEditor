@@ -231,6 +231,7 @@ v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg
 | テスト | 地域項目の圧縮方式の混在と壊れたZstandardフレームを拒否する | 不正な圧縮データを通常の読み込み口で拒否することを確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
 | テスト | 保存時に残ったタイルIDとPNGを維持し、未使用PNGを除く | タイルの追加・削除後の目録とPNGの保持・除外を確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
 | テスト | 地域の外周と空白列、間取りの空白列の削除で横切るタイルだけを再生成する | 行列削除後に必要なタイルを再生成し、保存・再読込後の配置が整合することを確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
+| テスト | 複数地域の一括追加でワールド地形を一度だけ読み出し、編集結果を保存する | 追加・再保存の各回で地形の取得回数と再読込後の素材を確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
 | テスト | 端のタイルと重なる名称範囲を復元し、未編集間取りのタイルを保存で引き継ぐ | 境界の名称範囲と未編集タイルの保持を確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
 | テスト | 地域の目録にあるタイルの欠落と重なりを拒否する | タイル目録と図面の不整合を検出する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |
 | テスト | 任意座標の既存タイルを維持し、隣接する新規セルを重ねずに保存する | 既存タイルと新規セルを重複なく書き出せることを確認する | [io.package-file.tiles.test.ts](../../../tests/UT/L1/io.package-file.tiles.test.ts) |

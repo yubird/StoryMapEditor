@@ -3,6 +3,7 @@
  * @see [ワールド](../../../../docs/specs/L5/editor.world.md)
  */
 import { expect, test, _electron } from '@playwright/test';
+import { clickWorld } from '../../../helpers/world-editor.ts';
 import { invokeMenu, menuStatus, quitApp } from '../../../helpers/desktop-editor.ts';
 
 test('パッケージ版で地形を生成し、メニューからの新規作成の割り込みを防ぐ', /** 専用画面を閉じるまで通常の作品操作を開始しない。@param なし @returns 完了 */ async () => {
@@ -65,8 +66,29 @@ test('パッケージ版で地形を生成し、メニューからの新規作�
     await form.getByRole('button', { name: '地形を生成' }).click();
     await expect(screen.locator('canvas')).toBeVisible();
     await expect(screen.locator('.terrain-list')).toBeEmpty();
-    await screen.getByRole('button', { name: '戻る' }).click();
-    await form.getByRole('button', { name: 'キャンセル' }).click();
+    await screen.getByRole('button',{name:'作品を作成'}).click();
+    await expect(page.locator('.world-name')).toHaveText('次の作品');
+    await expect.poll(/** 通常編集への遷移を待つ。@param なし @returns 保存可否 */ async () => (await application.evaluate(menuStatus)).save).toBe(true);
+    expect(await application.evaluate(menuStatus)).toMatchObject({undo:false,redo:false});
+    await application.evaluate(/** 初回の保存先選択を取り消す。@param electron Electron API @returns なし */ ({dialog}) => {
+      dialog.showSaveDialog = /** 選択済みのパスを返さない。@param なし @returns 取消 */ async function canceled() {
+        return {canceled:true,filePath:''};
+      };
+    });
+    await application.evaluate(invokeMenu, 'new');
+    const confirm = page.getByRole('dialog').filter({hasText:'現在の作品に保存していない編集があります。'});
+    await confirm.getByRole('button',{name:'保存して作成'}).click();
+    await expect(confirm).toBeHidden();
+    await expect(page.locator('.world-name')).toHaveText('次の作品');
+    await page.getByRole('button',{name:'森林',exact:true}).click();
+    await clickWorld(page,2,2);
+    await expect.poll(/** 編集後の履歴を待つ。@param なし @returns 取消可否 */ async () => (await application.evaluate(menuStatus)).undo).toBe(true);
+    await application.evaluate(invokeMenu,'undo');
+    await expect.poll(/** 生成直後の状態への復帰を確認する。@param なし @returns 履歴操作 */ async () => application.evaluate(menuStatus)).toMatchObject({undo:false,redo:true});
+    await application.evaluate(invokeMenu,'new');
+    await confirm.getByRole('button',{name:'保存せず作成'}).click();
+    await form.getByRole('button',{name:'キャンセル'}).click();
+    await expect(page.locator('#empty-map')).toBeVisible();
   } finally {
     await application.evaluate(quitApp);
     await application.close();

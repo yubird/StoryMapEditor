@@ -2,7 +2,7 @@
  * @file ワールドの新規作成と地形生成時の寸法見直しに共通の入力を扱う。
  * @see [ワールド](../../../docs/specs/L5/editor.world.md)
  */
-import { showTerrain, type TerrainDraft } from './terrain/screen.ts';
+import { showTerrain, type PrepareTerrain, type TerrainDraft } from './terrain/screen.ts';
 import { themedButton } from '../../components/themed-button.ts';
 import { labelInput, numberStepperIcons, WaInput, WaNumberInput } from '../../components/themed-input.ts';
 import { mountDropdown } from '../../components/themed-dropdown.ts';
@@ -13,18 +13,24 @@ import { WORLD_TRAVEL, travelTime } from './travel.ts';
 
 /**
  * ワールドの作成設定を入力する。
- * @param なし
- * @returns 設定、取消時はnull
+ * @param prepare 生成した作品の組み立て
+ * @returns 設定と生成時の作品、取消時はnull
  */
-export async function createWorldDialog(): Promise<WorldDocument | null> {
+export async function createWorldDialog<T>(
+  prepare: PrepareTerrain<T>,
+): Promise<{ world: WorldDocument; prepared?: T } | null> {
   let initial: WorldDocument | undefined;
   const draft: TerrainDraft = {};
   for (;;) {
     const choice = await promptWorld(initial);
     if (!choice || !choice.generate) {
-      return choice?.world ?? null;
+      return choice ? { world: choice.world } : null;
     }
-    initial = await showTerrain(choice.world, draft, resizeWorld);
+    const result = await showTerrain(choice.world, draft, resizeWorld, prepare);
+    if ('prepared' in result) {
+      return result;
+    }
+    initial = result.world;
   }
 }
 
@@ -113,7 +119,10 @@ function promptWorld(
     generate.classList.add('dialog-secondary');
     actions.append(generate);
   }
-  actions.append(cancel, themedButton(resize ? '再生成' : '作成', form.requestSubmit.bind(form), true));
+  const submitButton = themedButton(resize ? '再生成' : '作成', form.requestSubmit.bind(form), true);
+  actions.append(cancel, submitButton);
+  const terrainButton = resize ? submitButton : generate;
+  const terrainLimit = '地形生成は列数・行数ともに' + WORLD_STANDARD_MAX + 'セルまでです。';
   const wide = themedSwitch('広域ワールドを許可（最大4096セル）', initial?.wideWorldApproved ?? false);
   form.querySelector('.dialog-switch-field')!.append(wide);
   /**
@@ -152,7 +161,8 @@ function promptWorld(
       }
       body.append(row);
     }
-    form.querySelector('.world-error')!.textContent = '';
+    terrainButton.disabled = x > WORLD_STANDARD_MAX || y > WORLD_STANDARD_MAX;
+    form.querySelector('.world-error')!.textContent = terrainButton.disabled && wide.checked ? terrainLimit : '';
   }
   update();
   form.addEventListener('input', update);
@@ -207,8 +217,8 @@ function promptWorld(
         const y = Number(rows.value);
         const km = Number(scale.value);
         const error = worldCreationError(name.value ?? '', x, y, km, wide.checked);
-        if (error) {
-          form.querySelector('.world-error')!.textContent = error;
+        if (error || (terrain && terrainButton.disabled)) {
+          form.querySelector('.world-error')!.textContent = error || terrainLimit;
           return;
         }
         finish(

@@ -387,3 +387,32 @@ test('v15.0からの再保存で既存のパレット番号を保ち、全図面
       assert.deepEqual(JSON.parse(decoder.decode(await zip.read(path))).layers.terrain.palette, [...prior, 'grass']);
     }
   });
+
+test('複数地域の一括追加でワールド地形を一度だけ読み出し、編集結果を保存する', /** 地域数に依存する重複書出しを検出する。@param なし @returns 完了 */ async () => {
+  const state = worldState({name:'複数地域', cols:64, rows:64, cellKilometers:2, north:'top', wideWorldApproved:false});
+  const base = await WorkPackage.open(await encodeNewWork(state,date));
+  const paint = state.drawing.paint;
+  paint['0,0'] = 'grass';
+  let reads = 0;
+  Object.defineProperty(state.drawing,'paint',{
+    /** 保存対象の取得を数える。@param なし @returns 地形 */
+    get() { reads++; return paint; },
+  });
+  const updates = [];
+  for (const X of [1, 8, 15]) {
+    const id = crypto.randomUUID();
+    state.regions.push({id, position:{X,Y:4,SX:0,SY:0,anchor:'center'}});
+    const doc = createDocument(32,32);
+    doc.name = '地域' + X;
+    const thumbnail = await encodeTilePng(32,32,new Uint8Array(32*32));
+    updates.push({id, doc, thumbnail, ids:new Map(), sources:new Map()});
+  }
+  const saved = await WorkPackage.open(await base.encodeRegions(updates,date,new Set(),state));
+  assert.equal(reads,1);
+  assert.equal(saved.regions.length,3);
+  assert.equal(saved.drawingBase().drawing.paint['0,0'],'grass');
+  paint['0,0'] = 'mountain';
+  const edited = await WorkPackage.open(await saved.encodeRegions(updates,date,new Set(),state));
+  assert.equal(reads,2);
+  assert.equal(edited.drawingBase().drawing.paint['0,0'],'mountain');
+});

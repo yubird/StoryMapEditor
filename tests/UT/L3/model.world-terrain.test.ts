@@ -9,7 +9,7 @@ import { TerrainGenerator } from '../../../src/features/world/terrain/generator.
 import { generateOutline } from '../../../src/features/world/terrain/outline.ts';
 import { TerrainPlan, measureTrial } from '../../../src/features/world/terrain/plan.ts';
 import { LANDFORMS, MATERIAL, type TerrainSettings } from '../../../src/features/world/terrain/presets.ts';
-import { drainage, elevation } from '../../../src/features/world/terrain/relief.ts';
+import { drainage, elevation, moisture } from '../../../src/features/world/terrain/relief.ts';
 import { WORLD_SCALES } from '../../../src/modes/world/config.ts';
 
 const world: WorldDocument = {
@@ -220,6 +220,7 @@ test('陸の水は隣接セルを通って岸か外周に全量流出する', /*
     }
     const { down, flow } = drainage(96, height, land);
     let out = 0;
+    const incoming = new Uint32Array(land.length);
     for (let p = 0; p < land.length; p++) {
       if (!land[p]) {
         assert.equal(down[p], -2);
@@ -234,12 +235,95 @@ test('陸の水は隣接セルを通って岸か外周に全量流出する', /*
         );
         out += flow[p];
       } else {
-        assert.ok(adjacent.includes(down[p]));
+        const q = down[p];
+        assert.ok(q >= 0 && q < land.length && land[q]);
+        assert.equal(Math.max(Math.abs(p % 96 - q % 96), Math.abs(Math.floor(p/96)-Math.floor(q/96))), 1);
+        incoming[q] += flow[p];
         assert.ok(flow[down[p]] > flow[p]);
       }
     }
     assert.equal(out, count(land, 1));
+    for (let p=0;p<land.length;p++) {
+      assert.equal(flow[p], incoming[p] + land[p]);
+    }
   }
+});
+
+test('水は斜めの距離も考慮し、最も勾配の急な下流へ合流する', /** 斜めが最も低い場合と最も急な場合を分ける。@param なし @returns なし */ () => {
+  const cols = 9;
+  const land = new Uint8Array(cols * cols).fill(1);
+  const height = new Float32Array(land.length);
+  const center = 4 * cols + 4;
+  for (const across of [0.25, 1]) {
+    for (let p=0;p<land.length;p++) {
+      height[p] = 20 - Math.floor(p / cols) - across * (p % cols);
+    }
+    const {down} = drainage(cols,height,land);
+    assert.equal(down[center], center + cols + (across === 1 ? 1 : 0));
+  }
+});
+
+test('同じ平地では集水量が増すほど広く潤い、尾根と対岸への広がりは抑える', /** 合流前後に相当する集水量で水分の到達範囲を比べる。@param なし @returns なし */ () => {
+  const cols = 65;
+  const height = new Float32Array(cols * cols);
+  const flow = new Uint32Array(height.length).fill(1);
+  const center = 32 * cols + 32;
+  flow[center] = 63;
+  assert.ok(!moisture(cols,height,flow).some(Boolean));
+  flow[center] = 64;
+  const tributary = moisture(cols,height,flow);
+  flow[center] = 4096;
+  const main = moisture(cols,height,flow);
+  assert.ok(tributary[center] > 0 && main[center] > tributary[center]);
+  assert.equal(tributary[center+6],0);
+  assert.ok(main[center+6] > 0);
+  for(let y=0;y<cols;y++) {
+    height[y*cols+35] = 1;
+    flow[y*cols+29] = 0;
+  }
+  const valley = moisture(cols,height,flow);
+  assert.ok(valley[center+2] > 0);
+  assert.equal(valley[center+6],0);
+  assert.equal(valley[center-6],0);
+  flow.fill(0);
+  flow[center] = 4096;
+  flow[center+cols+1] = 1;
+  assert.equal(moisture(cols,height,flow)[center+cols+1],0);
+});
+
+test('乾燥した大きな島の南岸に草を残しながら櫛状の縦筋を抑える', /** 南の海から内陸へ向けて細い草だけが並ぶ列を数える。@param なし @returns なし */ () => {
+  const n = 1024;
+  const cells = new TerrainGenerator().generate(
+    { ...world, cols: n, rows: n },
+    { ...settings, mountains: 51, humidity: 11 },
+  );
+  let coast = 0;
+  let green = 0;
+  let thin = 0;
+  for (let x = 1; x < n - 1; x++) {
+    let p = (n - 1) * n + x;
+    while (p >= 0 && cells[p] === MATERIAL.water) {
+      p -= n;
+    }
+    if (p < 0) {
+      continue;
+    }
+    coast++;
+    let streak = 0;
+    let plants = false;
+    for (let q = p; q >= 0 && q > p - n * 36 && cells[q] !== MATERIAL.water; q -= n) {
+      if (cells[q] === MATERIAL.grass || cells[q] === MATERIAL.forest) {
+        plants = true;
+      }
+      if (cells[q] === MATERIAL.grass && cells[q - 1] === MATERIAL.earth && cells[q + 1] === MATERIAL.earth) {
+        streak++;
+      }
+    }
+    if (plants) green++;
+    if (streak >= 8) thin++;
+  }
+  assert.ok(green > coast * 0.1);
+  assert.ok(thin < coast * 0.01);
 });
 
 test('水域のみでは山も塗らず、山岳位置を変えても海岸線と山の面積を保つ', /** 山の境界の同高セルと調整値の端を含めて比較する。@param なし @returns なし */ () => {
@@ -381,8 +465,8 @@ test('ワールドの作成条件と生成パラメータの範囲外を拒否�
 
 test('各素材で湿潤度45の配分を保ち、高い湿潤度でも森林が段階的に増える', /** 同じ半島の湿潤度を変え、初期値と変化の方向を検証する。@param なし @returns なし */ () => {
   const generator = new TerrainGenerator();
-  // 調整前の半島、全体シード42、山岳位置0、山岳度30の森林と草のセル数。
-  const original = { forest: [16458, 3824], grass: [7077, 12239], dry: [1333, 4950] };
+  // 8方向の集水と平地への水分伝播を適用した半島、全体シード42、山岳位置0、山岳度30の森林と草のセル数。
+  const original = { forest: [15876, 4413], grass: [5966, 13107], dry: [1380, 3996] };
   for (const cover of ['forest', 'grass', 'dry'] as const) {
     let forests = 0;
     let green = 0;

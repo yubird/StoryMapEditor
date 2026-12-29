@@ -292,7 +292,7 @@ export async function encodeNewWork(state: WorldState, savedTimestamp: string): 
   retainGrid(grids, 'world', state.drawing.editGrid);
   const blob = await zipWithGrids(files, grids);
   const restored = await WorkPackage.open(blob);
-  restored.drawingBase();
+  restored.drawingBase(true);
   return blob;
 }
 
@@ -1127,6 +1127,30 @@ export class WorkPackage {
       manifest.fileInfo.savedTimestamp = savedTimestamp;
       files.set('manifest.json', new TextEncoder().encode(JSON.stringify(manifest)));
     }
+    // 地域ごとの索引が揃ってから、共通の地形と地点を一度だけ書き出す。
+    if (state && changed.size) {
+      world.worldInfo = state.info;
+      if (state.viewport === undefined) {
+        delete world.viewport;
+      } else {
+        world.viewport = worldViewport(state.viewport);
+      }
+      const drawing = object(world.drawingData);
+      delete drawing.trackLines;
+      delete drawing.tunnels;
+      Object.assign(drawing, {
+        routes: state.drawing.routes ?? [],
+        paint: state.drawing.paint,
+        labels: cloneDrawing(state.drawing.labels),
+        ...savedMarkers(state),
+      });
+      retainMaskIds(drawing, object(this.world.drawingData));
+      await saveDrawingTiles(files, 'world', drawing, object(world.worldInfo), 'world', {
+        source: grids.get('world'),
+        target: state.drawing.editGrid,
+      });
+      retainGrid(grids, 'world', state.drawing.editGrid);
+    }
     world.draftImages = savedDrafts(drafts, manifest.regions);
     files.set('world.json', new TextEncoder().encode(JSON.stringify(world)));
     const blob = await zipWithGrids(files, grids);
@@ -1361,27 +1385,6 @@ export class WorkPackage {
       names[plan] = newNames[plan];
     }
     if (state) {
-      world.worldInfo = state.info;
-      if (state.viewport === undefined) {
-        delete world.viewport;
-      } else {
-        world.viewport = worldViewport(state.viewport);
-      }
-      const drawing = object(world.drawingData);
-      delete drawing.trackLines;
-      delete drawing.tunnels;
-      Object.assign(drawing, {
-        routes: state.drawing.routes ?? [],
-        paint: state.drawing.paint,
-        labels: cloneDrawing(state.drawing.labels),
-        ...savedMarkers(state),
-      });
-      retainMaskIds(drawing, object(this.world.drawingData));
-      await saveDrawingTiles(files, 'world', drawing, object(world.worldInfo), 'world', {
-        source: grids.get('world'),
-        target: state.drawing.editGrid,
-      });
-      retainGrid(grids, 'world', state.drawing.editGrid);
       palettes.world = state.palette;
     }
     files.set('manifest.json', encoder.encode(JSON.stringify(manifest)));
@@ -1573,7 +1576,7 @@ export class WorkPackage {
     files.set('palettes.json', encoder.encode(JSON.stringify(palettes)));
     const blob = await zipWithGrids(files, grids);
     const restored = await WorkPackage.open(blob);
-    restored.drawingBase();
+    restored.drawingBase(true);
     return blob;
   }
 

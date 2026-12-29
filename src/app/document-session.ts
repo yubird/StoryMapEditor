@@ -19,6 +19,7 @@ import { ProjectFiles, readProject } from './project-files.ts';
 import { EditorFeedback } from './editor-feedback.ts';
 import { element } from '../utils/element.ts';
 import { createWorldDialog } from '../features/world/creation.ts';
+import { prepareTerrainWork } from '../modes/world/work-storage.ts';
 import { showWorld } from '../modes/world/view.ts';
 import { facilityIndex } from '../features/persistence/work-session.ts';
 import { readRegionFloorplan, type PreparedFloorplans, type RegionEntry } from '../features/persistence/region-read.ts';
@@ -258,8 +259,8 @@ export class EditorDocumentSession {
     if (this.worldActive) {
       this.closeWorld();
     }
-    const world = await createWorldDialog();
-    if (!world) {
+    const created = await createWorldDialog(prepareTerrainWork);
+    if (!created) {
       return;
     }
     this.editor.feedback.clearStatus();
@@ -289,13 +290,14 @@ export class EditorDocumentSession {
     this.worldActive = true;
     resetSelectionFilter();
     this.worldEditor = showWorld(
-      world,
+      created.prepared?.world ?? created.world,
       this.editor.feedback.withSaveProgress.bind(this.editor.feedback),
-      undefined,
+      created.prepared?.source,
       this.openWorkRegion.bind(this),
       this.editor.menuAction,
       this.editor.paletteEditor,
       this.editor.panels,
+      false,
     );
     this.watchSession();
   }

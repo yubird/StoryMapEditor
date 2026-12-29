@@ -6,10 +6,18 @@ import { themedButton } from '../../../components/themed-button.ts';
 import { mountDropdown } from '../../../components/themed-dropdown.ts';
 import type { WorldDocument } from '../model.ts';
 import { COVERS, DEFAULT_HUMIDITY, LANDFORMS, type TerrainSettings } from './presets.ts';
-import { TerrainPlan } from './plan.ts';
+import { TerrainPlan, type PlannedRegion } from './plan.ts';
 import { TerrainPlanning } from './planning.ts';
 import { TerrainPreview } from './preview.ts';
 import type { TerrainOutput, TerrainRequest, TerrainResult } from './terrain.worker.ts';
+
+export type PrepareTerrain<T> = (
+  world: WorldDocument,
+  cells: Uint8Array,
+  regions: readonly PlannedRegion[],
+  signal: AbortSignal,
+) => Promise<T>;
+type TerrainExit<T> = { world: WorldDocument } | { world: WorldDocument; prepared: T };
 
 export interface TerrainDraft {
   plan?: TerrainPlan;
@@ -79,13 +87,15 @@ function preset(definitions: Record<string, { title: string }>, value: string, n
  * @param initial 新規作成時の入力
  * @param draft 戻る操作で引き継ぐ候補と入力
  * @param resize 縮尺・寸法の入力
- * @returns 新規作成画面に戻す設定
+ * @param prepare 表示中の候補から作品を準備する処理
+ * @returns 新規作成画面に戻す設定または組み立てた作品
  */
-export function showTerrain(
+export function showTerrain<T>(
   initial: WorldDocument,
   draft: TerrainDraft,
   resize: (world: WorldDocument) => Promise<WorldDocument | null>,
-): Promise<WorldDocument> {
+  prepare: PrepareTerrain<T>,
+): Promise<TerrainExit<T>> {
   const dialog = document.createElement('dialog');
   dialog.className = 'terrain-screen';
   dialog.setAttribute('aria-labelledby', 'terrain-title');
@@ -149,9 +159,8 @@ export function showTerrain(
   let cancelJob: (() => void) | undefined;
   const busy = document.createElement('dialog');
   busy.className = 'terrain-busy';
-  busy.setAttribute('aria-label', '地形を生成中');
   busy.innerHTML =
-    '<div class="loading-content"><div class="loading-spinner"></div><strong>地形を生成中…</strong></div><div class="dialog-actions"></div>';
+    '<div class="loading-content"><div class="loading-spinner"></div><strong></strong></div><div class="dialog-actions"></div>';
   const stop = themedButton(
     'キャンセル',
     /**
@@ -210,27 +219,18 @@ export function showTerrain(
     const { cols, rows, cellKilometers: km } = world;
     toolbar.querySelector('.terrain-size')!.textContent = `1セル ${km}km / ${cols * km}km × ${rows * km}km`;
     toolbar.inert = !shown;
+    create.disabled = !shown;
   }
 
   /**
-   * 取消、失敗時には画面も設定も変更せず、同じWorkerからの遅延通知も無視する。
-   * @param next 生成する条件
-   * @returns 生成開始または確認の取消
+   * 地形の計算と作品の組み立てで同じ待機表示と取消操作を使う。
+   * @param label 待機表示
+   * @returns この処理の取消状態と終了処理
    */
-  async function generate(next: TerrainRequest): Promise<void> {
-    if (confirming || cancelJob || !dialog.open) {
-      return;
-    }
-    if (plan.regions.length) {
-      confirming = true;
-      try {
-        if (!(await planning.confirmReset()) || !dialog.open) {
-          return;
-        }
-      } finally {
-        confirming = false;
-      }
-    }
+  function beginJob(label: string) {
+    const controller = new AbortController();
+    busy.setAttribute('aria-label', label);
+    busy.querySelector('strong')!.textContent = label + '…';
     const focus = draft.candidate && document.activeElement instanceof HTMLElement ? document.activeElement : first;
     error.textContent = '';
     layout.inert = true;
@@ -257,6 +257,7 @@ export function showTerrain(
         return;
       }
       cancelJob = undefined;
+      controller.abort();
       window.clearTimeout(timer);
       if (worker) {
         worker.onmessage = worker.onerror = worker.onmessageerror = null;
@@ -284,19 +285,42 @@ export function showTerrain(
     function cancel(): void {
       finish(true);
     }
+    cancelJob = cancel;
+    return { signal: controller.signal, finish };
+  }
+
+  /**
+   * 取消、失敗時には画面も設定も変更せず、同じWorkerからの遅延通知も無視する。
+   * @param next 生成する条件
+   * @returns 生成開始または確認の取消
+   */
+  async function generate(next: TerrainRequest): Promise<void> {
+    if (confirming || cancelJob || !dialog.open) {
+      return;
+    }
+    if (plan.regions.length) {
+      confirming = true;
+      try {
+        if (!(await planning.confirmReset()) || !dialog.open) {
+          return;
+        }
+      } finally {
+        confirming = false;
+      }
+    }
+    const { signal, finish } = beginJob('地形を生成中');
     /**
      * 異常終了したWorkerは使い回さない。
      * @param なし
      * @returns なし
      */
     function fail(): void {
-      if (cancelJob !== cancel) {
+      if (signal.aborted) {
         return;
       }
       error.textContent = '地形を生成できませんでした。';
       finish(true);
     }
-    cancelJob = cancel;
     try {
       worker ??= new Worker(new URL('./terrain.worker.ts', import.meta.url), { type: 'module' });
       worker.onerror = fail;
@@ -308,7 +332,7 @@ export function showTerrain(
          * @returns なし
          */
         (event: MessageEvent<TerrainResult>) => {
-          if (cancelJob !== cancel) {
+          if (signal.aborted) {
             return;
           }
           const result = event.data;
@@ -399,19 +423,21 @@ export function showTerrain(
     field.addEventListener('input', update);
   }
 
+  const create = themedButton('作品を作成', undefined, true);
+  header.append(create);
   return new Promise(
     /**
-     * 新規作成の設定に戻るまで待つ。
+     * 戻る操作または作品の確定を待つ。
      * @param resolve 遷移先への通知
      * @returns なし
      */
     resolve => {
       /**
-       * 生成画面に属する資源を解放し、現在の設定で新規作成に戻る。
-       * @param なし
+       * 生成画面に属する資源を解放する。
+       * @param result 確定した作品または戻り先の設定
        * @returns なし
        */
-      function back(): void {
+      function close(result: TerrainExit<T>): void {
         if (cancelJob || !dialog.open) {
           return;
         }
@@ -421,8 +447,40 @@ export function showTerrain(
         busy.remove();
         dialog.close();
         dialog.remove();
-        resolve(world);
+        resolve(result);
       }
+      /**
+       * 新規作成の設定に戻る。
+       * @param なし
+       * @returns なし
+       */
+      function back(): void {
+        close({ world });
+      }
+      /**
+       * 表示中の地形と配置だけを確定し、失敗時は候補と計測を残す。
+       * @param なし
+       * @returns なし
+       */
+      async function commit(): Promise<void> {
+        if (!draft.candidate || confirming || cancelJob || !dialog.open) {
+          return;
+        }
+        const { signal, finish } = beginJob('作品を作成中');
+        try {
+          const prepared = await prepare(world, draft.candidate.cells, structuredClone(plan.regions), signal);
+          if (!signal.aborted) {
+            finish(true);
+            close({ world, prepared });
+          }
+        } catch {
+          if (!signal.aborted) {
+            error.textContent = '作品を作成できませんでした。';
+            finish(false);
+          }
+        }
+      }
+      create.addEventListener('click', commit);
       header.prepend(themedButton('戻る', back));
       dialog.addEventListener(
         'cancel',

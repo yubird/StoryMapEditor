@@ -251,6 +251,7 @@ export class WorldEditor {
    * @param onGlobal ファイル操作
    * @param paletteEditor 共通パレット画面
    * @param panels 共通の拡張パネル
+   * @param saved 読取元が保存済みの作品か
    * @returns 編集画面
    */
   constructor(
@@ -261,12 +262,13 @@ export class WorldEditor {
     private onGlobal?: (action: EditorCommand) => void,
     paletteEditor?: PaletteEditor,
     panels?: ExtensionPanels,
+    saved = !!source,
   ) {
     this.panels = panels ?? new ExtensionPanels(this.toggleStandalonePanel.bind(this));
     this.paletteEditor = paletteEditor ?? new PaletteEditor();
     this.state = 'drawing' in info ? cloneDrawing(info) : worldState(info);
     tileDrawing(this.state.drawing);
-    if (!source) {
+    if (!saved) {
       this.state.drawing.editGrid ??= {};
     }
     const editor = this;
@@ -325,11 +327,12 @@ export class WorldEditor {
         cancelGesture: this.cancelGesture.bind(this, true),
       },
       source,
+      saved,
     );
     const drafts = this.storage.drafts;
     if (drafts) {
       this.workHistory = new WorkHistory(
-        !!source,
+        saved,
         drafts.stage.bind(drafts, 'history'),
         undefined,
         this.storage.pruneHistorySources.bind(this.storage),

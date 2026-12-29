@@ -9,32 +9,43 @@ import { MATERIAL } from './presets.ts';
 export const MOISTURE_SCALE = 100;
 
 /**
- * 横と縦の往復で最も近い海・湖までのマンハッタン距離を求める。
+ * 上下左右を1、斜めを√2として最も近い水域までの距離を往復走査で近似する。
  * @param cols 列数
  * @param land 陸が1のセル配列
  * @returns 陸地の面積と水域までの距離
  */
 function coastDistance(cols: number, land: Uint8Array) {
-  const distance = new Uint16Array(land.length);
-  // 未到達値には図面内の最大距離より大きく、隣接セルで1を足しても収まる値を使う。
-  const far = cols + land.length / cols;
+  const distance = new Float32Array(land.length);
   let area = 0;
   for (let p = 0; p < land.length; p++) {
-    if (!land[p]) {
-      continue;
+    if (land[p]) {
+      area++;
+      distance[p] = Infinity;
     }
-    area++;
-    distance[p] = Math.min(far, p % cols ? distance[p - 1] + 1 : far, p >= cols ? distance[p - cols] + 1 : far);
   }
-  for (let p = land.length - 1; p >= 0; p--) {
-    if (!land[p]) {
-      continue;
-    }
-    if (p % cols !== cols - 1) {
-      distance[p] = Math.min(distance[p], distance[p + 1] + 1);
-    }
-    if (p + cols < land.length) {
-      distance[p] = Math.min(distance[p], distance[p + cols] + 1);
+  // 往路は左と上の3セル、復路は右と下の3セルを参照する。
+  for (const step of [1, -1]) {
+    const start = step === 1 ? 0 : land.length - 1;
+    for (let p = start; p >= 0 && p < land.length; p += step) {
+      if (!land[p]) {
+        continue;
+      }
+      const x = p % cols;
+      const previous = p - step * cols;
+      let d = distance[p];
+      if (x - step >= 0 && x - step < cols) {
+        d = Math.min(d, distance[p - step] + 1);
+      }
+      if (previous >= 0 && previous < land.length) {
+        d = Math.min(d, distance[previous] + 1);
+        if (x > 0) {
+          d = Math.min(d, distance[previous - 1] + Math.SQRT2);
+        }
+        if (x + 1 < cols) {
+          d = Math.min(d, distance[previous + 1] + Math.SQRT2);
+        }
+      }
+      distance[p] = d;
     }
   }
   return { distance, area };
@@ -61,8 +72,15 @@ export function elevation(cols: number, land: Uint8Array, seed: number) {
     const x = ((p % cols) + 0.5) / cols;
     const y = (Math.floor(p / cols) + 0.5) / rows;
     const raw = 1.4 + 0.5 * hills(4 * x, 4 * y, seed + 8) + 0.44 * (1 - Math.abs(hills(7 * x, 7 * y, seed + 32)));
-    const t = Math.min(1, distance[p] / (short * 0.036));
-    height[p] = 0.01 + t * (2 - t) * Math.max(0.01, raw);
+    // 海岸平野の奥行きに緩やかな凹凸をつけ、海に近いほど勾配を緩める。
+    let slope = 1;
+    if (distance[p] < short * 0.06) {
+      const variation = hills(24 * x, 24 * y, seed + 63);
+      const width = short * Math.max(0.02, Math.min(0.06, 0.04 + 0.014 * variation));
+      const t = Math.min(1, distance[p] / width);
+      slope = t * t * (3 - 2 * t);
+    }
+    height[p] = 0.01 + slope * Math.max(0.01, raw);
     sorted[used++] = height[p];
   }
   sorted.sort();
@@ -92,9 +110,6 @@ export function drainage(cols: number, height: Float32Array, land: Uint8Array) {
    * @returns なし
    */
   function push(p: number, parent: number): void {
-    if (down[p] !== -2) {
-      return;
-    }
     down[p] = parent;
     if (parent >= 0) {
       level[p] = Math.max(level[p], level[parent] + 0.0004 * (1 + (Math.imul(p ^ (p >>> 5), 1597334677) >>> 29)));
@@ -146,57 +161,101 @@ export function drainage(cols: number, height: Float32Array, land: Uint8Array) {
       i = j;
     }
     heap[i] = last;
-    if (p % cols && land[p - 1]) {
-      push(p - 1, p);
-    }
-    if (p % cols !== cols - 1 && land[p + 1]) {
-      push(p + 1, p);
-    }
-    if (p >= cols && land[p - cols]) {
-      push(p - cols, p);
-    }
-    if (p < size - cols && land[p + cols]) {
-      push(p + cols, p);
+    // 外周と水際は登録済み。対角方向も含めて内陸のくぼみをたどる。
+    const x = p % cols;
+    for (let row = p - cols; row <= p + cols; row += cols) {
+      if (row < 0 || row >= size) {
+        continue;
+      }
+      const first = x ? row - 1 : row;
+      const last = x + 1 < cols ? row + 1 : row;
+      for (let q = first; q <= last; q++) {
+        if (land[q] && down[q] === -2) {
+          push(q, p);
+        }
+      }
     }
   }
+  // 岸と外周以外は必ず8近傍を持つ。低い順に処理済みなので逆順で支流の分も集まる。
+  const steps = [-1, 1, -cols, cols, -cols - 1, -cols + 1, cols - 1, cols + 1];
   for (let j = used - 1; j >= 0; j--) {
     const p = order[j];
-    if (down[p] >= 0) {
-      flow[down[p]] += flow[p];
+    if (down[p] < 0) {
+      continue;
     }
+    // 比高を移動距離で割り、斜めに偏らず最も急な下りへ流す。
+    let steepest = 0;
+    for (let k = 0; k < steps.length; k++) {
+      const q = p + steps[k];
+      const gradient = (level[p] - level[q]) * (k < 4 ? 1 : Math.SQRT1_2);
+      if (land[q] && gradient > steepest) {
+        steepest = gradient;
+        down[p] = q;
+      }
+    }
+    flow[down[p]] += flow[p];
   }
   return { flow, down };
 }
+
 /**
- * 集水域が広いほど川筋の影響範囲を広げ、標高差で斜面への広がりを抑える。
+ * 合流で増えた水分を強い地点から順に周囲の陸へ伝える。平地では遠くまで届き、尾根を越えにくい。
  * @param cols 列数
  * @param height 標高
  * @param flow セルごとの集水量
  * @returns 基準の湿潤度に加える水分
  */
-function moisture(cols: number, height: Float32Array, flow: Uint32Array): Uint8Array {
-  const rows = height.length / cols;
+export function moisture(cols: number, height: Float32Array, flow: Uint32Array): Uint8Array {
   const near = new Uint8Array(height.length);
+  const short = Math.min(cols, height.length / cols);
+  // 大きな図面では短い並行流を弱め、まとまった流れには広い平地を潤す余地を持たせる。
+  const scale = Math.max(1, (short / 256) ** 0.4);
+  const threshold = Math.max(64, short / 4);
+  const buckets: number[][] = [];
+  const maximum = 48;
+  for (let i = 0; i <= maximum; i++) {
+    buckets.push([]);
+  }
   for (let p = 0; p < flow.length; p++) {
-    if (flow[p] < 64) {
+    if (flow[p] < threshold) {
       continue;
     }
-    const x = p % cols;
-    const y = Math.floor(p / cols);
-    const strength = Math.min(1, Math.log2(flow[p] / 64) / 5);
-    const radius = 4 + 6 * strength;
-    for (let j = Math.max(0, Math.ceil(y - radius)); j <= Math.min(rows - 1, y + radius); j++) {
-      for (let i = Math.max(0, Math.ceil(x - radius)); i <= Math.min(cols - 1, x + radius); i++) {
-        const q = j * cols + i;
-        if (!flow[q]) {
+    const water = Math.min(maximum, Math.round(23 + 4 * Math.log2(flow[p] / threshold)));
+    near[p] = water;
+    buckets[water].push(p);
+  }
+  // 水分が必ず1以上減るので、確定した地点を再探索する必要はない。
+  for (let water = maximum; water > 1; water--) {
+    // 水量が多いほど距離による減衰を抑える。高い側への移動はさらに急速に減衰させる。
+    const loss = (6 - 0.11 * (water - 20)) / scale;
+    for (const p of buckets[water]) {
+      if (near[p] !== water) {
+        continue;
+      }
+      const x = p % cols;
+      for (let row = p - cols; row <= p + cols; row += cols) {
+        if (row < 0 || row >= flow.length) {
           continue;
         }
-        const horizontal = 1 - Math.sqrt((x - i) ** 2 + (y - j) ** 2) / radius;
-        if (horizontal <= 0) {
-          continue;
+        const first = x ? row - 1 : row;
+        const last = x + 1 < cols ? row + 1 : row;
+        for (let q = first; q <= last; q++) {
+          if (!flow[q] || near[q] >= water - 1) {
+            continue;
+          }
+          const diagonal = q !== row && row !== p;
+          // 角で接するだけの別の陸地へは水分を渡さない。
+          if (diagonal && !flow[row] && !flow[p + (q - row)]) {
+            continue;
+          }
+          const rise = height[q] - height[p];
+          const step = diagonal ? Math.SQRT2 : 1;
+          const next = water - Math.max(1, Math.round(loss * step + Math.abs(rise) * (rise > 0 ? 65 : 18)));
+          if (next > near[q]) {
+            near[q] = next;
+            buckets[next].push(q);
+          }
         }
-        const weight = horizontal * Math.exp(-Math.max(0, height[q] - height[p]) * 3);
-        near[q] = Math.max(near[q], Math.round(Math.fround(weight * (23 + 20 * strength))));
       }
     }
   }

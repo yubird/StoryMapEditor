@@ -64,7 +64,7 @@
 | --- | --- | --- | --- |
 | 実装 | `showWorld` | ワールド画面に地域入場と共通操作の呼出先を渡す | [view.ts](../../../src/modes/world/view.ts) |
 | 実装 | `createWorldDialog / promptWorld` | 新規作成の操作と、地形生成時の寸法・縮尺の入力を受け付ける | [creation.ts](../../../src/features/world/creation.ts) |
-| 実装 | `showTerrain` | 入力と表示中の候補を管理し、生成・再生成と取消を制御する | [screen.ts](../../../src/features/world/terrain/screen.ts) |
+| 実装 | `showTerrain` | 入力と表示中の候補を管理し、生成・再生成・確定と取消を制御する | [screen.ts](../../../src/features/world/terrain/screen.ts) |
 | 実装 | `promptRegion` | 通常編集と地形生成画面で空白地域の名称と寸法を受け取る | [region-input.ts](../../../src/features/world/region-input.ts) |
 | 実装 | `TerrainPlan / measureTrial` | 候補の地域と仮ルートを保持し、標準徒歩の所要時間を求める | [plan.ts](../../../src/features/world/terrain/plan.ts) |
 | 実装 | `TerrainPlanning` | 地域配置、経由点操作、計測表示と再生成前の破棄確認を扱う | [planning.ts](../../../src/features/world/terrain/planning.ts) |
@@ -73,13 +73,16 @@
 | 実装 | `LANDFORMS / COVERS / TERRAIN_PALETTE` | 地形の骨格、素材の配分、生成用のセル値を定義する | [presets.ts](../../../src/features/world/terrain/presets.ts) |
 | 実装 | `sampleShape / hills` | シードに従って骨格を抽選し、海岸線に凹凸を加える | [shape.ts](../../../src/features/world/terrain/shape.ts)・[noise.ts](../../../src/features/world/terrain/noise.ts) |
 | 実装 | `generateOutline` | 変形後の陸と水域の面積と接続を検査する | [outline.ts](../../../src/features/world/terrain/outline.ts) |
-| 実装 | `createRelief / drainage` | 標高と集水量から植生に使う水分を求める | [relief.ts](../../../src/features/world/terrain/relief.ts) |
+| 実装 | `createRelief / elevation / drainage / moisture` | 岸の起伏、8方向の流出と合流を計算し、地形に沿って水分を広げる | [relief.ts](../../../src/features/world/terrain/relief.ts) |
 | 実装 | `TerrainGenerator.generate` | 輪郭と起伏を再利用し、指定した素材でセル列を生成する | [generator.ts](../../../src/features/world/terrain/generator.ts) |
 | テスト | 地形生成は設定を手動で反映し、別の山並みでは未反映の入力と海岸線を保つ | 素材・山岳度・湿潤度と山岳位置を別々に反映し、画像を比較する | [editor.world-terrain.spec.ts](../../../tests/ST/L5/browser/editor.world-terrain.spec.ts) |
 | テスト | 縮尺とセル数を見直し、戻る操作で入力と直前の地形を復元する | 寸法表示、拡縮と移動、縮尺変更時の生成要求回数と海岸線の変化、候補と入力の復元を確認する | [editor.world-terrain.spec.ts](../../../tests/ST/L5/browser/editor.world-terrain.spec.ts) |
 | テスト | 生成直後から操作を止め、150ms前後の取消・失敗では直前の候補を維持する | 操作ロック、待機表示と、遅れて届いた結果の破棄を確認する | [editor.world-terrain.spec.ts](../../../tests/ST/L5/browser/editor.world-terrain.spec.ts) |
 | テスト | 既存ワールドから新規作成に進み、初回の生成失敗後に再試行できる | 初回の異常終了と再試行後に入力画面へ戻って新規作成を取り消せることを確認する | [editor.world-terrain.spec.ts](../../../tests/ST/L5/browser/editor.world-terrain.spec.ts) |
-| テスト | パッケージ版で地形を生成し、メニューからの新規作成の割り込みを防ぐ | 出力アプリで生成、作品メニューの扱い、仮ルート計測と作成取消後の初期化を確認する | [editor.world-terrain.e2e.ts](../../../tests/ST/L5/desktop/editor.world-terrain.e2e.ts) |
+| テスト | 地形と複数地域の確定は失敗と取消から再試行でき、仮ルートを残さない | 部分確定を防ぎ、保存した全セルと地域の位置・寸法・内容を照合する | [editor.world-terrain.spec.ts](../../../tests/ST/L5/browser/editor.world-terrain.spec.ts) |
+| テスト | 地域なしの水域のみを確定し、手描きの履歴と保存後の未設定セルを保つ | 初期履歴、手描き後の取消と再実行、水域と未設定セルの復元を調べる | [editor.world-terrain.spec.ts](../../../tests/ST/L5/browser/editor.world-terrain.spec.ts) |
+| テスト | 地形生成は両辺2048セルまでとし、広域の空白作成と編集を保つ | 新規作成・再生成での上限と、広域の空白作成後のブラシ操作を調べる | [editor.world-terrain.spec.ts](../../../tests/ST/L5/browser/editor.world-terrain.spec.ts) |
+| テスト | パッケージ版で地形を生成し、メニューからの新規作成の割り込みを防ぐ | 出力アプリで生成、作品メニューの扱い、仮ルート計測、初回保存取消と未保存の履歴を確認する | [editor.world-terrain.e2e.ts](../../../tests/ST/L5/desktop/editor.world-terrain.e2e.ts) |
 | テスト | 地域間の仮ルートは各縮尺で折れ線の総距離を徒歩時間に換算し、端点の移動と削除に追従する | 全縮尺と複数ルートへの反映を照合する | [model.world-terrain.test.ts](../../../tests/UT/L3/model.world-terrain.test.ts) |
 | テスト | 地域の配置数に上限を設けず、10件目の通知は再生成後にも繰り返さない | 100地域を2回配置し、通知判定を照合する | [model.world-terrain.test.ts](../../../tests/UT/L3/model.world-terrain.test.ts) |
 | テスト | 地域の配置と仮ルートの折れ線編集で距離と徒歩時間が追従する | 地域の設定、配置間隔、経由点と端点の操作を確認する | [editor.world-terrain.spec.ts](../../../tests/ST/L5/browser/editor.world-terrain.spec.ts) |
@@ -87,10 +90,17 @@
 | テスト | 地域配置後は各再生成の前に警告し、取消や失敗で残した配置と計測を成功時だけ消す | 再生成の確認、取消、失敗と成功を照合する | [editor.world-terrain.spec.ts](../../../tests/ST/L5/browser/editor.world-terrain.spec.ts) |
 | テスト | 12地形の面積と外周への接続を最小寸法と縦長・横長で守る | 最終的な輪郭の面積と連結した領域の数を調べる | [model.world-terrain.test.ts](../../../tests/UT/L3/model.world-terrain.test.ts) |
 | テスト | 大陸と島々では沖の島が図面の四辺まで自然に続く | 方向別の再現例で、大陸から離れた島が外周まで続くことを確認する | [model.world-terrain.test.ts](../../../tests/UT/L3/model.world-terrain.test.ts) |
+| テスト | 陸の水は隣接セルを通って岸か外周に全量流出する | 川筋の循環、行またぎと水域への混入を検出する | [model.world-terrain.test.ts](../../../tests/UT/L3/model.world-terrain.test.ts) |
+| テスト | 水は斜めの距離も考慮し、最も勾配の急な下流へ合流する | 斜めが最も低い場合と最も急な場合を分ける | [model.world-terrain.test.ts](../../../tests/UT/L3/model.world-terrain.test.ts) |
+| テスト | 同じ平地では集水量が増すほど広く潤い、尾根と対岸への広がりは抑える | 合流前後に相当する集水量で水分の到達範囲を比べる | [model.world-terrain.test.ts](../../../tests/UT/L3/model.world-terrain.test.ts) |
+| テスト | 乾燥した大きな島の南岸に草を残しながら櫛状の縦筋を抑える | 南の海から内陸へ向けて細い草だけが並ぶ列を数える | [model.world-terrain.test.ts](../../../tests/UT/L3/model.world-terrain.test.ts) |
+| テスト | 山並みで流路が変わり、川筋の周囲では乾いた設定でも緑が残る | 集水が植生に及ぼす影響を確認する | [model.world-terrain.test.ts](../../../tests/UT/L3/model.world-terrain.test.ts) |
 | テスト | 各素材で湿潤度45の配分を保ち、高い湿潤度でも森林が段階的に増える | 固定した半島で湿潤度0〜100の変化を確認する | [model.world-terrain.test.ts](../../../tests/UT/L3/model.world-terrain.test.ts) |
 | テスト | 凡例は表示中の色だけを示し、移動や再生成で位置と開閉状態を保つ | 使用色と表示名の対応、再生成前後の項目と開閉状態を確認する | [editor.world-terrain.spec.ts](../../../tests/ST/L5/browser/editor.world-terrain.spec.ts) |
 | テスト | 湿潤度と素材の変更では山と水域を保ち、平地の配分だけを変える | 山と水域の位置と、平地で多く使われる素材を確認する | [model.world-terrain.test.ts](../../../tests/UT/L3/model.world-terrain.test.ts) |
 | 実装 | `WorldEditor.addRegion / loadRegionSummary` | 作成の入力を受け、選択と概要・サムネイルの表示を更新する | [editor.ts](../../../src/modes/world/editor.ts) |
+| 実装 | `worldSnapshot` | タイルの配置や未使用の色を除いてワールドの未保存判定用に地形を比較する | [work-storage.ts](../../../src/modes/world/work-storage.ts) |
+| 実装 | `prepareTerrainWork` | 地形と配置済み地域から検証済みの未保存作品を準備する | [work-storage.ts](../../../src/modes/world/work-storage.ts) |
 | 実装 | `WorldWorkStorage.addRegion / worldBeforeDrafts / regionPreview` | 地域追加と保存の土台を組み立て、概要とサムネイルを同じ保存元から取得する | [work-storage.ts](../../../src/modes/world/work-storage.ts) |
 | テスト | ワールドのブラシ・履歴・計測・名称範囲と拡張の座標追従 | ドラッグの始点と終点の色が1回のUndo／Redoで戻り、再適用されることを確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |
 | テスト | 計測のEscapeはドラッグを取り消し、未計測から選択に戻る | 計測の状態に応じた取消と選択ツールへの復帰を確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |
