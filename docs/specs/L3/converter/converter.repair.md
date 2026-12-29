@@ -14,5 +14,5 @@ v13.1・v14.0・v14.1・v15.0では作品内の下書き画像の配置も図面
 | 実装 | `regionRepairs` / `placementRepairs` / `repairCopy` | 候補を列挙し、選択した項目だけをコピーから取り除く | [repair.ts](../../../../src/features/format-converter/repair.ts) |
 | 実装 | `draftRepair` / `repairDrafts` | 下書きの配置ごとに不正項目と処置を示し、選択分をコピーに適用する | [repair.ts](../../../../src/features/format-converter/repair.ts) |
 | テスト | v14.0の下書き画像を図面ごとに選択修復し、未解決のまま保存しない | 不正な調整値の初期化、割り当て解除、正常な配置の維持を確認する | [converter.conversion.e2e.ts](../../../../tests/ST/L5/converter/desktop/converter.conversion.e2e.ts) |
-| テスト | 選択修復・承認後の別名保存 v12.0 → v12.0、v12.0 → v15.0、v13.0 → v13.0、v13.0 → v15.0、v14.0 → v14.0 | 未解決時の保存禁止、選択した項目の除去と原本保持を確認する | [converter.conversion.e2e.ts](../../../../tests/ST/L5/converter/desktop/converter.conversion.e2e.ts) |
+| テスト | 選択修復・承認後の別名保存 v12.0 → v12.0、v12.0 → v15.1、v13.0 → v13.0、v13.0 → v15.1、v14.0 → v14.0 | 未解決時の保存禁止、選択した項目の除去と原本保持を確認する | [converter.conversion.e2e.ts](../../../../tests/ST/L5/converter/desktop/converter.conversion.e2e.ts) |
 | テスト | 変換アプリで端数のある家具の接触と重複を区別して修復対象を選ぶ | 補正後の実寸で接触を許し、重なるものを修復対象にする | [converter.package-file.test.ts](../../../../tests/UT/L1/converter/converter.package-file.test.ts) |

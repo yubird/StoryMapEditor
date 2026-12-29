@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { createPackageZip } from '../../../../src/features/persistence/package-zip.ts';
 import { defaultPresets } from '../../../../src/features/fixture-presets/model.ts';
+import { loadPackageFloorplan } from '../../../../src/features/persistence/package-file.ts';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
 import { CANVAS_METRICS } from '../../../../src/features/canvas/metrics.ts';
@@ -37,7 +38,7 @@ function validateRegion(page: Page, bytes: Uint8Array) {
     }, [...bytes]);
 }
 
-test('地域検証Workerはv15.0の戸の基準高と矩形の寸法補正を検証する', /** 未対応版・範囲外・誤った保存先を区別する。@param page 画面 @returns 完了 */ async ({ page }) => {
+test('地域検証Workerはv15.1の戸の基準高と矩形の寸法補正を検証する', /** 未対応版・範囲外・誤った保存先を区別する。@param page 画面 @returns 完了 */ async ({ page }) => {
   await page.goto('/');
   const work = await WorkPackage.open(new Blob([new Uint8Array(await sample())]));
   const id = work.regions[0].id, path = `regions/${id}/floorplans/${work.floorplans.get(id)![0]}.json`;
@@ -65,7 +66,7 @@ async function rejectOldWork({ page }: { page: Page }): Promise<void> {
   const work = await WorkPackage.open(new Blob([new Uint8Array(await sample())])), original = await work.copyFiles(); await page.goto('/');
   await page.locator('#file').setInputFiles({name:'current.smepkg',mimeType:'application/x-smepkg',buffer:await sample()});
   await expect(page.getByLabel('ワールド表示キャンバス')).toBeVisible();
-  for (const [formatVersion, subsetVersion] of [[7,0], [7,1], [9,0], [9,1], [9,2], [9,3], [10,1], [11,0], [11,1], [12,0], [12,1], [13,0], [13,1], [13,2], [13,3], [14,0], [14,1], [14,2], [14,3], [15,1], [16,0]]) {
+  for (const [formatVersion, subsetVersion] of [[7,0], [7,1], [9,0], [9,1], [9,2], [9,3], [10,1], [11,0], [11,1], [12,0], [12,1], [13,0], [13,1], [13,2], [13,3], [14,0], [14,1], [14,2], [14,3], [15,2], [16,0]]) {
     const files = new Map(original), manifest = JSON.parse(new TextDecoder().decode(files.get('manifest.json')!));
     manifest.fileInfo.format = { formatVersion, subsetVersion }; files.set('manifest.json', new TextEncoder().encode(JSON.stringify(manifest)));
     const bytes = Buffer.from(await (await createPackageZip(files)).arrayBuffer()), message = `対応していない作品の保存形式 v${formatVersion}.${subsetVersion}`;
@@ -306,7 +307,7 @@ test('地域検証Workerは軌道ルートの未対応版と必須項目の欠�
     expect(result.error).toContain(subset===null?'軌道ルート':'保存形式');
   }
 });
-test('地域検証Workerはv15.0の線路の共有点の欠落と旧線分の混入を拒否する',
+test('地域検証Workerはv15.1の線路の共有点の欠落と旧線分の混入を拒否する',
   /** 正常な地域に対して線路保存値だけを変える。@param fixture ブラウザ @returns 完了 */
   async ({page})=>{
     await page.goto('/');
@@ -321,5 +322,37 @@ test('地域検証Workerはv15.0の線路の共有点の欠落と旧線分の混
       const result=await validateRegion(page,new Uint8Array(await (await createPackageZip(files)).arrayBuffer()));
       expect(result.status).toBe('error');
       expect(result.error).toContain('線路');
+    }
+  });
+
+test('地域検証Workerは地域と間取りの草をv15.1で受理し、v15.0では拒否する',
+  /** 地域と間取りの目録を一つずつ差し替える。@param fixture ブラウザ @returns 完了 */
+  async ({ page }) => {
+    await page.goto('/');
+    const work = await WorkPackage.open(new Blob([new Uint8Array(await sample())]));
+    const id = work.regions[0].id;
+    const encoder = new TextEncoder(), decoder = new TextDecoder();
+    for (const kind of ['region', 'floorplan']) {
+      const { document, store } = await work.loadRegion(id);
+      const place = document.facilities.find(/** 間取りを持つ施設を選ぶ。@param item 施設 @returns 対象か */ item => item.floorplanId)!;
+      place.floorplan = await loadPackageFloorplan(document, place, store, false, 40);
+      const target = kind === 'region' ? document : place.floorplan;
+      target.paint['2,2'] = 'grass';
+      const saved = await work.encodeRegion(id, document, new Map(), new Map(), await work.thumbnailBytes(id), new Date().toISOString());
+      const files = await (await WorkPackage.open(saved)).copyFiles();
+      const manifest = JSON.parse(decoder.decode(files.get('manifest.json')));
+      const path = 'tiles/regions/' + id + (kind === 'region' ? '' : '/floorplans/' + place.floorplanId + '/1') + '/index.json';
+      const index = JSON.parse(decoder.decode(files.get(path)));
+      const slot = index.layers.terrain.palette.indexOf('grass');
+      expect(slot).toBeGreaterThan(0);
+      for (const [subsetVersion, material, status] of [[1, 'grass', 'ready'], [0, 'grass', 'error'], [1, 'unknown', 'error']] as const) {
+        manifest.fileInfo.format = { formatVersion: 15, subsetVersion };
+        files.set('manifest.json', encoder.encode(JSON.stringify(manifest)));
+        index.layers.terrain.palette[slot] = material;
+        files.set(path, encoder.encode(JSON.stringify(index)));
+        const result = await validateRegion(page, new Uint8Array(await (await createPackageZip(files)).arrayBuffer()));
+        expect(result.status, path + ' ' + result.error).toBe(status);
+        if (status === 'error') expect(result.error).toContain('素材パレット');
+      }
     }
   });

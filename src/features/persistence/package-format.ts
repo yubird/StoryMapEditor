@@ -5,8 +5,8 @@
 /** 地域単体の内部形式。作品全体の保存形式とは独立する。 */
 export const PACKAGE_FORMAT = { formatVersion: 5, subsetVersion: 1 } as const;
 /** 作品全体の書き出し形式と、本体・地域検証Workerが直接読める形式。 */
-export const TILED_WORK_FORMAT = { formatVersion: 15, subsetVersion: 0 } as const;
-export const READABLE_WORK_FORMATS = [TILED_WORK_FORMAT] as const;
+export const TILED_WORK_FORMAT = { formatVersion: 15, subsetVersion: 1 } as const;
+export const READABLE_WORK_FORMATS = [{ formatVersion: 15, subsetVersion: 0 }, TILED_WORK_FORMAT] as const;
 
 export interface PackageFormat {
   formatVersion: number;
@@ -85,7 +85,16 @@ export function supportsDimensionSettings(format: PackageFormat): boolean {
  * @returns 軌道ルート対応の有無
  */
 export function supportsRailRoutes(format: PackageFormat): boolean {
-  return format.formatVersion === 15 && format.subsetVersion === 0;
+  return format.formatVersion === 15 && (format.subsetVersion === 0 || format.subsetVersion === 1);
+}
+
+/**
+ * 地形パレットで草を使用できる形式を照合する。
+ * @param format 読み込み元の作品形式
+ * @returns 草を使用できるか
+ */
+export function supportsGrass(format: PackageFormat): boolean {
+  return format.formatVersion === 15 && format.subsetVersion === 1;
 }
 
 /**

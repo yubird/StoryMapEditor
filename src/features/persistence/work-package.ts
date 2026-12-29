@@ -55,7 +55,9 @@ import { serializeFixtureFloorplan } from '../fixture-presets/serialization.ts';
 import {
   floorDrawings,
   retainMaskIds,
+  checkSourceTileFormat,
   saveDrawingTiles,
+  WORLD_TERRAIN,
   TILED_WORK_FORMAT,
   WorkTileArchive,
   type TileFiles,
@@ -118,8 +120,8 @@ function requireWorkFormat(value: unknown): void {
     format.formatVersion >= TILED_WORK_FORMAT.formatVersion
       ? '対応する新しいStoryMapEditorへ更新してください。'
       : ['v12.0', 'v13.0', 'v13.1', 'v14.0', 'v14.1'].includes(label)
-        ? 'StoryMapConverterで変換してください。対応形式はv15.0です。'
-        : '対応形式はv15.0です。';
+        ? 'StoryMapConverterで変換してください。対応形式はv15.0・v15.1です。'
+        : '対応形式はv15.0・v15.1です。';
   throw new Error(`対応していない作品の保存形式 ${label} です。${guidance}`);
 }
 
@@ -534,7 +536,8 @@ export class WorkPackage {
     if (expected.size) {
       throw new Error('作品パッケージのファイル一覧が不正です。');
     }
-    const tiles = new WorkTileArchive(tileNames, floorplans, zip.read.bind(zip));
+    const format = readPackageFormat(fileInfo.format);
+    const tiles = new WorkTileArchive(tileNames, floorplans, zip.read.bind(zip), format);
     const world = object(await readJson(zip, 'world.json'));
     const info = object(world.worldInfo);
     const drawing = object(world.drawingData);
@@ -622,7 +625,6 @@ export class WorkPackage {
     const landmarks = parseLandmarks(drawing.landmarks, info.cols, info.rows, colors);
     const parsed = parseCommentData(world.scenarioLayers, comments, floorplans, info.cols, info.rows);
     const rawFixtures = object(await readJson(zip, 'fixture-presets.json'));
-    const format = readPackageFormat(fileInfo.format);
     if (format.formatVersion < 14) {
       checkLegacyPresets?.(rawFixtures);
     }
@@ -1036,7 +1038,11 @@ export class WorkPackage {
         checkLegacyRoutes(object(region.drawingData));
       }
       const floor = name.startsWith('regions/') && name.includes('/floorplans/') && name.endsWith('.json');
-      files.set(name, floor ? await floorBytesForSave(this.zip, name, this.format) : await this.zip.readForSave(name));
+      const bytes = floor ? await floorBytesForSave(this.zip, name, this.format) : await this.zip.readForSave(name);
+      if (name.endsWith('/index.json')) {
+        await checkSourceTileFormat(name, bytes, this.format);
+      }
+      files.set(name, bytes);
     }
     const encoder = new TextEncoder();
     const manifest = object(JSON.parse(decoder.decode(files.get('manifest.json'))));
@@ -1605,7 +1611,7 @@ export class WorkPackage {
           Number(match[1]) >= state.info.cols ||
           Number(match[2]) >= state.info.rows ||
           typeof value !== 'string' ||
-          !['water', 'forest', 'mountain', 'earth', 'gravel'].includes(value)
+          !WORLD_TERRAIN.includes(value)
         ) {
           throw new Error('ワールドの地形が不正です。');
         }

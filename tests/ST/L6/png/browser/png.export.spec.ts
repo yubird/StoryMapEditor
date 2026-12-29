@@ -68,7 +68,10 @@ async function output({ page }: { page: Page }): Promise<void> {
     [16,16,false,false,512,512], [16,16,true,false,512,560], [16,16,false,true,512,560],
     [16,16,true,true,512,560], [16,256,true,true,253,4096], [128,16,true,true,4096,704],
   ] as const) {
-    const doc = createDocument(cols, rows); doc.paint['0,0'] = 'water'; await load(page, doc);
+    const doc = createDocument(cols, rows);
+    doc.paint['0,0'] = 'water';
+    doc.paint['8,8'] = 'grass';
+    await load(page, doc);
     await page.getByRole('button', {name:'PNG出力', exact:true}).click();
     const mode = dialog.locator('select[name=mode]');
     await expect(mode.locator('option')).toHaveText(['全体の概観','現在の表示範囲','選択物を中央']);
@@ -87,6 +90,19 @@ async function output({ page }: { page: Page }): Promise<void> {
     expect(png.subarray(1,4).toString()).toBe('PNG');
     expect(png.readUInt32BE(16)).toBe(width);
     expect(png.readUInt32BE(20)).toBe(height);
+    if (width === 512 && height === 512) {
+      const pixel = await page.evaluate(
+        /** 方眼を含まない草の中央画素を読む。@param data 出力PNG @returns RGBA */
+        async data => {
+          const image = new Image();
+          image.src = 'data:image/png;base64,' + data;
+          await image.decode();
+          const ctx = document.createElement('canvas').getContext('2d')!;
+          ctx.drawImage(image, 0, 0);
+          return [...ctx.getImageData(68, 68, 1, 1).data];
+        }, png.toString('base64'));
+      expect(pixel).toEqual([210, 230, 157, 255]);
+    }
     if (coordinates || brand) {
       const [icon, title, detail] = await page.evaluate(footerPixels, { png: png.toString('base64'), center: rows === 16 ? 24 : 36 });
       if (brand) {

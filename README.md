@@ -33,6 +33,7 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 
 | StoryMapEditor | 直接開ける形式 | 保存する形式 | [StoryMapConverter](#storymapconverter) での変換 |
 | --- | --- | --- | --- |
+| 1.11.0（開発中） | v15.0、v15.1 | v15.1 | v12.0、v13.0、v13.1、v14.0、v14.1、v15.0 → v15.1 |
 | 1.10.0〜1.10.1 | v15.0 | v15.0 | v12.0、v13.0、v13.1、v14.0、v14.1 → v15.0 |
 | 1.9.0 | v14.0、v14.1 | v14.1 | v12.0、v13.0、v13.1、v14.0 → v14.1 |
 | 1.8.0〜1.8.2 | v14.0 | v14.0 | v12.0、v13.0、v13.1 → v14.0 |
@@ -40,7 +41,9 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 | 1.1.0〜1.4.1 | v13.0 | v13.0 | v12.0 → v13.0 |
 | 1.0.0〜1.0.1 | v12.0 | v12.0 | 同梱なし |
 
-1.10.0から地域の線路を共有接続点と区間で保存するため、本体で開けるのはv15.0です。v12.0・v13.0・v13.1・v14.0・v14.1の作品は[StoryMapConverter](#storymapconverter)で別名のv15.0に変換してください。以前のアプリでも使う場合は元の作品を残してください。
+開発中の1.11.0ではv15.0を直接開けます。保存すると草の使用にかかわらずv15.1になるため、**1.10.1でも使う場合は別名で保存して原本を残してください。**
+
+1.10.0〜1.10.1で直接開けるのはv15.0です。v12.0・v13.0・v13.1・v14.0・v14.1の作品は[StoryMapConverter](#storymapconverter)で別名のv15.0に変換してください。以前のアプリでも使う場合は元の作品を残してください。
 
 1.9.0でv14.0の作品を開いて保存すると、v14.1になります。**1.8.0〜1.8.2でも使う場合は「名前を付けて保存」でv14.0の原本を残してください。**
 
@@ -56,6 +59,7 @@ v12.0・v13.0・v13.1の作品をv15.0やv14.1に変換すると、戸・窓と�
 
 | 保存形式 | 公式サンプル | 形式の仕様 |
 | --- | --- | --- |
+| v15.1（開発中） | [v15.1の公式サンプル](formats/smepkg/v15.1/StoryMapEditor-Sample-15.1.smepkg) | [v15.1の仕様](formats/smepkg/v15.1/package.md) |
 | v15.0 | [v15.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v15.0/StoryMapEditor-Sample-15.0.smepkg) | [v15.0の仕様](formats/smepkg/v15.0/package.md) |
 | v14.1 | [v14.1をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v14.1/StoryMapEditor-Sample-14.1.smepkg) | [v14.1の仕様](formats/smepkg/v14.1/package.md) |
 | v14.0 | [v14.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v14.0/StoryMapEditor-Sample-14.0.smepkg) | [v14.0の仕様](formats/smepkg/v14.0/package.md) |

@@ -11,6 +11,6 @@
 | --- | --- | --- | --- |
 | 実装 | `execute` / `leaveRepair` | 検査、再検証、承認、取消、保存を制御する | [main.ts](../../../../src/app/converter/main.ts) |
 | 実装 | `exclusive` / `save` | 保存先の選択と確定を制御する | [main.ts](../../../../src/desktop/converter/main.ts) |
-| テスト | 選択修復・承認後の別名保存 v12.0 → v12.0、v12.0 → v15.0、v13.0 → v13.0、v13.0 → v15.0、v14.0 → v14.0 | 形式を維持する修復と移行を伴う修復を検証する | [converter.conversion.e2e.ts](../../../../tests/ST/L5/converter/desktop/converter.conversion.e2e.ts) |
+| テスト | 選択修復・承認後の別名保存 v12.0 → v12.0、v12.0 → v15.1、v13.0 → v13.0、v13.0 → v15.1、v14.0 → v14.0 | 形式を維持する修復と移行を伴う修復を検証する | [converter.conversion.e2e.ts](../../../../tests/ST/L5/converter/desktop/converter.conversion.e2e.ts) |
 | テスト | 通常の形式変換では再検証成功後にだけ保存先を一度確認する | 変換失敗時と成功時の保存先の問い合わせ回数を確認する | [converter.application.e2e.ts](../../../../tests/ST/L4/converter/desktop/converter.application.e2e.ts) |
 | テスト | 独立起動・保存取消・実行の排他・1kmへの移行と再読込 | 保存取消後の再試行と1km移行を確認する | [converter.application.e2e.ts](../../../../tests/ST/L4/converter/desktop/converter.application.e2e.ts) |

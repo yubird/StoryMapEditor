@@ -15,7 +15,7 @@ export interface TerrainSelection {
 export function selectTerrain(view: Pick<MapDocument, 'paint'>, at: Cell): TerrainSelection | null {
   const start = key(Math.floor(at.x), Math.floor(at.y));
   const paint = view.paint[start];
-  return paint && ['water', 'earth', 'gravel', 'forest', 'mountain', 'stone'].includes(paint)
+  return paint && ['water', 'earth', 'gravel', 'grass', 'forest', 'mountain', 'stone'].includes(paint)
     ? { kind: 'terrain', paint, cells: connectedPaint(view, start) }
     : null;
 }

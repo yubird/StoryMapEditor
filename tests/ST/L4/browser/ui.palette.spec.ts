@@ -80,9 +80,9 @@ test(`編集のツール表示と有効状態をワールド・地域・間取�
   async function expectTools(selector: string, common: string[], editTool: string): Promise<void> {
     const palette = page.locator(selector);
     for (const name of common) await expect(palette.getByRole('button', { name, exact: true })).toBeEnabled();
-    const menus = ['erase','water','forest'];
+    const menus = ['erase','earth','gravel','water','grass','forest'];
     if (selector !== '#plan-tools') menus.push('mountain');
-    menus.push('earth','gravel');
+    await expect(palette.locator('[data-palette-tool=grass]')).toHaveAttribute('data-icon', 'leaf');
     if (selector !== '.world-tools') menus.push('stone','road','street');
     if (selector === '#map-tools') menus.push('track','set-route');
     if (selector === '#plan-tools') {
@@ -400,9 +400,9 @@ test('ワールドの共通アイコンパレットと描画域右上のブラ�
   await expect(tools.getByRole('button', { name: '石垣', exact: true })).toHaveCount(0);
   await expect(panel).toBeHidden();
   for (const button of await tools.locator('[data-world-tool]').all()) { await expect(button).toHaveClass(/icon-tool/); await expect(button.locator('svg')).toHaveCount(1); }
-  await tools.getByRole('button', { name: '森林・林', exact: true }).hover(); await expect(page.getByRole('tooltip')).toContainText('森林・林');
-  await tools.getByRole('button', { name: '森林・林', exact: true }).click(); await expect(panel).toBeVisible();
-  await expect(panel.locator('.world-active-tool')).toHaveText('森林・林 · フリー'); await expect(panel.getByRole('group', { name: '消去対象' })).toBeHidden();
+  await tools.getByRole('button', { name: '森林', exact: true }).hover(); await expect(page.getByRole('tooltip')).toContainText('森林');
+  await tools.getByRole('button', { name: '森林', exact: true }).click(); await expect(panel).toBeVisible();
+  await expect(panel.locator('.world-active-tool')).toHaveText('森林 · フリー'); await expect(panel.getByRole('group', { name: '消去対象' })).toBeHidden();
   await panel.getByRole('slider', { name: 'ブラシサイズ' }).fill('3'); await expect(panel.locator('.world-brush-info')).toHaveText('3 × 3セル（6 km × 6 km）');
   const area = (await page.locator('.world-map-area').boundingBox())!, box = (await panel.boundingBox())!;
   expect(area.x + area.width - box.x - box.width).toBeCloseTo(22, 0);

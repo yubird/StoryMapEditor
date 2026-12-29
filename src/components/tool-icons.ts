@@ -33,6 +33,7 @@ const icons: Record<string, string> = {
   road: 'road',
   street: 'road-curved',
   water: 'droplet',
+  grass: 'leaf',
   forest: 'trees',
   mountain: 'mountain',
   earth: 'grain',

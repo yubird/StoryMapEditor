@@ -99,8 +99,8 @@
       <p>作業用のデータを読み書きできなくなると、その作品では編集、モードの移動、「戻す」「やり直す」、別名保存を含むすべての作品保存が止まります。作品ファイルに保存していない変更は、作品を閉じると失われます。</p>
       <p>未保存の変更があるときは、閉じる前に「キャンセル」か「保存せず閉じる」を選べます。「キャンセル」しても停止は続きます。保存済みの内容から作業を再開するには、作品を閉じて開き直してください。</p>
       <h3>開ける形式と保存形式</h3>
-      <p>作品の読み込みと保存には<strong>v15.0</strong>を使用します。StoryMapEditor 1.9.0以前ではv15.0を開けません。</p>
-      <p>v12.0・v13.0・v13.1・v14.0・v14.1の作品は、DMGに同梱のStoryMapConverterでv15.0に変換し、別名で保存します。v12.0・v13.0・v13.1から変換すると戸・窓・雨戸の開閉状態は削除され、雨戸の有無は残ります。</p>
+      <p><strong>v15.0・v15.1</strong>を直接開けます。草の使用にかかわらず、保存すると<strong>v15.1</strong>になります。1.10.1以前ではv15.1を開けないため、旧版でも使う場合は別名で保存してください。</p>
+      <p>v12.0・v13.0・v13.1・v14.0・v14.1の作品は、DMGに同梱のStoryMapConverterでv15.1に変換し、別名で保存します。v12.0・v13.0・v13.1から変換すると戸・窓・雨戸の開閉状態は削除され、雨戸の有無は残ります。</p>
     </section>
     <section hidden id="modes">
       <h2>モードについて</h2>
@@ -257,24 +257,28 @@
         <h3>地形・床・塗り</h3>
         <p>左のパレットで素材を選び、ブラシサイズを決めて図面をなぞります。ワールドは基準セル、地域・間取りはより細かい分割セルに塗ります。間取りの地形は1階で使います。</p>
         <div class="tool-entry">
-          <img src="./screens/tools/water.png" width="37" height="37" alt="">
-          <div><h4>水域</h4><p>川や池にしたい場所を塗ります。広く囲んだ水面を一度に描くには、下の「塗りつぶし」を使います。</p></div>
-        </div>
-        <div class="tool-entry">
-          <img src="./screens/tools/forest.png" width="37" height="37" alt="">
-          <div><h4>森林・林</h4><p>木の茂る場所を塗ります。森の輪郭を曲げたいときは「ペン曲線」で描けます。</p></div>
-        </div>
-        <div class="tool-entry">
-          <img src="./screens/tools/mountain.png" width="37" height="37" alt="">
-          <div><h4>山</h4><p>ワールドと地域で山を塗ります。地域で道を描くとその部分は道に変わり、線路を敷くと山の地形が残ります。</p></div>
-        </div>
-        <div class="tool-entry">
           <img src="./screens/tools/earth.png" width="37" height="37" alt="">
           <div><h4>土</h4><p>地表を土の色で塗ります。間取りの室内に敷く土間は、床材の「土間」を使います。</p></div>
         </div>
         <div class="tool-entry">
           <img src="./screens/tools/gravel.png" width="37" height="37" alt="">
           <div><h4>砂利</h4><p>砂利の地面を塗ります。細い帯状に敷くときは、ブラシサイズを小さくしてなぞります。</p></div>
+        </div>
+        <div class="tool-entry">
+          <img src="./screens/tools/water.png" width="37" height="37" alt="">
+          <div><h4>水域</h4><p>川や池にしたい場所を塗ります。広く囲んだ水面を一度に描くには、下の「塗りつぶし」を使います。</p></div>
+        </div>
+        <div class="tool-entry">
+          <img src="./screens/tools/grass.png" width="37" height="37" alt="">
+          <div><h4>草</h4><p>草原や庭の芝生を若草色で塗ります。森林と同じように、草がつながる範囲を選んで名称範囲に変換できます。</p></div>
+        </div>
+        <div class="tool-entry">
+          <img src="./screens/tools/forest.png" width="37" height="37" alt="">
+          <div><h4>森林</h4><p>木の茂る場所を塗ります。森の輪郭を曲げたいときは「ペン曲線」で描けます。</p></div>
+        </div>
+        <div class="tool-entry">
+          <img src="./screens/tools/mountain.png" width="37" height="37" alt="">
+          <div><h4>山</h4><p>ワールドと地域で山を塗ります。地域で道を描くとその部分は道に変わり、線路を敷くと山の地形が残ります。</p></div>
         </div>
         <div class="tool-entry">
           <img src="./screens/tools/stone.png" width="37" height="37" alt="">

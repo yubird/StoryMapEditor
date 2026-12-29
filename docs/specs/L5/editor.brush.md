@@ -43,6 +43,6 @@
 | テスト | ペンと直線のOption移動・ルーラー誤選択を防ぐ | 描画中のパンや画面外の始点で行や列を誤選択しない | [editor.brush-navigation.spec.ts](../../../tests/ST/L5/browser/editor.brush-navigation.spec.ts) |
 | テスト | 直線ブラシの八方向・単点・1〜8幅・領域端 | 線の方向や幅に応じたセルと端での切り取りを照合する | [model.brush-line.test.ts](../../../tests/UT/L3/model.brush-line.test.ts) |
 | テスト | ブラシ長押しの直線選択・斜めプレビュー・取消・確定・Undo／Redo・フリー復帰 | 地域と間取りで25セルの連続塗りを1回で戻し、次のドラッグをEscapeで取り消してもやり直せることを保存結果で確認する | [editor.brush-line.spec.ts](../../../tests/ST/L5/browser/editor.brush-line.spec.ts) |
-| テスト | ワールドの1セル配置・空形状の拒否・地形の矩形ブラシを確認する | 森林・林を矩形で塗り、保存した範囲が3×3セルになることを確認する | [ワールド](../../../tests/ST/L5/browser/editor.world.spec.ts) |
+| テスト | ワールドの1セル配置・空形状の拒否・地形の矩形ブラシを確認する | 森林を矩形で塗り、保存した範囲が3×3セルになることを確認する | [ワールド](../../../tests/ST/L5/browser/editor.world.spec.ts) |
 | テスト | ワールドの共通ブラシで直線・ペン曲線・閉塞塗りつぶしとUndoを使う | 確定前の状態と履歴を確認する | [ワールド](../../../tests/ST/L5/browser/editor.world.spec.ts) |
 | テスト | 地域・間取りのブラシは基準セル標準で1〜8分割セルを選び5×5・8×8を塗れる | 幅と実際のセル数を確認する | [ブラシサイズ](../../../tests/ST/L5/browser/editor.brush-size.spec.ts) |

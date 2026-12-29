@@ -1,6 +1,7 @@
 import { pixelView, tileLayer, type PixelTile } from '../../models/tile-layer.ts';
 import { convertLabelCoordinates } from './label-coordinates.ts';
 import { unpackEntry } from './work-compression.ts';
+import { supportsGrass, TILED_WORK_FORMAT, type PackageFormat } from './package-format.ts';
 import { PAINTS } from '../../models/map.ts';
 import { mapDrawingGrid, type DrawingGrid, type PixelMapping } from '../canvas/drawing-grid.ts';
 import { decodeTilePng, encodeTilePng } from './tile-png.ts';
@@ -28,7 +29,37 @@ type Index = {
 type LayerDefinition = { path: string; field: string; colors?: Record<string, string> };
 export type TileFiles = Map<string, Uint8Array<ArrayBuffer>>;
 export type ReadTileFile = (path: string) => Promise<Uint8Array<ArrayBuffer>>;
-export { TILED_WORK_FORMAT } from './package-format.ts';
+export { TILED_WORK_FORMAT };
+export const WORLD_TERRAIN: readonly string[] = ['water', 'forest', 'earth', 'gravel', 'mountain', 'grass'];
+
+/**
+ * 変換で元の形式番号が失われる前に、草を使えない作品への混入を検出する。
+ * @param index 図面のタイル目録
+ * @returns なし
+ */
+function checkTerrainFormat(index: unknown): void {
+  const palette = object(object(object(index).layers).terrain).palette;
+  if (Array.isArray(palette) && palette.includes('grass')) {
+    throw new Error('この保存形式では地形の素材パレットに草を使用できません。');
+  }
+}
+
+/**
+ * 未展開の地域や間取りも形式更新前の素材制限で検査し、元の圧縮バイト列を維持する。
+ * @param path ZIP内の項目名
+ * @param bytes 保存用に取得した項目
+ * @param format 読み込み元の作品形式
+ * @returns 検査の完了
+ */
+export async function checkSourceTileFormat(
+  path: string,
+  bytes: Uint8Array<ArrayBuffer>,
+  format: PackageFormat,
+): Promise<void> {
+  if (!supportsGrass(format) && path.startsWith('tiles/') && path.endsWith('/index.json')) {
+    checkTerrainFormat(JSON.parse(decoder.decode(await unpackEntry(bytes))));
+  }
+}
 
 /**
  * 目録・図面のJSONオブジェクトを取得する。
@@ -48,7 +79,7 @@ function object(value: unknown): Document {
  * @returns レイヤーと復元先
  */
 function definitions(kind: Kind): LayerDefinition[] {
-  const terrain = kind === 'world' ? ['water', 'forest', 'earth', 'gravel'] : Object.keys(PAINTS);
+  const terrain = kind === 'world' ? WORLD_TERRAIN : Object.keys(PAINTS);
   const colors: Record<string, string> = {};
   for (const id of terrain) {
     if (id !== 'mountain') {
@@ -283,6 +314,7 @@ async function restoreLayer(
  * @param kind 図面の種類
  * @param verified 検証済みの同一ファイルを読むか
  * @param numeric 検証時も画素を保持するか
+ * @param format タイルの読み込み元の作品形式
  * @returns 完了
  */
 export async function restoreDrawingTiles(
@@ -293,10 +325,14 @@ export async function restoreDrawingTiles(
   kind: Kind,
   verified = false,
   numeric = verified || kind === 'world',
+  format: PackageFormat = TILED_WORK_FORMAT,
 ): Promise<void> {
   const base = 'tiles/' + path + '/';
   const raw = JSON.parse(decoder.decode(await read(base + 'index.json')));
   const index = verified ? (raw as Index) : checkedIndex(raw, drawingIndex(dimensions, kind));
+  if (!supportsGrass(format)) {
+    checkTerrainFormat(index);
+  }
   const layers = definitions(kind);
   const ranges = labels(drawing);
   if (
@@ -453,11 +489,11 @@ async function saveLayer(
           null,
           ...Object.keys(colors).filter(
             /**
-             * 山は使用時に追加する。
+             * 山と草は使用時に追加する。
              * @param id 素材ID
              * @returns 初期パレットに含めるか
              */
-            id => id !== 'mountain',
+            id => id !== 'mountain' && id !== 'grass',
           ),
         ]),
       ]
@@ -876,16 +912,24 @@ export function modelFloors(root: Document): Map<number, Document> {
 export class WorkTileArchive {
   private readonly entries = new Map<string, Set<string>>();
   private readonly read: ReadTileFile;
+  private readonly format: PackageFormat;
 
   /**
    * ZIPのタイルパスを仕分けする。
    * @param paths タイルのファイルパス
    * @param plans 地域ごとの間取りID
    * @param read ZIPの項目を読む処理
+   * @param format 読み込み元の作品形式
    * @returns なし
    */
-  constructor(paths: string[], plans: ReadonlyMap<string, readonly string[]>, read: ReadTileFile) {
+  constructor(
+    paths: string[],
+    plans: ReadonlyMap<string, readonly string[]>,
+    read: ReadTileFile,
+    format: PackageFormat,
+  ) {
     this.read = read;
+    this.format = format;
     const planIds = new Map<string, Set<string>>();
     for (const [id, values] of plans) {
       planIds.set(id, new Set(values));
@@ -913,7 +957,7 @@ export class WorkTileArchive {
   async restore(path: string, drawing: Document, dimensions: Document, kind: Kind, capture?: TileFiles): Promise<void> {
     const expected = new Set(this.entries.get(path));
     const read = this.read;
-    await restoreDrawingTiles(load, path, drawing, dimensions, kind, false, kind === 'world' || !!capture);
+    await restoreDrawingTiles(load, path, drawing, dimensions, kind, false, kind === 'world' || !!capture, this.format);
     if (expected.size) {
       throw new Error('図面に目録外のタイルファイルがあります。');
     }

@@ -142,7 +142,7 @@ test('ワールドで移動手段とルートを作成し、曲げて経由探�
   await expect(cells).toHaveText(['0.3','0.4','0.87']);
   await dialog.getByRole('button',{name:'キャンセル'}).click();
   await expect(info).toContainText('渡し船　200%');
-  await page.getByRole('button',{name:'森林・林',exact:true}).click();
+  await page.getByRole('button',{name:'森林',exact:true}).click();
   await clickWorld(page,10,10);
   await tools.locator('[data-world-tool=route]').click();
   await clickWorld(page,5,5);await clickWorld(page,15,5);

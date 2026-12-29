@@ -15,9 +15,9 @@ import { point } from '../../../../src/utils/grid.ts';
 import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
 /** 指定セルをクリックする。@param page 画面 @param x 横 @param y 縦 @returns 完了 */
 async function click(page:Page,x:number,y:number):Promise<void>{await page.locator('#map-canvas').click({position:{x:32+(x+.5)*8,y:32+(y+.5)*8}});}
-/** 五種類の地形・同種連結・変換設定・取消・Undoと両モードを確認する。@param fixture 画面 @returns 完了 */
+/** 六種類の地形・同種連結・変換設定・取消・Undoと両モードを確認する。@param fixture 画面 @returns 完了 */
 async function conversion({page}:{page:Page}):Promise<void>{
- for(const mode of ['water','earth','gravel','forest','stone','plan'] as const){
+ for(const mode of ['water','earth','gravel','grass','forest','stone','plan'] as const){
   const doc=createDocument(16,16),facility=addFacility(doc,2,2);facility.floorplan=createFloorplan(doc,facility,false);const scope=mode==='plan'?'floorplan':'map',view=scope==='map'?doc:facility.floorplan,paint=mode==='plan'?'earth':mode;view.paint['4,4']=paint;view.paint['5,4']=paint;view.paint['4,5']=paint;view.paint['6,6']=paint;view.paint['3,4']='street';view.labels=[{id:'old',name:'既存名称',cells:['20,20'],label:point(20.5,20.5,4),fontSize:20}];doc.palettes![scope].push({id:'custom',name:'店舗',color:'#abcdef'});
   await page.goto('/');await page.locator('#file').setInputFiles({name:'terrain.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await enterRegionFromWorld(page);if(scope==='floorplan'){await selectFacility(page, facility);await enterFloorplan(page);await page.locator('#stage').evaluate(reset,VIEW_MARGIN);}
   await click(page,3,4);await expect(page.getByRole('button',{name:'名称範囲に変換',exact:true})).toHaveCount(0);await click(page,4,4);await expect(page.locator('#selection-info')).toHaveText(PAINTS[paint].name);await page.getByRole('button',{name:'名称範囲に変換',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'キャンセル',exact:true}).click();let result=await saved(page),current=scope==='map'?result:result.facilities[0].floorplan!;expect(current.paint['4,4']).toBe(paint);expect(current.labels).toHaveLength(1);

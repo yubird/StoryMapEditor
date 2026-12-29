@@ -542,8 +542,9 @@ async function inspectEditor(): Promise<void> {
       expect((await call('get_map_legend',{renderId:'missing'})).isError).toBe(true);
       expect((await call('find_places',{diagram:destination.diagram,kind:'room'})).structuredContent.total).toBe(2);
       expect((await context()).structuredContent).toEqual(world);
-      expect(world.objectVisibility).toHaveLength(34);
+      expect(world.objectVisibility).toHaveLength(35);
       expect(world.objectVisibility).toEqual(expect.arrayContaining([
+        expect.objectContaining({id:'grass',label:'草',group:'地形',modes:['world','region','floorplan'],override:null,scope:'none',selectable:true}),
         expect.objectContaining({id:'water',label:'水域',group:'地形',modes:['world','region','floorplan'],override:null,scope:'none',selectable:true}),
         expect.objectContaining({id:'facility',modes:['region'],override:'includeFacilityNames',scope:'names'}),
         expect.objectContaining({id:'station',modes:['region','floorplan'],override:'includeFacilityNames',scope:'names'}),
@@ -707,11 +708,11 @@ async function inspectEditor(): Promise<void> {
       const probePaint={renderId:beforePaint.renderId,point:{x:4,y:4}};
       const initialPaint=(await call('get_map_legend',probePaint)).structuredContent;
       expect(initialPaint).toMatchObject({changedSinceRender:false,revision:beforePaint.revision});
-      expect(initialPaint.entries).not.toContainEqual(expect.objectContaining({brush:'water'}));
+      expect(initialPaint.entries).not.toContainEqual(expect.objectContaining({brush:'grass'}));
       const allLayers=(await call('render_map',{renderId:beforePaint.renderId,includeGrid:true,includeComments:true,includeLights:true})).structuredContent;
       expect(allLayers.hiddenLayers).toEqual([]);
       expect((await call('get_map_legend',{renderId:allLayers.renderId})).structuredContent.hiddenLayers).toEqual([]);
-      await page.getByRole('button',{name:'水域',exact:true}).click();
+      await page.getByRole('button',{name:'草',exact:true}).click();
       await page.locator('#brush-size').fill('1');
       await page.locator('#map-canvas').click({position:await canvasPoint(page,authoredPoint)});
       const nextPage=(await call('get_map_legend',{renderId:spotVisible.renderId,offset:1,limit:1})).structuredContent;
@@ -719,7 +720,7 @@ async function inspectEditor(): Promise<void> {
       expect(nextPage.revision).toBeGreaterThan(spotVisible.revision);
       const afterPaint=(await call('render_map',patch)).structuredContent;
       const currentColors=(await call('get_map_legend',{renderId:afterPaint.renderId,point:{x:4,y:4}})).structuredContent.entries;
-      expect(currentColors).toContainEqual(expect.objectContaining({brush:'water'}));
+      expect(currentColors).toContainEqual(expect.objectContaining({brush:'grass',name:'草',color:'#d2e69d'}));
       const earlier=(await call('get_map_legend',probePaint)).structuredContent;
       expect(earlier).toMatchObject({changedSinceRender:true,sourceRenderedAt:beforePaint.queriedAt,revision:afterPaint.revision});
       expect(earlier.entries).toEqual(currentColors);

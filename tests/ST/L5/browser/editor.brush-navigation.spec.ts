@@ -11,7 +11,7 @@ import {createFloorplan} from '../../../../src/features/floorplan/document.ts';
 import {VIEW_MARGIN} from '../../../../src/features/canvas/viewport.ts';
 import {createDocument,addFacility} from '../../../../src/features/map/document.ts';
 /** 長押しで描き方を選ぶ。@param page 画面 @param name 描き方 @returns 完了 */
-async function mode(page:Page,name:string):Promise<void>{await page.getByRole('button',{name:'森林・林',exact:true}).hover();await page.mouse.down();await expect(page.getByRole('menu',{name:'ブラシの描き方'})).toBeVisible();await page.mouse.up();await page.getByRole('menuitemradio',{name,exact:true}).click();}
+async function mode(page:Page,name:string):Promise<void>{await page.getByRole('button',{name:'森林',exact:true}).hover();await page.mouse.down();await expect(page.getByRole('menu',{name:'ブラシの描き方'})).toBeVisible();await page.mouse.up();await page.getByRole('menuitemradio',{name,exact:true}).click();}
 /** キャンバス上をクリックする。@param page 画面 @param x 横 @param y 縦 @returns 完了 */
 async function click(page:Page,x:number,y:number):Promise<void>{await page.locator('#map-canvas').click({position:{x,y}});}
 /** ペン待機中のOption移動終了と画面外始点の直線を検証する。@param fixture 画面 @returns 完了 */

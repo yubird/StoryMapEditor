@@ -355,3 +355,35 @@ test('描画用の切り出しもマスクの退避も編集時の順番を保�
   assert.equal(edited.data.tiles.length,0);
   assert.equal(edited.get(129,3),undefined);
 });
+
+test('v15.0からの再保存で既存のパレット番号を保ち、全図面の草をv15.1で復元する',
+  /** 既存の地形と新しい草を同じ作品に保存する。@param なし @returns 完了 */
+  async () => {
+    const files = await sampleFiles(), decoder = new TextDecoder();
+    const manifest = JSON.parse(decoder.decode(files.get('manifest.json')));
+    manifest.fileInfo.format = { formatVersion: 15, subsetVersion: 0 };
+    files.set('manifest.json', new TextEncoder().encode(JSON.stringify(manifest)));
+    const work = await WorkPackage.open(await createPackageZip(files));
+    const state = work.drawingBase(), id = work.regions[0].id;
+    state.drawing.paint['2,2'] = 'grass';
+    const world = await WorkPackage.open(await work.encodeWorld(state, new Date().toISOString()));
+    const { document, store } = await world.loadRegion(id);
+    const facility = document.facilities.find(/** 間取りを持つ施設を選ぶ。@param item 施設 @returns 対象か */ item => item.floorplanId)!;
+    facility.floorplan = await loadPackageFloorplan(document, facility, store, false, 40);
+    document.paint['2,2'] = 'grass';
+    facility.floorplan.paint['2,2'] = 'grass';
+    const saved = await world.encodeRegion(id, document, new Map(), new Map(), await world.thumbnailBytes(id), new Date().toISOString());
+    const restored = await WorkPackage.open(saved), region = await restored.loadRegion(id);
+    assert.deepEqual(restored.format, { formatVersion: 15, subsetVersion: 1 });
+    assert.equal(restored.drawingBase().drawing.paint['129,3'], 'water');
+    assert.equal(restored.drawingBase().drawing.paint['2,2'], 'grass');
+    assert.equal(region.document.paint['2,2'], 'grass');
+    const place = region.document.facilities.find(/** 編集した施設を探す。@param item 施設 @returns 同一施設か */ item => item.id === facility.id)!;
+    const floor = await loadPackageFloorplan(region.document, place, region.store, false, 40);
+    assert.equal(floor.paint['2,2'], 'grass');
+    const zip = await PackageZip.open(saved);
+    for (const path of ['tiles/world/index.json', 'tiles/regions/' + id + '/index.json']) {
+      const prior = JSON.parse(decoder.decode(files.get(path))).layers.terrain.palette;
+      assert.deepEqual(JSON.parse(decoder.decode(await zip.read(path))).layers.terrain.palette, [...prior, 'grass']);
+    }
+  });

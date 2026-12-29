@@ -24,7 +24,7 @@ async function brushSizes({ page }: { page: Page }): Promise<void> {
       await selectFacility(page, facility);
       await enterFloorplan(page);
     }
-    await page.getByRole('button', { name: '森林・林', exact: true }).click();
+    await page.getByRole('button', { name: '森林', exact: true }).click();
     const slider = page.getByRole('slider', { name: 'ブラシサイズ' });
     await expect(slider).toHaveValue('4'); await expect(slider).toHaveAttribute('min', '1'); await expect(slider).toHaveAttribute('max', '8');
     await page.locator('#stage').evaluate(

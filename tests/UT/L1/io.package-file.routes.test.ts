@@ -170,7 +170,7 @@ test('軌道ルートの通過と0分停車は別名保存と縮尺変換後も�
     assert.equal('points' in raw.drawingData.railRoutes[0].legs[0][0],false);
     for(const blob of [saved,await work.encodeWorld(work.drawingBase(),new Date().toISOString()),await buildCandidate(saved,{migrate:false,scale:1,approve:false,check:true})]){
       const restored=await WorkPackage.open(blob);
-      assert.deepEqual(restored.format,{formatVersion:15,subsetVersion:0});
+      assert.deepEqual(restored.format,{formatVersion:15,subsetVersion:1});
       assert.deepEqual((await restored.loadRegion(id)).document.railRoutes,document.railRoutes);
     }
     document.trackLines!.pop();
@@ -225,7 +225,7 @@ test('軌道ルートの必須値、駅・線路・手段の参照、重複と�
       await assert.rejects(buildCandidate(mixed,{migrate:true,scale:2,approve:false,check:true}),/軌道ルート/);
     }
   });
-test('v15.0の地域はT字分岐を共有し、駅面と分岐、交差だけの線路を分離して保存する',
+test('v15.1の地域はT字分岐を共有し、駅面と分岐、交差だけの線路を分離して保存する',
   /** 分岐を通るルートを再読込し、接続点の欠落・重複・順序変更も検査する。@param なし @returns 完了 */
   async()=>{
     const {createDocument,addFacility}=await import('../../../src/features/map/document.ts');

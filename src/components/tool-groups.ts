@@ -67,11 +67,12 @@ const groups: readonly [string, readonly PaletteTool[]][] = [
   [
     '地形',
     [
-      terrain('water', all),
-      terrain('forest', all),
-      terrain('mountain', ['world', 'region']),
       terrain('earth', all),
       terrain('gravel', all),
+      terrain('water', all),
+      terrain('grass', all),
+      terrain('forest', all),
+      terrain('mountain', ['world', 'region']),
       terrain('stone', local),
     ],
   ],
