@@ -457,6 +457,32 @@ async function planning(page: Page) {
   return { screen, at, pins, add, drag, place, connect, input, notice };
 }
 
+test('地形生成で地域配置と仮ルートをEscapeで取り消すと枠を出さず描画域に入力を戻す', /** 待機中と始点選択後の取消と次のEnterを確認する。@param page ブラウザ @returns 完了 */ async ({page}) => {
+  const { screen, place, connect, pins, add } = await planning(page);
+  const stage = screen.locator('.terrain-stage');
+  /** 取消後の入力先と、Enterでツールが切り替わらないことを確認する。@param route 仮ルートの始点待ちに戻るか @returns 完了 */
+  async function cancel(route: boolean) {
+    await page.keyboard.press('Escape');
+    await expect(stage).toBeFocused();
+    await expect(stage).toHaveCSS('outline-style', 'none');
+    await page.keyboard.press('Enter');
+    await expect(stage).toBeFocused();
+    await expect(place).toHaveAttribute('aria-pressed', 'false');
+    await expect(connect).toHaveAttribute('aria-pressed', String(route));
+  }
+  await place.click();
+  await expect(place).toHaveAttribute('aria-pressed', 'true');
+  await cancel(false);
+  await expect(pins).toHaveCount(0);
+  await add('港町', 16, 26);
+  await add('王都', 24, 34);
+  await connect.click();
+  await pins.first().click();
+  await cancel(true);
+  await cancel(false);
+  await expect(pins).toHaveCount(2);
+});
+
 test('地域の配置と仮ルートの折れ線編集で距離と徒歩時間が追従する', /** 記号の移動・取消と経由点の追加・解除を確認する。@param page ブラウザ @returns 完了 */ async ({page}) => {
   const {screen, at, pins, add, drag, place, connect, input, notice} = await planning(page);
   await expect(connect).toBeDisabled();

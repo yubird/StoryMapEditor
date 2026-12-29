@@ -69,6 +69,6 @@
 ## 関連実装・テスト
 
 - [`Pointing.snapshot`](../../../../src/features/canvas/pointing.ts) と [`get_editor_context` の説明](../../../../src/desktop/mcp/tools.ts)。[製品版試験](../../../../tests/ST/L6/mcp/mcp.tools.e2e.ts)では [`recordPointLabels / expectPoint`](../../../../tests/helpers/pointing.ts) を使って画面と座標の対応、画像・編集通番の不変性を確認する。
-- [全モードの項目と確定値 `objectVisibility`](../../../../src/features/mcp/object-visibility.ts)
+- [全モードの項目と確定値 `objectVisibility`](../../../../src/features/mcp/object-visibility.ts) と[単体試験「選択フィルターの全項目で適用モードと本体・名称指定の優先範囲を区別する」](../../../../tests/UT/L6/mcp/mcp.render-map.test.ts)
 - [`editorViewport`](../../../../src/features/mcp/context.ts)
 - [編集状態からの要求振り分け](../../../../src/app/editor.ts)・[製品版テスト「ローカルMCPで起動中の編集状態を取得し、再起動後に再接続する」](../../../../tests/ST/L6/mcp/mcp.tools.e2e.ts)
