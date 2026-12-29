@@ -12,11 +12,12 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 
 ## ダウンロードと保存形式
 
-**[StoryMapEditor 1.10.1 をダウンロード](https://github.com/yubird/StoryMapEditor/releases/tag/v1.10.1)**（Apple Silicon搭載のMac向け）　[インストールと初回起動](#インストールと初回起動)
+**[StoryMapEditor 1.11.0 をダウンロード](https://github.com/yubird/StoryMapEditor/releases/tag/v1.11.0)**（Apple Silicon搭載のMac向け）　[インストールと初回起動](#インストールと初回起動)
 
 <details>
 <summary>過去のバージョンをダウンロード</summary>
 
+- [1.10.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.10.1)
 - [1.9.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.9.0)
 - [1.8.2](https://github.com/yubird/StoryMapEditor/releases/tag/v1.8.2)　[1.8.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.8.0)
 - [1.5.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.5.0)
@@ -33,7 +34,7 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 
 | StoryMapEditor | 直接開ける形式 | 保存する形式 | [StoryMapConverter](#storymapconverter) での変換 |
 | --- | --- | --- | --- |
-| 1.11.0（開発中） | v15.0、v15.1 | v15.1 | v12.0、v13.0、v13.1、v14.0、v14.1、v15.0 → v15.1 |
+| 1.11.0 | v15.0、v15.1 | v15.1 | v12.0、v13.0、v13.1、v14.0、v14.1、v15.0 → v15.1 |
 | 1.10.0〜1.10.1 | v15.0 | v15.0 | v12.0、v13.0、v13.1、v14.0、v14.1 → v15.0 |
 | 1.9.0 | v14.0、v14.1 | v14.1 | v12.0、v13.0、v13.1、v14.0 → v14.1 |
 | 1.8.0〜1.8.2 | v14.0 | v14.0 | v12.0、v13.0、v13.1 → v14.0 |
@@ -41,7 +42,7 @@ StoryMapEditor は、物語の舞台を方眼の地図と間取りに描き、�
 | 1.1.0〜1.4.1 | v13.0 | v13.0 | v12.0 → v13.0 |
 | 1.0.0〜1.0.1 | v12.0 | v12.0 | 同梱なし |
 
-開発中の1.11.0ではv15.0を直接開けます。保存すると草の使用にかかわらずv15.1になるため、**1.10.1でも使う場合は別名で保存して原本を残してください。**
+1.11.0ではv15.0を直接開けます。保存すると草の使用にかかわらずv15.1になるため、**1.10.1でも使う場合は別名で保存して原本を残してください。**
 
 1.10.0〜1.10.1で直接開けるのはv15.0です。v12.0・v13.0・v13.1・v14.0・v14.1の作品は[StoryMapConverter](#storymapconverter)で別名のv15.0に変換してください。以前のアプリでも使う場合は元の作品を残してください。
 
@@ -53,7 +54,7 @@ v12.0・v13.0・v13.1の作品をv14.1・v15.0・v15.1に変換すると、戸�
 
 ### 保存形式別の公式サンプル
 
-開発中の1.11.0では **v15.1とv15.0** の公式サンプルを直接開けます。
+1.11.0では **v15.1とv15.0** の公式サンプルを直接開けます。
 
 1.10.1では **v15.0** の公式サンプルを直接開けます。岡山城下に3本の軌道ルートを収録しています。
 
@@ -61,7 +62,7 @@ v12.0・v13.0・v13.1の作品をv14.1・v15.0・v15.1に変換すると、戸�
 
 | 保存形式 | 公式サンプル | 形式の仕様 |
 | --- | --- | --- |
-| v15.1（開発中） | [v15.1の公式サンプル](formats/smepkg/v15.1/StoryMapEditor-Sample-15.1.smepkg) | [v15.1の仕様](formats/smepkg/v15.1/package.md) |
+| v15.1 | [v15.1をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v15.1/StoryMapEditor-Sample-15.1.smepkg) | [v15.1の仕様](formats/smepkg/v15.1/package.md) |
 | v15.0 | [v15.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v15.0/StoryMapEditor-Sample-15.0.smepkg) | [v15.0の仕様](formats/smepkg/v15.0/package.md) |
 | v14.1 | [v14.1をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v14.1/StoryMapEditor-Sample-14.1.smepkg) | [v14.1の仕様](formats/smepkg/v14.1/package.md) |
 | v14.0 | [v14.0をダウンロード](https://raw.githubusercontent.com/yubird/StoryMapEditor/refs/heads/main/formats/smepkg/v14.0/StoryMapEditor-Sample-14.0.smepkg) | [v14.0の仕様](formats/smepkg/v14.0/package.md) |
@@ -81,16 +82,16 @@ StoryMapEditor 1.1.0以降のDMGに同梱しています。元の作品を残し
 
 v14.1以前からv15.0以降への変換では、地域の線路の接続点と分岐を引き継ぎます。近くの線路に届いていない端は未接続のままです。変換後に本体で接続状態を確認し、必要に応じて「線路の再接続」を使ってください。軌道ルートは変換後に本体で設定できます。
 
-開発中の1.11.0でv15.0からv15.1へ変換すると、既存の線路網と軌道ルートを引き継ぎます。
+1.11.0でv15.0からv15.1へ変換すると、既存の線路網と軌道ルートを引き継ぎます。
 
 1.5.0以降では、対応する保存形式の下書き画像の割り当てや調整値も図面ごとに検査・修復できます。端末に画像ファイルがなくても、作品内の設定が正しければ修復は不要です。変換結果の検証に成功すると、保存先を一度だけ尋ねます。
 
 ### インストールと初回起動
 
-GitHub Releasesで同じ版の `.dmg` と `.dmg.sha256` を同じフォルダに保存してください。ターミナルでそのフォルダに移動し、次のコマンドで照合できます。例は1.10.1です。
+GitHub Releasesで同じ版の `.dmg` と `.dmg.sha256` を同じフォルダに保存してください。ターミナルでそのフォルダに移動し、次のコマンドで照合できます。例は1.11.0です。
 
 ```sh
-shasum -a 256 -c StoryMapEditor-1.10.1-arm64.dmg.sha256
+shasum -a 256 -c StoryMapEditor-1.11.0-arm64.dmg.sha256
 ```
 
 `OK` と表示されたらDMGを開き、StoryMapEditorを「アプリケーション」フォルダにドラッグします。作品の変換や修復を行う場合は、同じDMGからStoryMapConverterもコピーしてください。照合に失敗した場合は開かず、入手元とファイルを確認してください。
@@ -109,7 +110,7 @@ StoryMapEditorとStoryMapConverterは、Developer IDによる署名とAppleの�
 
 ### 動作確認済み環境
 
-開発版のStoryMapEditor 1.11.0とStoryMapConverter 1.11.0をmacOS 27.2.1、Apple M6、メモリ32GBのMacで確認しました。ほかのApple Silicon搭載Macでの動作や、対応するmacOSの下限は未確認です。
+StoryMapEditor 1.11.0とStoryMapConverter 1.11.0をmacOS 27.2.1、Apple M6、メモリ32GBのMacで確認しました。ほかのApple Silicon搭載Macでの動作や、対応するmacOSの下限は未確認です。
 
 ### 作品の切り替えと上書き保護
 
@@ -231,7 +232,7 @@ npm run test:dmg -- "$dir/StoryMapEditor-${version}-arm64.dmg"
 
 ワールド・地域・間取りを編集し、一つの作品ファイルとして保存できます。
 
-開発中の1.11.0では、新規作成時にワールドの地形を生成できます。地域を置いて仮ルートで距離と徒歩時間を試し、地形と空白の地域を引き継いで編集を始められます。「草」ブラシはワールド、地域、間取りの1階で使えます。
+1.11.0では、新規作成時にワールドの地形を生成できます。地域を置いて仮ルートで距離と徒歩時間を試し、地形と空白の地域を引き継いで編集を始められます。「草」ブラシはワールド、地域、間取りの1階で使えます。
 
 1.5.0から、[下書き画像](docs/specs/L4/ui.application-menu.md#下書き画像)パネルで手元の地図や間取り図を重ねて描けます。画像は端末上のファイルを参照します。作品には別名や配置を保存し、画像本体やファイルパスは含めません。
 
