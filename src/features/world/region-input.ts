@@ -4,7 +4,7 @@
  * @see [ワールド地形生成](../../../docs/specs/L5/editor.world-terrain.md)
  */
 import type { InputDialog } from '../../components/dialog.ts';
-import { MAP_CELL_METERS, MAP_INITIAL_SIZE, MAP_MAX_SIZE, MAP_MIN_SIZE } from '../../modes/region/config.ts';
+import { MAP_CELL_METERS, MAP_INITIAL_SIZE, MAP_MAX_SIZE, MAP_MIN_SIZE } from '../map/limits.ts';
 
 export interface RegionSettings {
   name: string;

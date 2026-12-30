@@ -5,7 +5,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {roomGroupDocument} from '../../helpers/room-group.ts';
-import {parseMapModel} from '../../../src/features/persistence/files.ts';
+import {parseMapModel} from '../../../src/features/persistence/map-reader.ts';
 import {addFacility} from '../../../src/features/map/document.ts';
 import {landscape} from '../../../src/features/floorplan/environment.ts';
 /** 間取りの各種文字と地域の駅・名称を用意する。@param なし @returns 文書 */

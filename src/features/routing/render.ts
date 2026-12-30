@@ -1,6 +1,10 @@
+/**
+ * @file 保存したルートと探索結果を描画する。
+ * @see [ワールド・地域のルート設定と探索](../../../docs/specs/L5/editor.route-search.md)
+ */
 import { tunnelPortal } from '../tunnel/portal.ts';
 import type { Tunnel } from '../tunnel/model.ts';
-import type { WalkEdge } from '../map/route-path.ts';
+import type { WalkEdge } from '../map/region-route-search.ts';
 import { CANVAS_METRICS } from '../canvas/metrics.ts';
 import type { Cell, CellKey, MapDrawing } from '../../models/map.ts';
 import { routeMarkers, type LineRoute } from './network.ts';

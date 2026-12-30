@@ -1,10 +1,14 @@
+/**
+ * @file 地図の画像照会に必要な範囲と描画内容を準備する。
+ * @see [render_map](../../../docs/specs/L6/mcp/mcp.render-map.md)
+ */
 import { MAP_BLOCK_SIZE } from '../canvas/map-blocks.ts';
 import { pixelView, tileLayer, type PixelTile } from '../../models/tile-layer.ts';
 import { activeFilter, imageFilter, type ImageFilter } from './object-visibility.ts';
 import { runQuery } from './worker-query.ts';
 import { effectiveZoomPercent, imageView, type ImageSize, type PixelRect } from './image-frame.ts';
 import type { ImageRecord, LegendArgs } from './render-cache.ts';
-import type { TravelMode } from '../routing/network.ts';
+import type { TravelMode } from '../routing/travel-mode.ts';
 import { floorNumber } from '../floorplan/floors.ts';
 import { visibleGridDivision } from '../canvas/metrics.ts';
 import type { DrawingContent } from '../export/content.ts';

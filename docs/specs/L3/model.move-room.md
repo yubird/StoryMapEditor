@@ -14,7 +14,11 @@
 | --- | --- | --- | --- |
 | 実装 | `placeRoomLights` | 候補図面で設置面と壁の取付位置を検証して光源を配置する | [model.ts](../../../src/features/lights/model.ts) |
 | テスト | 共有壁の壁灯を設置側の部屋だけに同伴し、鏡面と移動先の制約を適用する | 部屋範囲、移動時のID、反転と拒否時の原状維持を確認する | [model.move-room.test.ts](../../../tests/UT/L3/model.move-room.test.ts) |
-| 実装 | roomGroupContents / placeRoomGroup | 部屋と付随要素を収集し、配置可能な場合は結果を返す | [room-group.ts](../../../src/features/floorplan/room-group.ts) |
+| 実装 | roomGroupContents / placeRoomGroup | 1室または複数室と付随要素を収集し、配置可能な場合は結果を返す | [room-group.ts](../../../src/features/floorplan/room-group.ts) |
+| テスト | 登録部屋の移動・共有壁による隣室解除・部屋全体コピー | 1室の移動とコピーで隣室の登録や元の図面を確認する | [model.rooms.test.ts](../../../tests/UT/L3/model.rooms.test.ts) |
+| テスト | 寝室と押入れを一部屋として認識し内部壁・建具と補足を移動コピーする | 内部の建具、名称の位置と保存往復を確認する | [model.composite-rooms.test.ts](../../../tests/UT/L3/model.composite-rooms.test.ts) |
+| テスト | 部屋を移動・コピーすると家具も一緒に移動・複製する | 家具の位置とコピー時のIDを確認する | [model.objects.test.ts](../../../tests/UT/L3/model.objects.test.ts) |
+| テスト | 柱を部屋範囲に含め、内部柱・境界柱を部屋と移動コピーする | 柱の位置、部屋の面積と複製時のIDを確認する | [model.pillars.test.ts](../../../tests/UT/L3/model.pillars.test.ts) |
 | テスト | 部屋群の通常移動と不正配置の原子性 | 不正な配置で元の間取りが維持されることを確認する | [model.move-room.test.ts](../../../tests/UT/L3/model.move-room.test.ts) |
 | テスト | 検証済みの作業ファイルを読み戻して部屋を移動する | L2から読み戻した間取りで部屋を移動し、作業ファイルの内容が保たれることを確認する | [model.move-room.test.ts](../../../tests/ST/L3/model.move-room.test.ts) |
 | テスト | 左右鏡面コピーは部屋群と付随情報を保持して再読込できる | 鏡面コピー後の部屋と付随要素を保存し、再読み込みできることを確認する | [model.move-room.test.ts](../../../tests/UT/L3/model.move-room.test.ts) |

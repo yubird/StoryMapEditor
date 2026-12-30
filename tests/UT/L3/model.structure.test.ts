@@ -14,7 +14,7 @@ import { placeStructure, deleteStructure } from '../../../src/features/floorplan
 import { floorAt } from '../../../src/features/floorplan/floors.ts';
 import { installConnection, removeConnection, validateLevels } from '../../../src/features/floorplan/levels.ts';
 import { removeLayout } from '../../../src/features/floorplan/connection-layout.ts';
-import { parseMapModel } from '../../../src/features/persistence/files.ts';
+import { parseMapModel } from '../../../src/features/persistence/map-reader.ts';
 import { position } from '../../../src/utils/grid.ts';
 /** 全階から同じ連続構造を認識し、別棟・地形を含めない。@param なし @returns なし */
 function selection():void{

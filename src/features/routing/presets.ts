@@ -3,14 +3,13 @@
  * @see [関連仕様](../../../docs/specs/L5/editor.route-search.md)
  */
 import type { InputDialog } from '../../components/dialog.ts';
-import { PRESET_LIMIT } from '../../models/presets.ts';
-import { focusRendered } from '../../utils/element.ts';
+import { presetList, presetNameInput } from '../../components/preset-list.ts';
 import { presetSummary } from '../../components/inspector-details.ts';
-import { movePresetRow, upsertById } from '../../utils/list.ts';
+import { upsertById } from '../../utils/list.ts';
 import type { MountPanel } from '../../app/extension-panels.ts';
 import { PanelActions } from '../../components/panel-actions.ts';
-import { labelButton, pressButton, themedButton } from '../../components/themed-button.ts';
-import { WaInput, WaNumberInput, numberStepperIcons } from '../../components/themed-input.ts';
+import { themedButton } from '../../components/themed-button.ts';
+import { WaNumberInput, numberStepperIcons } from '../../components/themed-input.ts';
 import { themedSwitch } from '../../components/themed-switch.ts';
 import {
   adjacentSpeed,
@@ -20,7 +19,7 @@ import {
   walking,
   levels,
   type TravelMode as Preset,
-} from './network.ts';
+} from './travel-mode.ts';
 
 /**
  * 移動手段設定の下書きを既存の拡張パネルに表示する。
@@ -209,10 +208,9 @@ export async function openTravelModes(
    * @param i 行番号
    * @returns なし
    */
-  function select(i: number) {
+  function showRow(i: number): void {
     index = i;
     render();
-    void focusRendered(form.querySelector<ReturnType<typeof themedButton>>('.fixture-preset-name[aria-pressed=true]'));
   }
   /**
    * 選択した移動手段の編集を開始する。
@@ -246,20 +244,6 @@ export async function openTravelModes(
     render();
   }
   /**
-   * 行の順序を変更して選択を維持する。
-   * @param i 元の行
-   * @param delta 移動量
-   * @returns なし
-   */
-  function move(i: number, delta: -1 | 1) {
-    const selected = draft[index];
-    if (!movePresetRow(draft, i, delta)) {
-      return;
-    }
-    index = draft.indexOf(selected);
-    render();
-  }
-  /**
    * 一覧と選択中のフォームを表示する。
    * @param なし
    * @returns なし
@@ -267,38 +251,17 @@ export async function openTravelModes(
   function render() {
     const heading = document.createElement('h2');
     heading.textContent = '移動手段設定';
-    const list = document.createElement('div');
-    list.className = 'fixture-preset-list';
-
-    for (const [i, preset] of draft.entries()) {
-      const button = themedButton(preset.name, select.bind(null, i));
-      button.className = 'fixture-preset-name';
-      button.disabled = !!item;
-      pressButton(button, i === index && (!item || item.id === preset.id));
-      const row = document.createElement('div');
-      row.className = 'fixture-preset-row';
-      row.append(button);
-      if (i) {
-        const up = themedButton('↑', move.bind(null, i, -1));
-        const down = themedButton('↓', move.bind(null, i, 1));
-        const del = themedButton('×', remove.bind(null, i));
-        labelButton(up, preset.name + 'を上へ');
-        labelButton(down, preset.name + 'を下へ');
-        labelButton(del, preset.name + 'を削除');
-        up.disabled = !!item || i === 1;
-        down.disabled = !!item || i === draft.length - 1;
-        del.disabled = !!item;
-        row.append(up, down, del);
-      }
-      list.append(row);
-    }
+    const group = presetList({
+      form,
+      draft,
+      selectedIndex: index,
+      item,
+      savedCount: presets.length,
+      showRow,
+      add,
+      remove,
+    });
     const current = item ?? draft[index];
-    const group = document.createElement('div');
-    group.className = 'panel-list-group';
-    group.append(list);
-    const plus = themedButton('追加する', add);
-    plus.disabled = !!item || presets.length >= PRESET_LIMIT;
-    group.append(plus);
     const detail = document.createElement('section');
     detail.className = 'fixture-preset-detail light-preset-fields';
     if (item) {
@@ -335,24 +298,7 @@ export async function openTravelModes(
    * @returns 入力欄
    */
   function fields(current: Preset): HTMLElement[] {
-    const name = new WaInput();
-    name.label = 'プリセット名';
-    name.value = current.name;
-    name.required = true;
-    name.maxlength = 300;
-    name.addEventListener(
-      'input',
-      /**
-       * 名称の下書きを更新する。
-       * @param なし
-       * @returns なし
-       */
-      () => {
-        current.name = name.value ?? '';
-        name.setCustomValidity(current.name.trim() ? '' : '名称を入力してください。');
-        refresh();
-      },
-    );
+    const name = presetNameInput(current, refresh);
     const instant = themedSwitch('移動時間を伴わない', current.instant);
     instant.classList.add('travel-instant-toggle');
     const inputs: WaNumberInput[] = [];

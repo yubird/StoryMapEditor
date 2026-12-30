@@ -15,7 +15,8 @@ import type { WorldPosition } from '../world/position.ts';
 import { regionRouteReferences, restoreRegionGraph, writeRegionGraph } from '../track/graph-file.ts';
 import { readRailRoutes, saveRailRoutes } from '../routing/rail-persistence.ts';
 import { checkLegacyRoutes, readRoutes, readTravelPresets, saveTravelPresets } from '../routing/persistence.ts';
-import type { TravelMode, LineRoute } from '../routing/network.ts';
+import type { LineRoute } from '../routing/network.ts';
+import type { TravelMode } from '../routing/travel-mode.ts';
 import { checkWorkTunnels } from '../tunnel/persistence.ts';
 import { readLightPresets, saveLightPresets } from '../lights/persistence.ts';
 import type { Preset } from '../lights/model.ts';
@@ -51,7 +52,7 @@ import { encodePackageFiles, packageFloorplanIds, packageMapDocument } from './p
 import type { MapDocument } from '../../models/map.ts';
 import { parsePresets, serializePresets } from '../fixture-presets/persistence.ts';
 import type { PresetCollection } from '../fixture-presets/model.ts';
-import { serializeFixtureFloorplan } from '../fixture-presets/serialization.ts';
+import { serializeFixtureFloorplan } from '../fixture-presets/floorplan-serialization.ts';
 import {
   floorDrawings,
   retainMaskIds,

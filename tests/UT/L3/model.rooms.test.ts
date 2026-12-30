@@ -1,8 +1,9 @@
 /**
  * @file 閉じた部屋を認識し、移動や複製で壁と付属する建具の位置を保てることを確認する。
  * @see [地域・間取りの基本編集](../../../docs/specs/L5/editor.floorplan-editing.md)
+ * @see [部屋群の配置判定](../../../docs/specs/L3/model.move-room.md)
  */
-import { placeRegisteredRoom } from '../../../src/features/floorplan/room-placement.ts';
+import { placeRoomGroup } from '../../../src/features/floorplan/room-group.ts';
 import { addPlanEdge, deletePlanLine } from '../../../src/features/floorplan/document.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -10,7 +11,7 @@ import { createDocument, addFacility } from '../../../src/features/map/document.
 import { createFloorplan, makeFixture } from '../../../src/features/floorplan/document.ts';
 import { detectRoom, registerRoom, roomMatches, roomContents, validateRoomPlacement } from '../../../src/features/floorplan/rooms.ts';
 import { mergeRoomWalls } from '../../../src/features/floorplan/room-merge.ts';
-import { parseMapModel } from '../../../src/features/persistence/files.ts';
+import { parseMapModel } from '../../../src/features/persistence/map-reader.ts';
 import { key, point, position } from '../../../src/utils/grid.ts';
 import type { Floorplan, PlanWall } from '../../../src/features/floorplan/model.ts';
 /** サブガイド座標の壁を作る。@param id ID @param ax 始点X @param ay 始点Y @param bx 終点X @param by 終点Y @returns 壁 */
@@ -146,7 +147,7 @@ function registration(): void {
   let shared = 0; for (const p of detectRoom(plan, { x: 5, y: 5 })!.portions) if (p.shared) shared++; assert.equal(shared, 1);
   plan.walls.pop(); assert.equal(roomMatches(plan, left), false); assert.equal(roomMatches(plan, right), false);
   /** 境界の変更後に移動を試す。@param なし @returns なし */
-  function stale(): void { placeRegisteredRoom(plan, left.id, { x: 16, y: 8 }, false, true, false); }
+  function stale(): void { placeRoomGroup(plan, [left.id], { x: 16, y: 8 }, null, false, true, false); }
   assert.throws(stale, /再設定/); registerRoom(plan, { x: 5, y: 5 }, '一室'); assert.equal(plan.rooms.length, 1); assert.equal(plan.rooms[0].cells.length, 32);
   plan.walls.pop(); const snapshot = structuredClone(plan);
   /** 開いた範囲を登録する。@param なし @returns なし */
@@ -156,9 +157,9 @@ function registration(): void {
 /** 移動は隣室の登録解除、コピーは元の全要素保持と独立IDを検証する。@param なし @returns なし */
 function registeredPlacement(): void {
   const source = twoRooms(); const original = structuredClone(source), id = source.rooms[0].id, delta = { x: 16, y: 8 };
-  const retained = placeRegisteredRoom(source, id, delta, false, true, false); assert.equal(retained.plan.rooms.length, 2); assert.deepEqual(retained.released, []); assert.ok(!('walkable' in retained.plan));
-  const removed = placeRegisteredRoom(source, id, delta, false, false, false); assert.equal(removed.plan.rooms.length, 1); assert.deepEqual(removed.released, ['右室']); assert.equal(removed.plan.floors['9,5'], 'wood');
-  const copied = placeRegisteredRoom(source, id, delta, true, false, false); assert.equal(copied.plan.rooms.length, 3); assert.deepEqual(copied.released, []);
+  const retained = placeRoomGroup(source, [id], delta, null, false, true, false); assert.equal(retained.plan.rooms.length, 2); assert.deepEqual(retained.released, []); assert.ok(!('walkable' in retained.plan));
+  const removed = placeRoomGroup(source, [id], delta, null, false, false, false); assert.equal(removed.plan.rooms.length, 1); assert.deepEqual(removed.released, ['右室']); assert.equal(removed.plan.floors['9,5'], 'wood');
+  const copied = placeRoomGroup(source, [id], delta, null, true, false, false); assert.equal(copied.plan.rooms.length, 3); assert.deepEqual(copied.released, []);
   assert.ok(!('walkable' in copied.plan)); assert.equal(copied.plan.floors['5,5'], 'tatami'); assert.equal(copied.plan.floors['21,13'], 'tatami');
   assert.deepEqual(copied.plan.walls.slice(0, source.walls.length), source.walls); assert.deepEqual(copied.plan.fixtures.slice(0, source.fixtures.length), source.fixtures); assert.deepEqual(copied.plan.rooms.slice(0, 2), source.rooms);
   assert.notEqual(copied.plan.rooms[2].id, id); for (const room of copied.plan.rooms) assert.equal(roomMatches(copied.plan, room), true);
@@ -187,9 +188,9 @@ test('部屋登録の保存検証・重複拒否・行列追従', roomPersistenc
 function registeredCopyMerge(): void {
   const plan = twoRooms(); plan.walls.push(wall('target', 24, 16, 24, 12)); plan.fixtures.push(makeFixture(plan.walls[5], 4, 'window', 0, 1)); const snapshot = structuredClone(plan);
   /** マージしないコピーを試す。@param なし @returns なし */
-  function noMerge(): void { placeRegisteredRoom(plan, plan.rooms[0].id, { x: 16, y: 8 }, true, false, false); }
+  function noMerge(): void { placeRoomGroup(plan, [plan.rooms[0].id], { x: 16, y: 8 }, null, true, false, false); }
   assert.throws(noMerge, /マージ/);
-  const result = placeRegisteredRoom(plan, plan.rooms[0].id, { x: 16, y: 8 }, true, false, true); assert.equal(result.plan.rooms.length, 3); assert.equal(result.plan.walls.length, 9); assert.deepEqual(result.released, []); assert.deepEqual(plan, snapshot);
+  const result = placeRoomGroup(plan, [plan.rooms[0].id], { x: 16, y: 8 }, null, true, false, true); assert.equal(result.plan.rooms.length, 3); assert.equal(result.plan.walls.length, 9); assert.deepEqual(result.released, []); assert.deepEqual(plan, snapshot);
   const doc = createDocument(), f = addFacility(doc, 2, 2); f.floorplan = result.plan; assert.deepEqual(parseMapModel(JSON.stringify(doc)), JSON.parse(JSON.stringify(doc)));
 }
 test('部屋全体コピーの設置先マージ・元データ維持・保存', registeredCopyMerge);

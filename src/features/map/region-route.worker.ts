@@ -5,7 +5,7 @@
 import type { JourneyOptions } from '../routing/rail-links.ts';
 import type { LineRoute } from '../routing/network.ts';
 import { RoadGrid } from './road-visibility.ts';
-import { findRegionWalk } from './route-path.ts';
+import { findRegionWalk } from './region-route-search.ts';
 import type { CellKey } from '../../models/map.ts';
 import type { EndpointTunnel } from '../tunnel/endpoints.ts';
 // 連続して探索するときだけ道路索引を保持する。地点、路線、乗降関係は毎回組み直す。

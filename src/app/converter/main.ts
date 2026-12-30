@@ -1,8 +1,12 @@
+/**
+ * @file 変換する作品と出力先を選び、変換状態と結果を表示する。
+ * @see [StoryMapConverterの画面と操作制御](../../../docs/specs/L4/converter/converter.application.md)
+ */
 import { version } from '../../../package.json';
 import { themedButton } from '../../components/themed-button.ts';
 import { themedSwitch } from '../../components/themed-switch.ts';
 import { mountDropdown, syncDropdown } from '../../components/themed-dropdown.ts';
-import { WORLD_SCALES } from '../../modes/world/config.ts';
+import { WORLD_SCALES } from '../../features/world/limits.ts';
 import {
   LATEST_FORMAT as latest,
   formatNumber,

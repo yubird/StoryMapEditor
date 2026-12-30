@@ -1,6 +1,11 @@
+/**
+ * @file ワールドの編集状態と行列の拡張や地点の接続を扱う。
+ * @see [ワールドと地域の操作](../../../docs/specs/L5/editor.world.md)
+ */
 import { matchesWorldPoint, worldPoint, type WorldPosition } from './position.ts';
 import { shiftRoutes } from '../routing/geometry.ts';
-import { walking, type LineRoute, type RoutePoint, type TravelMode } from '../routing/network.ts';
+import { type LineRoute, type RoutePoint } from '../routing/network.ts';
+import { walking, type TravelMode } from '../routing/travel-mode.ts';
 import type { Preset } from '../lights/model.ts';
 import { extendDrawingGrid } from '../canvas/drawing-grid.ts';
 import type { CommentData, ScenarioLayer } from '../comments/model.ts';

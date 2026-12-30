@@ -1,10 +1,14 @@
+/**
+ * @file 建具の高さと天井高の不整合を確認する。
+ * @see [建具](../../../docs/specs/L5/editor.fixtures.md)
+ */
 import type { InputDialog } from '../../components/dialog.ts';
 import { themedButton } from '../../components/themed-button.ts';
 import type { FixtureConfirmation } from '../../features/fixture-presets/confirmation.ts';
 import { placementDimensions, type PresetCollection } from '../../features/fixture-presets/model.ts';
 import { fixtureHeightIssues, type FixtureHeightIssue } from '../../features/floorplan/buildings.ts';
 import { fixtureOffsets } from '../../features/floorplan/document.ts';
-import { allFloors, floorAt, floorNumber } from '../../features/floorplan/floors.ts';
+import { allFloors, floorAt } from '../../features/floorplan/floors.ts';
 import type { Floorplan, PlanFixture } from '../../features/floorplan/model.ts';
 import type { Cell } from '../../models/map.ts';
 import { position } from '../../utils/grid.ts';

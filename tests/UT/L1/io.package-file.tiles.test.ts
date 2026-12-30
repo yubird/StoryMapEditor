@@ -17,7 +17,7 @@ import { loadPackageFloorplan } from '../../../src/features/persistence/package-
 import { extendWorld, worldState } from '../../../src/features/world/editing.ts';
 
 import { addEdge, addFacility, createDocument } from '../../../src/features/map/document.ts';
-import { deleteMapLines } from '../../../src/features/map/line-edit.ts';
+import { deleteMapLines } from '../../../src/features/map/row-column-edit.ts';
 import { addPlanEdge, createFloorplan, deletePlanLines } from '../../../src/features/floorplan/document.ts';
 import { encodeTilePng } from '../../../src/features/persistence/tile-png.ts';
 

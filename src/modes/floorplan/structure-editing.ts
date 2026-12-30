@@ -1,3 +1,8 @@
+/**
+ * @file 間取りの構造選択と複数階の編集操作を扱う。
+ * @see [構造選択](../../../docs/specs/L5/editor.structure-selection.md)
+ */
+import { element } from '../../utils/element.ts';
 import { cloneDrawing } from '../../models/tile-layer.ts';
 import { ceilingHeight, MIN_CEILING_CM, MAX_CEILING_CM } from '../../features/fixture-presets/model.ts';
 import { roomAt } from '../../features/floorplan/rooms.ts';
@@ -39,15 +44,6 @@ interface BuildingReview {
   candidate: StructureSelection;
   merged: { id: string; name: string }[];
   previousLevel: Floorplan['level'];
-}
-
-/**
- * 画面要素を取得する。
- * @param selector セレクタ
- * @returns 要素
- */
-function element<T extends HTMLElement>(selector: string): T {
-  return document.querySelector<T>(selector)!;
 }
 
 interface StructureHost {

@@ -118,7 +118,7 @@
 | 実装 | `showTerrain` | 入力と表示中の候補を管理し、生成・再生成・確定と取消を制御する | [screen.ts](../../../src/features/world/terrain/screen.ts) |
 | 実装 | `promptRegion` | 通常編集と地形生成画面で空白地域の名称と寸法を受け取る | [region-input.ts](../../../src/features/world/region-input.ts) |
 | 実装 | `TerrainPlan / measureTrial` | 候補の地域と仮ルートを保持し、標準徒歩の所要時間を求める | [plan.ts](../../../src/features/world/terrain/plan.ts) |
-| 実装 | `TerrainPlanning` | 地域配置、経由点操作、計測表示と再生成前の破棄確認を扱う | [planning.ts](../../../src/features/world/terrain/planning.ts) |
+| 実装 | `TerrainPlanning` | 地域配置、経由点操作、計測表示と再生成前の破棄確認を扱う | [plan-editor.ts](../../../src/features/world/terrain/plan-editor.ts) |
 | 実装 | `TerrainPreview.show` | プレビュー画像と凡例を入れ替え、移動・倍率変更と全体表示を扱う | [preview.ts](../../../src/features/world/terrain/preview.ts) |
 | 実装 | `self.onmessage` | 地形と画像を生成し、使用した素材の情報と一緒に画面に返す | [terrain.worker.ts](../../../src/features/world/terrain/terrain.worker.ts) |
 | 実装 | `LANDFORMS / COVERS / TERRAIN_PALETTE` | 地形の骨格、素材の配分、生成用のセル値を定義する | [presets.ts](../../../src/features/world/terrain/presets.ts) |

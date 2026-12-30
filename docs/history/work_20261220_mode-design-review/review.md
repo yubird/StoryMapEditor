@@ -99,7 +99,7 @@ Node.js 26.15.1 で [モード一覧](../../specs/L4/ui.modes.md)の43行をツ�
 
 ### D07 段差と光源
 
-**操作の記載不足と用語の相違**。[段差の下地](../../specs/L5/editor.terrain.md#段差の下地)は[地域](../../../src/modes/region/pointer-editing.ts)と[間取り](../../../src/modes/floorplan/editor.ts)の矩形入力から [terrainStairIssue](../../../src/features/lights/editor.ts) と [paintStairs](../../../src/features/brush/stairs.ts) に進む。対象外の下地はそこだけ飛ばす。対象となる下地に光源が重なると矩形全体を拒否する。拒否理由は「階段」と表示するため、階をつなぐ道具と混同しやすい。
+**操作の記載不足と用語の相違**。[段差の下地](../../specs/L5/editor.terrain.md#段差の下地)は[地域](../../../src/modes/region/pointer-editing.ts)と[間取り](../../../src/modes/floorplan/editor.ts)の矩形入力から [terrainStairIssue](../../../src/features/lights/editor.ts) と [paintStairs](../../../src/features/brush/terrain-brush.ts) に進む。対象外の下地はそこだけ飛ばす。対象となる下地に光源が重なると矩形全体を拒否する。拒否理由は「階段」と表示するため、階をつなぐ道具と混同しやすい。
 
 [地域の矩形試験](../../../tests/ST/L5/browser/editor.brush-navigation.region.spec.ts)と[間取りの上塗り試験](../../../tests/ST/L5/browser/editor.directions-and-stairs.spec.ts)が根拠。[光源と階段の試験](../../../tests/ST/L5/browser/editor.lights.spec.ts)は階層接続を扱う。道路上の光源を含む矩形と、対象外の下地にだけ光源がある矩形の比較は別途必要。用語修正の候補は「段差」。
 

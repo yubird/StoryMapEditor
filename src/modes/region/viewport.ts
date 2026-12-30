@@ -4,14 +4,14 @@
  */
 import { displayExcluded, filteredOpacity } from '../../features/selection-filter/model.ts';
 import { CANVAS_METRICS, directionMetrics } from '../../features/canvas/metrics.ts';
-import { lineRange } from '../../features/canvas/line-selection.ts';
+import { lineRange } from '../../features/canvas/row-column-selection.ts';
 import { drawDocument, drawRulers, drawSelectionCorner, outline, outlineShape } from '../../features/canvas/render.ts';
-import { showResizeSize } from '../../features/canvas/resize-size.ts';
+import { showResizeSize } from '../../features/canvas/resize-indicator.ts';
 import { VIEW_MARGIN } from '../../features/canvas/viewport.ts';
 import { drawNameAnchor, rectangularName } from '../../features/labels/resize.ts';
 import { facilityCells } from '../../features/map/document.ts';
-import { renderPlanValidation } from '../../features/map/plan-validation.ts';
-import type { RegionRoute } from '../../features/map/route.ts';
+import { renderPlanValidation } from '../../features/map/floorplan-status-overlay.ts';
+import type { RegionRoute } from '../../features/routing/search-session.ts';
 import { renderSiteWarnings } from '../../features/map/site-warnings.ts';
 import type { ValidationState } from '../../features/persistence/package-validation.ts';
 import { drawRoute } from '../../features/routing/render.ts';

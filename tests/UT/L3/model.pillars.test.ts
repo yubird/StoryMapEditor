@@ -1,6 +1,7 @@
 /**
  * @file 柱の配置が床や周囲の設置物、部屋の構成と整合する条件を確認する。
  * @see [間取りの柱](../../../docs/specs/L5/editor.pillars.md)
+ * @see [部屋群の配置判定](../../../docs/specs/L3/model.move-room.md)
  */
 import { parseFloorplan } from '../../../src/features/floorplan/persistence.ts';
 import {test} from 'node:test';
@@ -9,9 +10,9 @@ import {createDocument,addFacility} from '../../../src/features/map/document.ts'
 import {createFloorplan,addPlanEdge,makeFixture} from '../../../src/features/floorplan/document.ts';
 import {pillarPlacementError,pillarCells,pillarAt,rectangularPillar,validatePillars} from '../../../src/features/floorplan/pillars.ts';
 import {detectRoom,registerRoom,roomMatches} from '../../../src/features/floorplan/rooms.ts';
-import {placeRegisteredRoom} from '../../../src/features/floorplan/room-placement.ts';
+import {placeRoomGroup} from '../../../src/features/floorplan/room-group.ts';
 import {canPlaceConnection,validateLevels} from '../../../src/features/floorplan/levels.ts';
-import {parseMapModel} from '../../../src/features/persistence/files.ts';
+import {parseMapModel} from '../../../src/features/persistence/map-reader.ts';
 import {makeObject,objectPlacementError} from '../../../src/features/placed-assets/objects.ts';
 import {snapObject} from '../../../src/features/placed-assets/object-snap.ts';
 import {duplicatePlaced} from '../../../src/features/placed-assets/duplicate.ts';
@@ -41,10 +42,10 @@ function rooms():void{
  const{plan}=setup();plan.floors={};for(const at of rectangle({x:8,y:8},{x:23,y:23}))plan.floors[at]='wood';
  plan.walls=[{id:'top',kind:'wall',start:point(8,8,4),end:point(24,8,4)},{id:'right',kind:'wall',start:point(24,8,4),end:point(24,24,4)},{id:'bottom',kind:'wall',start:point(24,24,4),end:point(8,24,4)},{id:'left-top',kind:'wall',start:point(8,8,4),end:point(8,12,4)},{id:'left-bottom',kind:'wall',start:point(8,16,4),end:point(8,24,4)}];
  assert.equal(detectRoom(plan,{x:16,y:16}),null);plan.walls.push({id:'left-close',kind:'wall',start:point(8,12,4),end:point(8,16,4)});plan.pillars=[rectangularPillar({x:8,y:12},{x:10,y:16},4,'boundary')];const room=registerRoom(plan,{x:16,y:16},'室');assert.equal(room.cells.length,256);assert.equal(detectRoom(plan,{x:8,y:12})!.cells.length,256);assert.equal(roomMatches(plan,room),true);
- const copy=placeRegisteredRoom(plan,room.id,{x:32,y:0},true,true,false).plan;assert.equal(copy.pillars?.length,2);assert.notEqual(copy.pillars![0].id,copy.pillars![1].id);assert.equal(copy.rooms[1].cells.length,256);
- const moved=placeRegisteredRoom(plan,room.id,{x:32,y:0},false,true,false).plan;assert.equal(moved.pillars?.length,1);assert.equal(position(moved.pillars![0].origin,4).x,40);validatePillars(moved);
+ const copy=placeRoomGroup(plan, [room.id], {x:32,y:0}, null, true, true, false).plan;assert.equal(copy.pillars?.length,2);assert.notEqual(copy.pillars![0].id,copy.pillars![1].id);assert.equal(copy.rooms[1].cells.length,256);
+ const moved=placeRoomGroup(plan, [room.id], {x:32,y:0}, null, false, true, false).plan;assert.equal(moved.pillars?.length,1);assert.equal(position(moved.pillars![0].origin,4).x,40);validatePillars(moved);
 
- plan.pillars!.push(rectangularPillar({x:16.5,y:16.5},{x:17,y:17},4,'inside'));assert.equal(roomMatches(plan,room),true);assert.equal(room.cells.length,256);validateLevels(plan);const internalCopy=placeRegisteredRoom(plan,room.id,{x:32,y:0},true,true,false).plan;assert.equal(internalCopy.pillars!.length,4);assert.equal(internalCopy.rooms[1].cells.length,256);
+ plan.pillars!.push(rectangularPillar({x:16.5,y:16.5},{x:17,y:17},4,'inside'));assert.equal(roomMatches(plan,room),true);assert.equal(room.cells.length,256);validateLevels(plan);const internalCopy=placeRoomGroup(plan, [room.id], {x:32,y:0}, null, true, true, false).plan;assert.equal(internalCopy.pillars!.length,4);assert.equal(internalCopy.rooms[1].cells.length,256);
  const legacy=structuredClone(plan);legacy.rooms[0].cells=legacy.rooms[0].cells.filter(/** 旧実装の柱穴を再現する。@param at セル @returns 残すか */at=>!pillarCells(plan.pillars![1],4).includes(at));assert.equal(legacy.rooms[0].cells.length,255);assert.equal(roomMatches(legacy,legacy.rooms[0]),false);const restored=parseFloorplan(legacy);assert.deepEqual(restored.rooms[0].cells,legacy.rooms[0].cells);assert.equal(roomMatches(restored,restored.rooms[0]),false);
 }
 test('柱を部屋範囲に含め、内部柱・境界柱を部屋と移動コピーする',rooms);

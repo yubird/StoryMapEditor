@@ -1,10 +1,14 @@
+/**
+ * @file ワールドの表示範囲と拡大率を管理する。
+ * @see [描画域仕様](../../../docs/specs/L4/ui.drawing-area.md)
+ */
 import { displayExcluded, filteredOpacity } from '../../features/selection-filter/model.ts';
 import { worldPoint } from '../../features/world/position.ts';
 import { drawLandmarks } from '../../features/world/landmark-render.ts';
 import { drawRegionPoints } from '../../features/world/region-render.ts';
 import { type Cell, type CellKey } from '../../models/map.ts';
 import { drawDocument, drawRulers, outline } from '../../features/canvas/render.ts';
-import { BrushLineTool } from '../../features/brush/line-tool.ts';
+import { BrushLineTool } from '../../features/brush/drawing-tool.ts';
 import { drawNameAnchor } from '../../features/labels/resize.ts';
 import { CANVAS_METRICS } from '../../features/canvas/metrics.ts';
 import { VIEW_MARGIN } from '../../features/canvas/viewport.ts';

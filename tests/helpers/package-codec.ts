@@ -4,7 +4,8 @@
  */
 import { writeRegionGraph } from '../../src/features/track/graph-file.ts';
 import type { WorldLandmark } from '../../src/features/world/landmarks.ts';
-import type { LineRoute, TravelMode } from '../../src/features/routing/network.ts';
+import type { LineRoute } from '../../src/features/routing/network.ts';
+import type { TravelMode } from '../../src/features/routing/travel-mode.ts';
 import { crc32, deflateSync } from 'node:zlib';
 import { splitPackage, joinPackage } from '../../src/features/persistence/package-schema.ts';
 import { createPackageZip, PackageZip } from '../../src/features/persistence/package-zip.ts';

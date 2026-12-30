@@ -229,7 +229,7 @@
 
 地域・間取りではコメント・光源の記号と移動・配置候補を、見出しを除いた図面内に切り抜く。スクロールで保存位置は変わらない。見出しでは図面上の操作を開始せず、行列の選択を維持する。移動中に見出しや図面外で離すと元の位置に戻り、図面内に戻して有効な位置で離すと移動が確定する。
 
-検証マーク、寸法表示、ツールパレットなどCanvasの外で表示するUIには図面のIDを付けていない。[光源](../../../src/features/lights/editor.ts)・[貼り付け](../../../src/app/placement-clipboard.ts)・[ブラシ](../../../src/features/brush/line-tool.ts)
+検証マーク、寸法表示、ツールパレットなどCanvasの外で表示するUIには図面のIDを付けていない。[光源](../../../src/features/lights/editor.ts)・[貼り付け](../../../src/app/placement-clipboard.ts)・[ブラシ](../../../src/features/brush/drawing-tool.ts)
 
 ## 画面表示と画像出力
 

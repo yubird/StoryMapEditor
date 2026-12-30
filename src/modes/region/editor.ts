@@ -10,15 +10,15 @@ import { themedButton } from '../../components/themed-button.ts';
 import { pointPositionFields, nameSettingsFields, selectedLabelSide } from '../../features/labels/settings-fields.ts';
 import { InputDialog } from '../../components/dialog.ts';
 import { entranceMetrics } from '../../features/canvas/metrics.ts';
-import { type LineSelection } from '../../features/canvas/line-selection.ts';
+import { type LineSelection } from '../../features/canvas/row-column-selection.ts';
 import { shapeAt } from '../../features/canvas/shape-index.ts';
-import { canPlaceDirection, moveDirection, snapDirection } from '../../features/directions/markers.ts';
+import { canPlaceDirection, moveDirection } from '../../features/directions/markers.ts';
 import { editSnapshot } from '../../features/history/edit-snapshot.ts';
 import { DEFAULT_FONT_SIZE } from '../../features/labels/defaults.ts';
 import { editNameRange, editNameRangeFont } from '../../features/labels/editor.ts';
 import { selectedWriting } from '../../features/labels/writing.ts';
 import { addEdge } from '../../features/map/document.ts';
-import type { RegionRoute } from '../../features/map/route.ts';
+import type { RegionRoute } from '../../features/routing/search-session.ts';
 import { drawnLabelHit } from '../../features/canvas/render.ts';
 import { selectTerrain, type TerrainSelection } from '../../features/brush/terrain-selection.ts';
 import {
@@ -31,8 +31,8 @@ import {
   type NameRange,
   type Tool,
 } from '../../models/map.ts';
-import { point, position } from '../../utils/grid.ts';
-import { MAP_MAX_SIZE } from './config.ts';
+import { point, position, snapHalfCell } from '../../utils/grid.ts';
+import { MAP_MAX_SIZE } from '../../features/map/limits.ts';
 
 export type RegionSelection =
   | TerrainSelection
@@ -332,7 +332,7 @@ export class RegionEditor {
        */
       marker => marker.id === id,
     );
-    if (!existing && !canPlaceDirection(doc, snapDirection(at))) {
+    if (!existing && !canPlaceDirection(doc, snapHalfCell(at))) {
       this.host.message('行き先の丸を、施設・水域を除く塗りのある場所に一部でも重ねて設置してください。', true);
       return;
     }

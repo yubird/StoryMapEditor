@@ -10,7 +10,7 @@ import {createFloorplan} from '../../../src/features/floorplan/document.ts';
 import {canPlaceConnection,installConnection,removeConnection,moveConnection,validateLevels} from '../../../src/features/floorplan/levels.ts';
 import {layoutCells,layoutBounds,syncWallLadders} from '../../../src/features/floorplan/connection-layout.ts';
 import {point,rectangle} from '../../../src/utils/grid.ts';
-import {parseMapModel} from '../../../src/features/persistence/files.ts';
+import {parseMapModel} from '../../../src/features/persistence/map-reader.ts';
 import {duplicatePlaced} from '../../../src/features/placed-assets/duplicate.ts';
 import type {LevelConnection} from '../../../src/features/floorplan/model.ts';
 /** 全面床の1階を作る。@param なし @returns 文書と階 */

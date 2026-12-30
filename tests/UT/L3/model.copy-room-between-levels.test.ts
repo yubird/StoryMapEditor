@@ -9,7 +9,7 @@ import {roomLevelCopyDocument} from '../../helpers/room-level-copy.ts';
 import {adjacentRoomCopyLevels,copyRoomsToLevel} from '../../../src/features/floorplan/room-level-copy.ts';
 import {floorAt} from '../../../src/features/floorplan/floors.ts';
 import {installConnection,validateLevels} from '../../../src/features/floorplan/levels.ts';
-import {parseMapModel} from '../../../src/features/persistence/files.ts';
+import {parseMapModel} from '../../../src/features/persistence/map-reader.ts';
 import {point,rectangle,position} from '../../../src/utils/grid.ts';
 /** 階段で直接接続した隣の地上階だけを候補にする。@param なし @returns なし */
 function adjacent():void{const root=roomLevelCopyDocument().facilities[0].floorplan!;assert.deepEqual(adjacentRoomCopyLevels(root,1),[2]);assert.deepEqual(adjacentRoomCopyLevels(root,2),[1,3]);assert.deepEqual(adjacentRoomCopyLevels(root,3),[2]);assert.deepEqual(adjacentRoomCopyLevels(root,0),[]);assert.deepEqual(adjacentRoomCopyLevels(roomLevelCopyDocument(true).facilities[0].floorplan!,1),[]);for(const target of [0,1,3,4])assert.throws(/** 不正なコピー先を拒否する。@param なし @returns コピー結果 */()=>copyRoomsToLevel(root,1,target,[root.rooms[0].id]),/隣の地上階/);}

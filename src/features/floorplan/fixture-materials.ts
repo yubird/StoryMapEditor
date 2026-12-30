@@ -1,3 +1,7 @@
+/**
+ * @file 建具の種類ごとの素材と開口設定を検証する。
+ * @see [建具](../../../docs/specs/L5/editor.fixtures.md)
+ */
 import type { PlanFixture } from './model.ts';
 
 /** 戸の構造と窓の処理。透過率は将来の採光計算に向けた暫定値。 */
@@ -92,20 +96,6 @@ export function materialIds(kind: PlanFixture['kind']): FixtureMaterialId[] {
     }
   }
   return result;
-}
-/**
- * 表示名から設定IDを求める。
- * @param kind 建具種類
- * @param name 表示名
- * @returns IDまたは未定義
- */
-export function materialByName(kind: PlanFixture['kind'], name: string): FixtureMaterialId | undefined {
-  for (const id of materialIds(kind)) {
-    if (FIXTURE_MATERIALS[id].name === name) {
-      return id;
-    }
-  }
-  return undefined;
 }
 /**
  * 選択した構造と寸法を正規化する。不要になった種類固有の属性は残さない。

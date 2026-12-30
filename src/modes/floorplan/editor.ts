@@ -3,6 +3,7 @@
  * @see [全体設計](../../../docs/specs/architecture.md)
  * @see [地域・間取りの基本編集](../../../docs/specs/L5/editor.floorplan-editing.md)
  */
+import { element } from '../../utils/element.ts';
 import { cloneDrawing } from '../../models/tile-layer.ts';
 import { excluded } from '../../features/selection-filter/model.ts';
 import { FixtureReview } from './fixture-review.ts';
@@ -18,7 +19,7 @@ import {
   type PlacementGuide,
 } from '../../features/placed-assets/initial-placement.ts';
 import { fixtureInspector } from '../../features/floorplan/fixture-inspector.ts';
-import { paintTerrain } from '../../features/brush/stairs.ts';
+import { paintTerrain } from '../../features/brush/terrain-brush.ts';
 import { themedButton } from '../../components/themed-button.ts';
 import { nameSettingsFields } from '../../features/labels/settings-fields.ts';
 import { FloorplanRoomEditing } from './room-editing.ts';
@@ -65,9 +66,14 @@ import {
   resizeObjectAtWalls,
 } from '../../features/placed-assets/object-wall-snap.ts';
 import { roomLabelPosition, roomLabelLines } from '../../features/floorplan/room-label.ts';
-import { editFloor } from '../../features/floorplan/floor-edit.ts';
+import { editFloor } from '../../features/floorplan/floor-material-edit.ts';
 import { floorplanFill } from '../../features/brush/fill.ts';
-import { selectLine, lineRange, lineContainsCell, type LineSelection } from '../../features/canvas/line-selection.ts';
+import {
+  selectLine,
+  lineRange,
+  lineContainsCell,
+  type LineSelection,
+} from '../../features/canvas/row-column-selection.ts';
 import { isBrushReplay } from '../../features/brush/replay.ts';
 import { selectTerrain, type TerrainSelection } from '../../features/brush/terrain-selection.ts';
 import { stationLabelAt, stationLabelOverlaps } from '../../features/placed-assets/station-label.ts';
@@ -121,20 +127,24 @@ import type { LevelConnection } from '../../features/floorplan/model.ts';
 import { inheritPlanEntrances, refreshPlanEntrances, movePlanEntrance } from '../../features/floorplan/entrances.ts';
 import { FixtureConfirmation } from '../../features/fixture-presets/confirmation.ts';
 import type { EraseTarget } from '../../components/eraser-controls.ts';
-import { paintStairs } from '../../features/brush/stairs.ts';
+import { paintStairs } from '../../features/brush/terrain-brush.ts';
 import { type EnvironmentTool } from '../../features/brush/environment.ts';
-import { stationsError, createPlacementCheck, type PlacementCheck } from '../../features/brush/tracks.ts';
+import {
+  stationsError,
+  createPlacementCheck,
+  type PlacementCheck,
+} from '../../features/placed-assets/facility-placement.ts';
 import { initialFacility, facilityCells } from '../../features/map/document.ts';
 import { landscape } from '../../features/floorplan/environment.ts';
 import { detectRoom, roomAt, roomMatches } from '../../features/floorplan/rooms.ts';
-import { connectWalls } from '../../features/floorplan/connect.ts';
-import { validateFixtureSettings } from '../../features/floorplan/materials.ts';
+import { connectWalls } from '../../features/floorplan/wall-join.ts';
+import { validateFixtureSettings } from '../../features/floorplan/fixture-materials.ts';
 import { crossesWall, parallelTooClose, translateWall } from '../../features/floorplan/walls.ts';
-import { cutWall, eraseWallSegment } from '../../features/floorplan/erase.ts';
+import { cutWall, eraseWallSegment } from '../../features/floorplan/wall-erase.ts';
 import { lineInsideSite, strandsConstruction } from '../../features/floorplan/site.ts';
 import { InputDialog } from '../../components/dialog.ts';
 import type { Cell, CellKey, NameRange, Edge, Facility, MapDocument } from '../../models/map.ts';
-import { bounds, center, columnName, key, point, position, rectangle } from '../../utils/grid.ts';
+import { bounds, center, columnName, key, point, position, rectangle, snapHalfCell } from '../../utils/grid.ts';
 import {
   addPlanEdge,
   createFloorplan,
@@ -264,15 +274,6 @@ interface Gesture {
   skipped?: boolean;
   delta?: Cell;
   notice?: string;
-}
-
-/**
- * 画面要素を取得する。
- * @param selector セレクタ
- * @returns 要素
- */
-function element<T extends HTMLElement>(selector: string): T {
-  return document.querySelector<T>(selector)!;
 }
 
 export class FloorplanEditor {
@@ -3004,7 +3005,7 @@ export class FloorplanEditor {
       }
     }
     if (this.tool === 'pillar') {
-      const start = this.snapPillar(at);
+      const start = snapHalfCell(at);
       const pillar = rectangularPillar(start, start, plan.division);
       this.selection = null;
       this.gesture = {
@@ -4751,7 +4752,7 @@ export class FloorplanEditor {
       refreshEntrances(candidate, plan.division);
       Object.assign(item, candidate);
     } else {
-      applyNameRangeCells(item, new Set(cells), plan.division, 'floorplan');
+      applyNameRangeCells(item, new Set(cells), plan.division);
     }
     this.host.commit(before);
   }
@@ -5105,14 +5106,6 @@ export class FloorplanEditor {
     g.last = target;
   }
   /**
-   * 柱の座標を半分割セル刻みに丸める。
-   * @param at 分割座標
-   * @returns 丸めた座標
-   */
-  private snapPillar(at: Cell): Cell {
-    return { x: Math.round(at.x * 2) / 2, y: Math.round(at.y * 2) / 2 };
-  }
-  /**
    * 柱の矩形・移動・右下サイズ変更の候補を更新する。
    * @param at 分割座標
    * @param g 操作状態
@@ -5122,7 +5115,7 @@ export class FloorplanEditor {
     const plan = this.plan()!;
     const initial = g.originalPillar;
     if (!initial) {
-      g.pillar = rectangularPillar(g.start, this.snapPillar(at), plan.division, g.pillar!.id);
+      g.pillar = rectangularPillar(g.start, snapHalfCell(at), plan.division, g.pillar!.id);
     } else {
       const origin = position(initial.origin, plan.division);
       g.pillar =

@@ -9,12 +9,12 @@ import { selectChoice } from '../../../helpers/dropdown.ts';
 import { setSwitch } from '../../../helpers/switch.ts';
 import { makeTestFixture as makeFixture } from '../../../helpers/package-codec.ts';
 import { installConnection } from '../../../../src/features/floorplan/levels.ts';
-import { parseMapModel } from '../../../../src/features/persistence/files.ts';
+import { parseMapModel } from '../../../../src/features/persistence/map-reader.ts';
 import {test,expect,type Page} from '@playwright/test';
 import {createDocument,addFacility} from '../../../../src/features/map/document.ts';
 import {createFloorplan} from '../../../../src/features/floorplan/document.ts';
 import {point,rectangle} from '../../../../src/utils/grid.ts';
-import { switchFloor, canvasPoint, selectCanvasAt, enterFirstFloorplan } from '../../../helpers/canvas.ts';
+import { dragBetweenCells as drag, switchFloor, canvasPoint, selectCanvasAt, enterFirstFloorplan } from '../../../helpers/canvas.ts';
 import type {MapDocument} from '../../../../src/models/map.ts';
 /** 全面床の検証データ。@param なし @returns 文書 */
 function documentWithFloor(){const doc=createDocument(),facility=addFacility(doc,2,2),plan=createFloorplan(doc,facility,false);facility.floorplan=plan;plan.entrances=[];plan.site=rectangle({x:0,y:0},{x:63,y:63});for(const at of plan.site)plan.floors[at]='wood';return doc;}
@@ -24,8 +24,6 @@ async function open(page: Page, doc: MapDocument): Promise<void> {
   await openFixture(page, doc, 'connection.smepkg');
   await enterFirstFloorplan(page, doc);
 }
-/** 基準セルでドラッグ。@param page 画面 @param a 始点 @param b 終点 @returns 完了 */
-async function drag(page:Page,a:number[],b:number[]):Promise<void>{const from=await canvasPoint(page,{x:a[0],y:a[1]}),to=await canvasPoint(page,{x:b[0],y:b[1]}),box=(await page.locator('#map-canvas').boundingBox())!;await page.mouse.move(box.x+from.x,box.y+from.y);await page.mouse.down();await page.mouse.move(box.x+to.x,box.y+to.y,{steps:8});await page.mouse.up();}
 /** 分割位置で階段をドラッグ配置し幅・踊り場・通常移動・保存を検証。@param fixture 画面 @returns 完了 */
 async function stairs({page}:{page:Page}):Promise<void>{await open(page,documentWithFloor());await page.getByRole('button',{name:'階段',exact:true}).click();await page.getByRole('button',{name:'上層へ',exact:true}).click();await drag(page,[2.25,3.25],[5.25,3.25]);await selectChoice(page.getByLabel('配置幅（m）',{exact:true}), '1.5');await selectChoice(page.getByLabel('配置幅（m）',{exact:true}), '0.5');await selectChoice(page.getByLabel('配置幅（m）',{exact:true}), '0.75');await expect(page.getByRole('button',{name:'設置を確定',exact:true})).toBeEnabled();await page.locator('#map-canvas').screenshot({path:pngPath('new-stair-preview.png')});await page.getByRole('button',{name:'設置を確定',exact:true}).click();let doc=await saved(page),plan=doc.facilities[0].floorplan!;expect(plan.connections![0]).toMatchObject({origin:{x:2.25,y:3},stairKind:'standard',width:.75,direction:'right',target:2});for(const at of rectangle({x:21,y:12},{x:23,y:14}))expect(plan.upperFloors![0].floors[at]).toBe('wood');const download=page.waitForEvent('download');await page.getByRole('button',{name:'PNG出力',exact:true}).click(); await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();expect((await download).suggestedFilename()).toContain('.png');await page.locator('#plan-tools').getByRole('button',{name:'選択',exact:true}).click();await drag(page,[2.5,3.25],[2.75,3.5]);
   const savedWork = await downloadWork(page);

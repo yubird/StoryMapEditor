@@ -8,7 +8,7 @@ import { createDocument, addFacility } from '../../../src/features/map/document.
 import { createFloorplan } from '../../../src/features/floorplan/document.ts';
 import { makeObject } from '../../../src/features/placed-assets/objects.ts';
 import { applyPalette, editPalette, paletteJSON, replacePalette } from '../../../src/features/palette/palette.ts';
-import { parseMapModel } from '../../../src/features/persistence/files.ts';
+import { parseMapModel } from '../../../src/features/persistence/map-reader.ts';
 import { rectangle } from '../../../src/utils/grid.ts';
 
 /** モード別の参照、全使用箇所への変更、上限、必須パレット検証と保存を検証する。@param なし @returns なし */

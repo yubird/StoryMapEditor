@@ -1,12 +1,15 @@
-import { PRESET_LIMIT } from '../../models/presets.ts';
-import { focusRendered } from '../../utils/element.ts';
+/**
+ * @file 作品に登録する光源の編集パネルを構成する。
+ * @see [光源プリセット](../../../docs/specs/L5/editor.placed-objects.md)
+ */
+import { presetList, presetNameInput } from '../../components/preset-list.ts';
 import { presetSummary } from '../../components/inspector-details.ts';
-import { movePresetRow, upsertById } from '../../utils/list.ts';
+import { upsertById } from '../../utils/list.ts';
 import type { MountPanel } from '../../app/extension-panels.ts';
 import { PanelActions } from '../../components/panel-actions.ts';
-import { labelButton, pressButton, themedButton } from '../../components/themed-button.ts';
+import { themedButton } from '../../components/themed-button.ts';
 import { mountDropdown } from '../../components/themed-dropdown.ts';
-import { WaInput, WaNumberInput, numberStepperIcons } from '../../components/themed-input.ts';
+import { WaNumberInput, numberStepperIcons } from '../../components/themed-input.ts';
 import { ledBrightnessLabel, standard, surfaces, watts, type Preset, type Surface } from './model.ts';
 
 /**
@@ -119,10 +122,9 @@ export async function openLightPresets(
    * @param i 行番号
    * @returns なし
    */
-  function select(i: number) {
+  function showRow(i: number): void {
     index = i;
     render();
-    void focusRendered(form.querySelector<ReturnType<typeof themedButton>>('.fixture-preset-name[aria-pressed=true]'));
   }
   /**
    * 選択した光源の編集を開始する。
@@ -153,20 +155,6 @@ export async function openLightPresets(
     render();
   }
   /**
-   * 行の順序を変更して選択を維持する。
-   * @param i 元の行
-   * @param delta 移動量
-   * @returns なし
-   */
-  function move(i: number, delta: -1 | 1) {
-    const selected = draft[index];
-    if (!movePresetRow(draft, i, delta)) {
-      return;
-    }
-    index = draft.indexOf(selected);
-    render();
-  }
-  /**
    * 一覧と選択中のフォームを表示する。
    * @param なし
    * @returns なし
@@ -174,38 +162,17 @@ export async function openLightPresets(
   function render() {
     const heading = document.createElement('h2');
     heading.textContent = '光源プリセット';
-    const list = document.createElement('div');
-    list.className = 'fixture-preset-list';
-
-    for (const [i, preset] of draft.entries()) {
-      const button = themedButton(preset.name, select.bind(null, i));
-      button.className = 'fixture-preset-name';
-      button.disabled = !!item;
-      pressButton(button, i === index && (!item || item.id === preset.id));
-      const row = document.createElement('div');
-      row.className = 'fixture-preset-row';
-      row.append(button);
-      if (i) {
-        const up = themedButton('↑', move.bind(null, i, -1));
-        const down = themedButton('↓', move.bind(null, i, 1));
-        const del = themedButton('×', remove.bind(null, i));
-        labelButton(up, preset.name + 'を上へ');
-        labelButton(down, preset.name + 'を下へ');
-        labelButton(del, preset.name + 'を削除');
-        up.disabled = !!item || i === 1;
-        down.disabled = !!item || i === draft.length - 1;
-        del.disabled = !!item;
-        row.append(up, down, del);
-      }
-      list.append(row);
-    }
+    const group = presetList({
+      form,
+      draft,
+      selectedIndex: index,
+      item,
+      savedCount: presets.length,
+      showRow,
+      add,
+      remove,
+    });
     const current = item ?? draft[index];
-    const group = document.createElement('div');
-    group.className = 'panel-list-group';
-    group.append(list);
-    const plus = themedButton('追加する', add);
-    plus.disabled = !!item || presets.length >= PRESET_LIMIT;
-    group.append(plus);
     const detail = document.createElement('section');
     detail.className = 'fixture-preset-detail light-preset-fields';
     if (item) {
@@ -233,24 +200,7 @@ export async function openLightPresets(
    * @returns 入力欄
    */
   function fields(current: Preset): HTMLElement[] {
-    const name = new WaInput();
-    name.label = 'プリセット名';
-    name.value = current.name;
-    name.required = true;
-    name.maxlength = 300;
-    name.addEventListener(
-      'input',
-      /**
-       * 名称の下書きを更新する。
-       * @param なし
-       * @returns なし
-       */
-      () => {
-        current.name = name.value ?? '';
-        name.setCustomValidity(current.name.trim() ? '' : '名称を入力してください。');
-        refresh();
-      },
-    );
+    const name = presetNameInput(current, refresh);
     const surface = choice('設置面', [...surfaces], current.surface);
     const power = choice('明るさの目安', watts.map(String), String(current.watts), watts.map(ledBrightnessLabel));
     const height = new WaNumberInput();

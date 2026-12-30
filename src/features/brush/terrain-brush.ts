@@ -1,3 +1,7 @@
+/**
+ * @file 地域の地形を塗り替え、下地に応じて階段を配置・除去する。
+ * @see [地形の編集](../../../docs/specs/L5/editor.terrain.md)
+ */
 import { tileLayer } from '../../models/tile-layer.ts';
 import { markDirectionPaintChange } from '../directions/markers.ts';
 import { invalidateMapCell, invalidateMapPixel } from '../canvas/map-blocks.ts';

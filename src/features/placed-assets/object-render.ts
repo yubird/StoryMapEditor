@@ -10,7 +10,6 @@ import { facilityFillPath, trimmedPath } from '../canvas/shape-paths.ts';
 import { shapeBounds, trimmedBounds } from './shape-bounds.ts';
 import { drawNameText } from '../labels/writing.ts';
 import type { Floorplan } from '../floorplan/model.ts';
-import type { PlanObject } from './objects.ts';
 import { position } from '../../utils/grid.ts';
 import { drawSelectionCorner, outline } from '../canvas/render.ts';
 

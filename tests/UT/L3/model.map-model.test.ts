@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../src/features/floorplan/document.ts';
 import { installConnection } from '../../../src/features/floorplan/levels.ts';
-import { parseMapModel, validateFixedDivision } from '../../../src/features/persistence/files.ts';
+import { parseMapModel, validateFixedDivision } from '../../../src/features/persistence/map-reader.ts';
 import { rectangle, center, key, point } from '../../../src/utils/grid.ts';
 
 /** 現形式の地下接続を往復保存し、旧バージョンと旧接続の補完を拒否する。@param なし @returns なし */

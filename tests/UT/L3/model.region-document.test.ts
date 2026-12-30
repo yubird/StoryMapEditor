@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addEdge, addFacility, createDocument, deleteLine } from '../../../src/features/map/document.ts';
-import { parseMapModel } from '../../../src/features/persistence/files.ts';
+import { parseMapModel } from '../../../src/features/persistence/map-reader.ts';
 import { point } from '../../../src/utils/grid.ts';
 
 /** 左・上の追加で位置が揃って移ることを確認する。@param なし @returns なし */

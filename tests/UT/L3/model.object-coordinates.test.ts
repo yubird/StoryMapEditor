@@ -11,7 +11,7 @@ import { createFloorplan, addPlanEdge } from '../../../src/features/floorplan/do
 import { makeObject, normalizeObject, objectLabelPosition, objectBounds, objectContains, objectCells, objectPlacementError, objectsOverlap } from '../../../src/features/placed-assets/objects.ts';
 import { objectOverlapsWall, WALL_THICKNESS_METERS } from '../../../src/features/placed-assets/object-wall-snap.ts';
 import { duplicatePlaced } from '../../../src/features/placed-assets/duplicate.ts';
-import { parseMapModel } from '../../../src/features/persistence/files.ts';
+import { parseMapModel } from '../../../src/features/persistence/map-reader.ts';
 import { encodePackage } from '../../../src/features/persistence/package-file.ts';
 import { readPackageModel } from '../../helpers/package.ts';
 import { History } from '../../../src/features/history/history.ts';

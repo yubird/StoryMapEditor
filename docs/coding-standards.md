@@ -1,5 +1,17 @@
 # コーディング規約
 
+## 実装ファイルの命名
+
+`src/` では、フォルダ名とファイル名を合わせて読んだときに、変更したい処理を探しやすい名前を選ぶ。表記に迷ったら、同じフォルダの既存ファイルにならい、英小文字の単語をハイフンでつなぐ。
+
+| 名前を選ぶときの目安 | `src/features/` での例 |
+| --- | --- |
+| フォルダ名で対象が分かれば、短い名前で十分 | [`map/limits.ts`](../src/features/map/limits.ts) は地域マップの寸法や行列数の制限をまとめる。 |
+| 操作名だけでは対象が曖昧なら、何を操作するかを添える | [`floorplan/wall-join.ts`](../src/features/floorplan/wall-join.ts) は `wall` を添えることで、壁・塀の結合を探しやすくしている。 |
+| 同じ対象を扱うファイルを分けるときは、役割の違いを示す | [`track/geometry.ts`](../src/features/track/geometry.ts) は線路の形状や接続位置を求め、[`track/connection-edit.ts`](../src/features/track/connection-edit.ts) は接続を更新する。 |
+
+改修で役割が広がったときは、[冒頭の `@file`](#ファイル概要と仕様参照) と名前を見比べる。たとえば [`brush/terrain-brush.ts`](../src/features/brush/terrain-brush.ts) は、階段の配置と通常の地形の塗り替えを扱うため、両方を含む「地形」を名前に使っている。
+
 ## 関数・メソッド・アロー関数のコメント
 
 関数・メソッド・アロー関数には、JSDocに準じた形式で次の内容を記載する。
@@ -107,6 +119,7 @@ export function needsWideApproval(state: WorldState, edge: Edge, count: number):
 | 対象 | 参照先 |
 | --- | --- |
 | ソースコードの配置と共通化 | [プロジェクトのフォルダ構成](../AGENTS.md#プロジェクトのフォルダ構成)・[実装を共通化する判断基準](test-and-specification.md#実装を共通化する判断基準) |
+| 仕様とテストの命名 | [仕様とテストのファイル名](test-and-specification.md#ファイル名) |
 | 実装コメントやエラー文の版番号、試験用環境変数の `@remarks` | [試験名と環境変数](test-and-specification.md#試験名と環境変数) |
 | 依存関係の未対応課題 `@todo` と承認済みの例外 `@allowDependency` | [依存関係の点検](test-and-specification.md#依存関係の点検) |
 | ファイルの追加・移動・改名時の参照検査 | [ファイル概要と仕様参照の検査](test-and-specification.md#ファイル概要と仕様参照) |

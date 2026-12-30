@@ -9,7 +9,8 @@ import type { MapDrawing } from '../../models/map.ts';
 import type { WorldState } from '../world/editing.ts';
 import { syncRouteEntrances } from './station-entrances.ts';
 import { routeIssue } from './geometry.ts';
-import { isPresetSpeed, isSpeedRatio, walking, type TravelMode, type LineRoute, type RoutePoint } from './network.ts';
+import { isSpeedRatio, type LineRoute, type RoutePoint } from './network.ts';
+import { isPresetSpeed, walking, type TravelMode } from './travel-mode.ts';
 import { uuid } from '../persistence/map-values.ts';
 
 /**

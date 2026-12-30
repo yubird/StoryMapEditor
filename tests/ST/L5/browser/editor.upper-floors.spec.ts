@@ -2,10 +2,10 @@
  * @file 上層の追加と削除、階ごとの名称・部屋・建具の保持を確認する。
  * @see [地域・間取りの基本編集](../../../../docs/specs/L5/editor.floorplan-editing.md)
  */
-import { saved, readSavedModel, downloadWork, openSavedWork, openFixture } from '../../../helpers/editor-workspace.ts';
+import { saved, readSavedModel, downloadWork, openSavedWork, chooseErase as erase } from '../../../helpers/editor-workspace.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
-import { setSwitch } from '../../../helpers/switch.ts';
-import { switchFloor, canvasPoint, enterFirstFloorplanAtOrigin } from '../../../helpers/canvas.ts';
+import { openLevelPlan as open, clickLevelCell as clickCell, dragLevelCell as drag } from '../../../helpers/floorplan-editor.ts';
+import { switchFloor, enterFirstFloorplanAtOrigin } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
@@ -25,24 +25,12 @@ function installLadder(root:Floorplan,c:LevelConnection):void{
  for(const at of connectionCells(c,n))plan.floors[at]??='wood';
  installConnection(root,c);
 }
-/** 地下接続を試す1階を作る。@param built 床を作るか @returns 文書 */
+/** 上階への接続を試す1階を作る。@param built 床を作るか @returns 文書 */
 function documentWithPlan(built = true): MapDocument {
   const doc = createDocument(), facility = addFacility(doc, 2, 2), plan = createFloorplan(doc, facility, false); facility.floorplan = plan; plan.entrances = [];
   for (let y = 4; y < 48; y++) for (let x = 4; x < 48; x++) { plan.site.push(key(x, y)); if (built) plan.floors[key(x, y)] = x < 24 ? 'wood' : 'tatami'; }
   return doc;
 }
-/** 文書を読み込んで施設の間取りを開く。@param page 画面 @param doc 文書 @returns 完了 */
-async function open(page: Page, doc: MapDocument): Promise<void> {
-  await page.goto('/');
-  await openFixture(page, doc, 'levels.smepkg');
-  await enterFirstFloorplanAtOrigin(page, doc);
-}
-/** 基準セルをクリックする。@param page 画面 @param x 基準列 @param y 基準行 @returns 完了 */
-async function clickCell(page: Page, x: number, y: number): Promise<void> { await page.locator('#map-canvas').click({ position: await canvasPoint(page,{x:x+.25,y:y+.25}) }); }
-/** 基準交点間をドラッグする。@param page 画面 @param a 始点 @param b 終点 @returns 完了 */
-async function drag(page: Page, a: [number, number], b: [number, number]): Promise<void> { const box = (await page.locator('#map-canvas').boundingBox())!; await page.mouse.move(box.x + 32 + a[0] * 32, box.y + 32 + a[1] * 32); await page.mouse.down(); await page.mouse.move(box.x + 32 + b[0] * 32, box.y + 32 + b[1] * 32, { steps: 6 }); await page.mouse.up(); }
-/** 消しゴムの対象を指定する。@param page 画面 @param target 対象 @returns 完了 */
-async function erase(page: Page, target: string): Promise<void> { await page.getByRole('button', { name: '消しゴム', exact: true }).click(); for (const item of await page.locator('[data-erase-target]').all()) await setSwitch(item.getByRole('switch'), await item.getAttribute('data-erase-target') === target); }
 
 /** 上層の作成・5階制限・下り接続・参考表示を確認する。@param fixture 画面 @returns 完了 */
 async function upperWorkflow({ page }: { page: Page }): Promise<void> {

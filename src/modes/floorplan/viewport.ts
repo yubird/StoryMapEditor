@@ -1,8 +1,12 @@
+/**
+ * @file 間取りの表示範囲と拡大率を管理する。
+ * @see [描画域仕様](../../../docs/specs/L4/ui.drawing-area.md)
+ */
 import { displayExcluded } from '../../features/selection-filter/model.ts';
 import { CANVAS_METRICS } from '../../features/canvas/metrics.ts';
 import { drawRulers, outline, outlineShape } from '../../features/canvas/render.ts';
-import { showResizeSize } from '../../features/canvas/resize-size.ts';
-import { lineRange } from '../../features/canvas/line-selection.ts';
+import { showResizeSize } from '../../features/canvas/resize-indicator.ts';
+import { lineRange } from '../../features/canvas/row-column-selection.ts';
 import { VIEW_MARGIN } from '../../features/canvas/viewport.ts';
 import { drawBuildings } from '../../features/floorplan/building-render.ts';
 import { floorAt, floorConnections, floorNumber } from '../../features/floorplan/floors.ts';

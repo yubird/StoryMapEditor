@@ -1,10 +1,14 @@
+/**
+ * @file ペンの入力から描画と消去を制御する。
+ * @see [ブラシのペン曲線モード](../../../docs/specs/L5/editor.pen-brush.md)
+ */
 import { themedButton } from '../../components/themed-button.ts';
 import { mountDropdown } from '../../components/themed-dropdown.ts';
 import { CANVAS_METRICS } from '../canvas/metrics.ts';
 import type { Cell } from '../../models/map.ts';
 import { cell } from '../../utils/grid.ts';
 import { penFootprint, penHandle, type PenNode } from './pen-path.ts';
-import type { LineBrushContext } from './line-tool.ts';
+import type { LineBrushContext } from './drawing-tool.ts';
 /** 一時パスを編集し、確定時だけブラシへ渡す。 */
 export class BrushPenTool {
   private rawHandle: Cell | null = null;

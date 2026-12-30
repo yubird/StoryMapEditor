@@ -126,3 +126,19 @@ export async function resetStage(page: Page): Promise<void> {
     /** 原点を表示する。@param stage スクロール領域 @param margin 余白 @returns なし */
     (stage, margin) => stage.scrollTo(margin, margin), CANVAS_METRICS.viewMarginPx);
 }
+
+/** 修飾キーの状態を保ったまま図面の分割交点をクリックする。@param page 画面 @param x 列 @param y 行 @returns 完了 */
+export async function clickSubdivision(page: Page, x: number, y: number): Promise<void> {
+  await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: x / 4, y: y / 4 }) });
+}
+
+/** 基準セル座標で指定した位置の間をドラッグする。@param page 画面 @param a 始点 @param b 終点 @returns 完了 */
+export async function dragBetweenCells(page: Page, a: number[], b: number[]): Promise<void> {
+  const from = await canvasPoint(page, { x: a[0], y: a[1] });
+  const to = await canvasPoint(page, { x: b[0], y: b[1] });
+  const box = (await page.locator('#map-canvas').boundingBox())!;
+  await page.mouse.move(box.x + from.x, box.y + from.y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + to.x, box.y + to.y, { steps: 8 });
+  await page.mouse.up();
+}

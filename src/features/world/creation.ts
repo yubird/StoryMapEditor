@@ -9,7 +9,7 @@ import { labelInput, numberStepperIcons, WaInput, WaNumberInput } from '../../co
 import { mountDropdown } from '../../components/themed-dropdown.ts';
 import { themedSwitch } from '../../components/themed-switch.ts';
 import { WORLD_MAX, WORLD_MIN, WORLD_STANDARD_MAX, worldCreationError, type WorldDocument } from './model.ts';
-import { WORLD_SCALES } from '../../modes/world/config.ts';
+import { WORLD_INITIAL_SIZE, WORLD_SCALES } from './limits.ts';
 import { WORLD_TRAVEL, travelTime } from './travel.ts';
 
 /**
@@ -67,8 +67,8 @@ function promptWorld(
   dialog.innerHTML = `<form><h2 id="world-input-title">${resize ? '縮尺とセル数' : 'ワールドを作成'}</h2>
     <div class="dialog-input-field"><wa-input name="name" label="作品名" maxlength="300" required></wa-input></div>
     <label>1セルの縮尺<select name="scale" aria-label="1セルの縮尺"></select></label>
-    <div class="dialog-input-field"><wa-number-input name="cols" label="列数" min="64" max="2048" step="1" value="256" required></wa-number-input></div>
-    <div class="dialog-input-field"><wa-number-input name="rows" label="行数" min="64" max="2048" step="1" value="256" required></wa-number-input></div>
+    <div class="dialog-input-field"><wa-number-input name="cols" label="列数" min="${WORLD_MIN}" max="${WORLD_STANDARD_MAX}" step="1" value="${WORLD_INITIAL_SIZE}" required></wa-number-input></div>
+    <div class="dialog-input-field"><wa-number-input name="rows" label="行数" min="${WORLD_MIN}" max="${WORLD_STANDARD_MAX}" step="1" value="${WORLD_INITIAL_SIZE}" required></wa-number-input></div>
     <div class="dialog-switch-field"></div>
     <p class="dialog-note">広域ワールドは描画・編集・保存時の負荷が増大する可能性があります。</p>
     <p class="world-range" aria-live="polite"></p><h3 class="section-heading">1セルの移動時間</h3>
@@ -124,7 +124,7 @@ function promptWorld(
   actions.append(cancel, submitButton);
   const terrainButton = resize ? submitButton : generate;
   const terrainLimit = '地形生成は列数・行数ともに' + WORLD_STANDARD_MAX + 'セルまでです。';
-  const wide = themedSwitch('広域ワールドを許可（最大4096セル）', initial?.wideWorldApproved ?? false);
+  const wide = themedSwitch(`広域ワールドを許可（最大${WORLD_MAX}セル）`, initial?.wideWorldApproved ?? false);
   form.querySelector('.dialog-switch-field')!.append(wide);
   /**
    * 入力値から上限、描画範囲と移動時間を更新する。

@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../../../src/features/map/document.ts';
 import { createFloorplan, makeFixture } from '../../../src/features/floorplan/document.ts';
 import { defaultPresets } from '../../../src/features/fixture-presets/model.ts';
-import { serializeFixtureFloorplan } from '../../../src/features/fixture-presets/serialization.ts';
-import { parseMapModel } from '../../../src/features/persistence/files.ts';
+import { serializeFixtureFloorplan } from '../../../src/features/fixture-presets/floorplan-serialization.ts';
+import { parseMapModel } from '../../../src/features/persistence/map-reader.ts';
 import { point } from '../../../src/utils/grid.ts';
 
 /** 標準設定を持つ戸と窓を配置した文書を作る。@param なし @returns 検証文書 */

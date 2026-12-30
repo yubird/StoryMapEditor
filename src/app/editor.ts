@@ -59,7 +59,7 @@ import { ExtensionPanels, type MountPanel, type PanelId } from './extension-pane
 import { WorkHistoryController } from './work-history.ts';
 import { TrackEdit, TrackMenu, reviewRailRoutes } from './track-edit.ts';
 import { drawTrackConnections } from '../features/track/render.ts';
-import { RailTools } from './rail-tools.ts';
+import { RailTools } from './track-tunnel-tools.ts';
 import { drawFloorplanViewport } from '../modes/floorplan/viewport.ts';
 import { ProjectFiles } from './project-files.ts';
 import { exportView, shapeCenter } from '../features/export/frame.ts';
@@ -99,9 +99,9 @@ import {
 import { pruneUnusedScenarioItems, type WorkComment } from '../features/comments/model.ts';
 import { drawCommentMarker, hitCommentMarker } from '../features/comments/marker.ts';
 import { regionReconnection } from '../features/track/reconnect.ts';
-import { cleanTrackConnections, connectTracks, syncStationConnections } from '../features/track/geometry.ts';
+import { cleanTrackConnections, connectTracks, syncStationConnections } from '../features/track/connection-edit.ts';
 import { PackageValidation, type ValidationState } from '../features/persistence/package-validation.ts';
-import { normalizeFurnitureNames } from '../features/placed-assets/name-history.ts';
+import { normalizeFurnitureNames } from '../features/placed-assets/furniture-name-history.ts';
 import { BuildingUpdates, type RangeHistory } from '../features/floorplan/building-updates.ts';
 import type { Floorplan } from '../features/floorplan/model.ts';
 import { allFloors, floorAt, floorNumber, floorConnections } from '../features/floorplan/floors.ts';
@@ -115,10 +115,10 @@ import {
 } from '../features/canvas/metrics.ts';
 import { Pointing, pointingLimitMessage } from '../features/canvas/pointing.ts';
 import { drawMeasurementOverlay, formatMeasurement } from '../features/canvas/measurement.ts';
-import { checkRailCrop, deleteMapLines, mapLinesOccupied } from '../features/map/line-edit.ts';
-import { lineRange, lineSelectionText } from '../features/canvas/line-selection.ts';
+import { checkRailCrop, deleteMapLines, mapLinesOccupied } from '../features/map/row-column-edit.ts';
+import { lineRange, lineSelectionText } from '../features/canvas/row-column-selection.ts';
 import { convertNameRangeToFacility } from '../features/placed-assets/convert-name-range.ts';
-import { RegionRoute } from '../features/map/route.ts';
+import { RegionRoute } from '../features/routing/search-session.ts';
 import { MIN_FONT_SIZE } from '../features/labels/defaults.ts';
 import { editSnapshot } from '../features/history/edit-snapshot.ts';
 import { PaletteEditor, type PaletteEditResult } from '../features/palette/editor.ts';
@@ -127,7 +127,7 @@ import type { PresetCollection } from '../features/fixture-presets/model.ts';
 import { enclosedFill, fillBoundary, blankFillBoundary } from '../features/brush/fill.ts';
 import { canChooseColor, renderPalette } from '../features/palette/panel.ts';
 import { applyPalette, replacePalette, paletteField, type ColoredItem } from '../features/palette/palette.ts';
-import { BrushLineTool, type LineBrushContext } from '../features/brush/line-tool.ts';
+import { BrushLineTool, type LineBrushContext } from '../features/brush/drawing-tool.ts';
 import { updateNameRangeCells } from '../features/labels/editor.ts';
 import { invalidateFloorplanRendering } from '../features/floorplan/render-cache.ts';
 import { refreshDirectionWarnings } from '../features/directions/markers.ts';
@@ -161,8 +161,8 @@ import type { HistoryDirection, WorkPosition } from '../features/history/work-hi
 import { History } from '../features/history/history.ts';
 import { reuseMapRendering } from '../features/canvas/render.ts';
 import { PackageStore } from '../features/persistence/package-store.ts';
-import { paintTerrain } from '../features/brush/stairs.ts';
-import { createPlacementCheck } from '../features/brush/tracks.ts';
+import { paintTerrain } from '../features/brush/terrain-brush.ts';
+import { createPlacementCheck } from '../features/placed-assets/facility-placement.ts';
 import { NORTH_DIRECTIONS } from '../features/map/orientation.ts';
 
 type Selection = RegionSelection;
@@ -3777,6 +3777,19 @@ export class Editor {
   }
 
   /**
+   * コメント用の層を設定しないままパネルを閉じた場合は配置を解除する。
+   * @param なし
+   * @returns パネルを閉じた後の状態更新の完了
+   */
+  private async configureCommentLayers(): Promise<void> {
+    await this.panels.open('scenario-settings', this.editScenario.bind(this));
+    if (this.commentTool && !this.doc.workComments?.layers.length) {
+      this.commentTool = false;
+      this.update();
+    }
+  }
+
+  /**
    * シナリオ構成を開き、確定結果を図面へ反映する。
    * @param mount 埋め込み先
    * @returns 編集完了
@@ -4089,19 +4102,7 @@ export class Editor {
       return;
     }
     if (!work.layers.length) {
-      void this.panels.open('scenario-settings', this.editScenario.bind(this)).then(
-        /**
-         * 未設定のまま閉じた場合はコメントの配置を解除する。
-         * @param なし
-         * @returns なし
-         */
-        () => {
-          if (this.commentTool && !this.doc.workComments?.layers.length) {
-            this.commentTool = false;
-            this.update();
-          }
-        },
-      );
+      void this.configureCommentLayers();
       return;
     }
     const original = at
@@ -5495,19 +5496,7 @@ export class Editor {
         }
         this.feedback.clearStatus();
         if (!this.doc.workComments.layers.length) {
-          void this.panels.open('scenario-settings', this.editScenario.bind(this)).then(
-            /**
-             * 未設定のまま閉じた場合はコメントの配置を解除する。
-             * @param なし
-             * @returns なし
-             */
-            () => {
-              if (this.commentTool && !this.doc.workComments?.layers.length) {
-                this.commentTool = false;
-                this.update();
-              }
-            },
-          );
+          void this.configureCommentLayers();
         }
         this.lines.reset();
         this.railEditor.reset();
@@ -5957,7 +5946,7 @@ export class Editor {
       refreshEntrances(candidate, this.doc.division);
       Object.assign(item, candidate);
     } else {
-      applyNameRangeCells(item, new Set(cells), this.doc.division, 'map');
+      applyNameRangeCells(item, new Set(cells), this.doc.division);
     }
     this.commit(before);
   }

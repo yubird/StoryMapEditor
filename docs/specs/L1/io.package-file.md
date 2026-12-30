@@ -166,7 +166,7 @@ v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg
 | 実装 | `requirePackageFormat / supportsDraftImages` | 形式番号を検証し、下書き画像の対応を判定する | [package-format.ts](../../../src/features/persistence/package-format.ts) |
 | 実装 | `WorldWorkStorage.commitSave / acceptDrafts` | 書き出し成功後に保存元・退避・履歴の保存位置を更新する | [work-storage.ts](../../../src/modes/world/work-storage.ts) |
 | 実装 | `parseFloorFixtures` | 配置した建具の親壁と寸法を検証する | [floorplan.ts](../../../src/features/fixture-presets/floorplan.ts) |
-| 実装 | `serializeFixtureFloorplan` | 配置済み建具を保存用の構成に変換する | [serialization.ts](../../../src/features/fixture-presets/serialization.ts) |
+| 実装 | `serializeFixtureFloorplan` | 配置済み建具を保存用の構成に変換する | [floorplan-serialization.ts](../../../src/features/fixture-presets/floorplan-serialization.ts) |
 | テスト | 戸・窓の素材と大型引手・輪取っ手を保存し、両アプリで読み込む | 素材と取っ手の保持を確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | テスト | 廃止した建具素材を両アプリで拒否する | 廃止したIDを自動置換しないことを確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | 実装 | `readPoint / readCells` | 地域と配置物の座標、表示位置、相対セルの読み込みに共通の検証を使う | [map-values.ts](../../../src/features/persistence/map-values.ts) |
@@ -240,7 +240,9 @@ v13.1から引き継ぐ `world.json` の [`draftImages`](../../../formats/smepkg
 | テスト | 天井に届く窓プリセットと配置済みの窓を保存できる | 窓の高さ設定を保存できることを確認する | [io.work-fixtures.test.ts](../../../tests/UT/L1/io.work-fixtures.test.ts) |
 | テスト | 間取りに残った旧坑口の一覧を拒否する | 間取りに残った旧坑口の一覧を受理しないことを確認する | [io.package-file.tunnels.test.ts](../../../tests/UT/L1/io.package-file.tunnels.test.ts) |
 | テスト | 戸・窓・光源・移動手段は各40件を保存往復し、標準込み41件を拒否する | 標準込みの件数上限での往復と上限超過の拒否を確認する | [io.package-file.test.ts](../../../tests/UT/L1/io.package-file.test.ts) |
-| 実装 | `parseMapModelValue` | 作品共通の移動手段を使ってルートを読み込む | [files.ts](../../../src/features/persistence/files.ts) |
+| 実装 | `parseMapModelValue` | 作品共通の移動手段を使ってルートを読み込む | [map-reader.ts](../../../src/features/persistence/map-reader.ts) |
+| 実装 | `requirePackageObject` | 地域パッケージの目録や図面でオブジェクトを要求する箇所の型を検証する | [package-schema.ts](../../../src/features/persistence/package-schema.ts) |
+| テスト | パッケージの目録に配列・null・基本値を受け付けない | オブジェクト以外の目録を拒否する | [io.package-schema.test.ts](../../../tests/UT/L1/io.package-schema.test.ts) |
 | 実装 | `splitPackage` / `joinPackage` | 地域の図面データにルートを含めて分割・復元する | [package-schema.ts](../../../src/features/persistence/package-schema.ts) |
 | 実装 | `PackageStore` / `floorBytesForSave` | 地域の移動手段参照を保持し、間取りへのルート混入を拒否する | [package-store.ts](../../../src/features/persistence/package-store.ts) |
 | 実装 | `validateWorkFixtures` | 作品を開く際に各地域の建具とパレット参照を検証する | [work-fixtures.ts](../../../src/features/persistence/work-fixtures.ts) |

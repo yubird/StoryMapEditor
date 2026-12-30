@@ -46,7 +46,7 @@
 | 実装 | `canChooseColor` | 地域・間取りの選択から色を指定できる対象を判定する | [panel.ts](../../../src/features/palette/panel.ts) |
 | 実装 | `applyPalette` | 選択したパレットIDと色を配置要素に適用する | [palette.ts](../../../src/features/palette/palette.ts) |
 | 実装 | `enclosedFill / blankFillBoundary` | 閉塞したセル集合を求め、空白地形では地形や線路などを境界にする | [fill.ts](../../../src/features/brush/fill.ts) |
-| 実装 | `BrushLineTool.plannedFill` | 通常・Shiftの予定範囲を描画とクリックで共用する | [line-tool.ts](../../../src/features/brush/line-tool.ts) |
+| 実装 | `BrushLineTool.plannedFill` | 通常・Shiftの予定範囲を描画とクリックで共用する | [drawing-tool.ts](../../../src/features/brush/drawing-tool.ts) |
 | 実装 | `floorplanFillCells` | 床材・敷地などのブラシ状態から候補を求める | [brush.ts](../../../src/modes/floorplan/brush.ts) |
 | テスト | 通常とShiftの塗りつぶしはクリック前に内側だけを表示し、元の描き方を保持する | 予定範囲・確定結果・Undoを確認する | [editor.brush-fill.spec.ts](../../../tests/ST/L5/browser/editor.brush-fill.spec.ts) |
 | 実装 | `floorplanFill` | 間取りの壁・塀や描画対象に応じた塗りつぶし範囲を求める | [floorplan-fill.ts](../../../src/features/brush/floorplan-fill.ts) |

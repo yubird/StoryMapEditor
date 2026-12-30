@@ -15,14 +15,7 @@ import type { PlanPillar } from './pillars.ts';
 import { CANVAS_METRICS, gridPixels, wallMetrics, handleMetrics, subtitleStroke } from '../canvas/metrics.ts';
 import { roomLabelLines } from './room-label.ts';
 import { rectangularName } from '../labels/resize.ts';
-import {
-  drawPlanTerrain,
-  drawPlanOutline,
-  planShape,
-  planWallGeometry,
-  canvasView,
-  intersects,
-} from './render-cache.ts';
+import { drawPlanTerrain, drawPlanOutline, planShape, planWallGeometry, canvasView } from './render-cache.ts';
 import { drawNameRanges } from '../labels/appearance.ts';
 import { drawNameAnchor } from '../labels/resize.ts';
 import { drawNameText } from '../labels/writing.ts';
@@ -43,7 +36,7 @@ import {
   drawPlacedLabels,
 } from '../canvas/render.ts';
 import type { CellKey } from '../../models/map.ts';
-import { bounds, cell, position } from '../../utils/grid.ts';
+import { bounds, cell, position, boundsIntersect } from '../../utils/grid.ts';
 import { drawSelectionCorner, outline, outlineShape, drawShapeOutline } from '../canvas/render.ts';
 import { FLOOR_MATERIALS, type Floorplan, type PlanFixture, type PlanWall, type PlanRoom } from './model.ts';
 import { drawDraft, type DraftLayer } from '../draft-images/render.ts';
@@ -172,7 +165,7 @@ export function drawFloorplan(
     if (item.id === hiddenShapeId) {
       continue;
     }
-    if (!grid || intersects(objectBounds(item, n), view)) {
+    if (!grid || boundsIntersect(objectBounds(item, n), view)) {
       visibleObjects.push(item);
     }
   }
@@ -341,7 +334,7 @@ function drawWalls(
   for (const wall of walls) {
     const g = geometry.get(wall)!;
     if (
-      intersects(
+      boundsIntersect(
         {
           x: Math.min(g.start.x, g.end.x),
           y: Math.min(g.start.y, g.end.y),

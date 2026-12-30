@@ -3,7 +3,7 @@
  * @see [ルート探索](../../../docs/specs/L5/editor.route-search.md)
  */
 import type { RoadCell, RoadGrid } from '../map/road-visibility.ts';
-import type { WalkEdge } from '../map/route-path.ts';
+import type { WalkEdge } from '../map/region-route-search.ts';
 import { coordinate, edgeLength, type Links, type WalkNode } from './network.ts';
 import { pop, push } from './frontier.ts';
 

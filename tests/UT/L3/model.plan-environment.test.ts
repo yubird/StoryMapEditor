@@ -9,10 +9,12 @@ import { createDocument, addFacility, facilityCells } from '../../../src/feature
 import { createFloorplan, addPlanEdge, deletePlanLine } from '../../../src/features/floorplan/document.ts';
 import { landscape } from '../../../src/features/floorplan/environment.ts';
 import { paintEnvironment } from '../../../src/features/brush/environment.ts';
-import { placementError, stationsError, roadPassable } from '../../../src/features/brush/tracks.ts';
-import { parseMapModel } from '../../../src/features/persistence/files.ts';
+import { roadPassable } from '../../../src/features/brush/tracks.ts';
+import { placementError, stationsError } from '../../../src/features/placed-assets/facility-placement.ts';
+import { parseMapModel } from '../../../src/features/persistence/map-reader.ts';
 import { point } from '../../../src/utils/grid.ts';
-import { eraseTrackCell, hasTrackCell } from '../../../src/features/track/geometry.ts';
+import { hasTrackCell } from '../../../src/features/track/geometry.ts';
+import { eraseTrackCell } from '../../../src/features/track/connection-edit.ts';
 
 /** 共通ブラシは両モードで同じ状態を作り、線分線路と土間を区別する。@param なし @returns なし */
 function sharedBrushes(): void {

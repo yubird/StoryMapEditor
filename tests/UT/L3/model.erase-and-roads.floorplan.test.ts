@@ -6,9 +6,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../../../src/features/map/document.ts';
 import { createFloorplan, makeFixture } from '../../../src/features/floorplan/document.ts';
-import { eraseWallsInCells } from '../../../src/features/floorplan/erase.ts';
+import { eraseWallsInCells } from '../../../src/features/floorplan/wall-erase.ts';
 import { strandsConstruction } from '../../../src/features/floorplan/site.ts';
-import { parseMapModel } from '../../../src/features/persistence/files.ts';
+import { parseMapModel } from '../../../src/features/persistence/map-reader.ts';
 import { point, key, position, bounds } from '../../../src/utils/grid.ts';
 import type { CellKey, Edge } from '../../../src/models/map.ts';
 

@@ -3,7 +3,7 @@
  * @see [駅と軌道ルート](../../../docs/specs/L6/mcp/mcp.get-place.md)
  */
 import type { Cell, CellKey, Facility, MapDocument } from '../../models/map.ts';
-import type { TravelMode } from '../routing/network.ts';
+import type { TravelMode } from '../routing/travel-mode.ts';
 import type { RailRoute } from '../routing/rail-draft.ts';
 import { railMeters } from '../routing/rail-path.ts';
 import { outsideRoads } from '../routing/station-walk.ts';

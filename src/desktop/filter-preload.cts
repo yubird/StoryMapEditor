@@ -1,3 +1,7 @@
+/**
+ * @file 選択フィルターの別ウィンドウと編集画面の間で表示設定を受け渡す。
+ * @see [選択フィルター](../../docs/specs/L4/ui.application-menu.md)
+ */
 import { contextBridge, ipcRenderer } from 'electron';
 
 /**
@@ -9,11 +13,11 @@ function listen(apply: (state: unknown) => void): void {
   ipcRenderer.on('filter-state', receive);
   /**
    * Electronのイベントを渡さず設定を届ける。
-   * @param event 受信イベント
+   * @param _event 受信イベント
    * @param state 表示設定
    * @returns なし
    */
-  function receive(event: Electron.IpcRendererEvent, state: unknown): void {
+  function receive(_event: Electron.IpcRendererEvent, state: unknown): void {
     apply(state);
   }
 }

@@ -4,7 +4,6 @@
 
 | 進行中の計画・概要 | 計画・進捗 | 対応する現行仕様 |
 | --- | --- | --- |
-| なし | ― | ― |
 
 リリースはパッチも含めて版ごとに、独立した計画は作業ごとに着手時に登録する。`main` にマージしたら完了欄に移す。[計画と作業フォルダの運用](../specs/application-version.md#文書の役割と保存形式との区別)
 
@@ -70,6 +69,7 @@
 | ワールドの地形生成・地域配置と仮ルートの先行調査（2026年12月29日マージ、1.11.0へ引き継ぎ） | [調査と試作](../history/work_20261229_terrain-generator/README.md#完了記録) | [ワールド地形生成](../specs/L5/editor.world-terrain.md) |
 | 1.11.0 ワールド地形生成・空白地域と仮ルート（[#43](https://github.com/yubird/StoryMapEditor/issues/43)）、草ブラシ（[#42](https://github.com/yubird/StoryMapEditor/issues/42)）　2026年12月29日マージ・公開 | [計画と完了記録](../history/1.11.0/README.md#完了記録)・[パラメータの検討](../history/1.11.0/terrain-parameters.md)・[GitHub Releases v1.11.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.11.0) | [ワールド地形生成](../specs/L5/editor.world-terrain.md)・[地形ブラシ](../specs/L5/editor.terrain.md)・[保存](../specs/L1/io.package-file.md)・[変換](../specs/L1/converter/converter.format-migration.md) |
 | 1.11.1 内海・大湖・半島・大陸と半島の岸の修正、受け入れ確認と全体試験の手順整備　2026年12月29日マージ・公開 | [計画と完了記録](../history/1.11.1/README.md#完了記録)・[GitHub Releases v1.11.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.11.1) | [ワールド地形生成](../specs/L5/editor.world-terrain.md)・[受け入れ確認](../test-and-specification.md#見た目操作感の受け入れ確認)・[全体試験](../test-and-specification.md#計画完了時とmainマージ前の全体試験) |
+| ソースコードと試験の整理、実装ファイルの命名指針（2026年12月30日マージ） | [計画と完了記録](../history/work_20261230_source-refactor/README.md#完了記録) | [全体設計](../specs/architecture.md)・[コーディング規約](../coding-standards.md#実装ファイルの命名) |
 
 公式サンプルは保存形式12.0から各版の定義と一緒に管理する。作成・更新時は保存仕様の[形式変更の検証](../specs/L1/io.package-file.md#形式変更の検証)に従う。
 

@@ -1,7 +1,10 @@
 /**
  * @file 家具と景観の配置条件と、編集後も保持する形状や名称の情報を確認する。
  * @see [家具・景観・駅と光源](../../../docs/specs/L5/editor.placed-objects.md)
+ * @see [部屋群の配置判定](../../../docs/specs/L3/model.move-room.md)
  */
+import { registerRoom } from '../../../src/features/floorplan/rooms.ts';
+import { placeRoomGroup } from '../../../src/features/floorplan/room-group.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../../../src/features/map/document.ts';
@@ -10,9 +13,9 @@ import { emptyFloor } from '../../../src/features/floorplan/floors.ts';
 import { canPlaceConnection, validateLevels } from '../../../src/features/floorplan/levels.ts';
 import { makeObject, objectPlacementError, objectCells, normalizeObject } from '../../../src/features/placed-assets/objects.ts';
 import { fitObjectName, objectDisplayName, fitCenteredObjectName } from '../../../src/features/placed-assets/object-name.ts';
-import { parseMapModel } from '../../../src/features/persistence/files.ts';
+import { parseMapModel } from '../../../src/features/persistence/map-reader.ts';
 import { History } from '../../../src/features/history/history.ts';
-import { key, point, position, rectangle } from '../../../src/utils/grid.ts';
+import { point, position, rectangle } from '../../../src/utils/grid.ts';
 
 /** 設置物の検証用に床と屋外のある間取りを作る。@param なし @returns 文書と間取り */
 function setup() { const doc = createDocument(), facility = addFacility(doc, 2, 2), plan = createFloorplan(doc, facility, false); facility.floorplan = plan; plan.entrances = []; plan.site = rectangle({ x: 4, y: 4 }, { x: 39, y: 39 }); for (const at of plan.site) if (Number(at.split(',')[0]) < 20) plan.floors[at] = 'wood'; return { doc, plan }; }
@@ -99,14 +102,13 @@ function steppedName(): void {
 }
 test('段付き家具の中央復帰で横書き・縦書きの名称を表示する', steppedName);
 
-/** 部屋の家具を移動・コピーして元形状と名称位置を維持する。@param なし @returns 完了 */
-async function roomObjects(): Promise<void> {
-  const { registerRoom } = await import('../../../src/features/floorplan/rooms.ts'), { placeRegisteredRoom } = await import('../../../src/features/floorplan/room-placement.ts');
+/** 部屋の家具を移動・コピーして元形状と名称位置を維持する。@param なし @returns なし */
+function roomObjects(): void {
   const { plan } = setup(); for (const at of plan.site) delete plan.floors[at]; plan.walls = [];
   for (const [start, end] of [[[2, 2], [8, 2]], [[8, 2], [8, 8]], [[8, 8], [2, 8]], [[2, 8], [2, 2]]] as [number[], number[]][]) plan.walls.push({ id: crypto.randomUUID(), kind: 'wall', start: point(start[0] * 2, start[1] * 2, 4), end: point(end[0] * 2, end[1] * 2, 4) });
   for (const at of rectangle({ x: 4, y: 4 }, { x: 15, y: 15 })) plan.floors[at] = 'wood'; const room = registerRoom(plan, { x: 8, y: 8 }, '室'), item = makeObject('furniture', 2, 2, 4); plan.objects.push(item);
-  const moved = placeRegisteredRoom(plan, room.id, { x: 16, y: 0 }, false, true, false).plan; assert.equal(moved.objects.length, 1); assert.equal(moved.objects[0].origin.X, 6); assert.equal(moved.objects[0].label.X, item.label.X); assert.equal(plan.objects[0].origin.X, 2);
-  const copied = placeRegisteredRoom(plan, room.id, { x: 16, y: 0 }, true, true, false).plan; assert.equal(copied.objects.length, 2); assert.notEqual(copied.objects[0].id, copied.objects[1].id);
+  const moved = placeRoomGroup(plan, [room.id], { x: 16, y: 0 }, null, false, true, false).plan; assert.equal(moved.objects.length, 1); assert.equal(moved.objects[0].origin.X, 6); assert.equal(moved.objects[0].label.X, item.label.X); assert.equal(plan.objects[0].origin.X, 2);
+  const copied = placeRoomGroup(plan, [room.id], { x: 16, y: 0 }, null, true, true, false).plan; assert.equal(copied.objects.length, 2); assert.notEqual(copied.objects[0].id, copied.objects[1].id);
 }
 test('部屋を移動・コピーすると家具も一緒に移動・複製する', roomObjects);
 

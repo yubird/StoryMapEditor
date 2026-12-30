@@ -38,7 +38,7 @@
 
 | 種別 | 処理名・ケース名 | 概要 | リンク |
 | --- | --- | --- | --- |
-| 実装 | `BrushLineTool` | 描き方の切り替え、予告、確定と取消を扱う | [共通ブラシ](../../../src/features/brush/line-tool.ts) |
+| 実装 | `BrushLineTool` | 描き方の切り替え、予告、確定と取消を扱う | [共通ブラシ](../../../src/features/brush/drawing-tool.ts) |
 | 実装 | `brushContext`・`lineBrushContext` | 図面とツールに応じてセルの寸法と使える描き方を渡す | [ワールド](../../../src/modes/world/editor.ts)・[地域と間取り](../../../src/app/editor.ts) |
 | テスト | ペンと直線のOption移動・ルーラー誤選択を防ぐ | 描画中のパンや画面外の始点で行や列を誤選択しない | [editor.brush-navigation.spec.ts](../../../tests/ST/L5/browser/editor.brush-navigation.spec.ts) |
 | テスト | 直線ブラシの八方向・単点・1〜8幅・領域端 | 線の方向や幅に応じたセルと端での切り取りを照合する | [model.brush-line.test.ts](../../../tests/UT/L3/model.brush-line.test.ts) |

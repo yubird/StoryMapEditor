@@ -162,6 +162,7 @@ macOSパッケージに含めるElectronの言語データは日本語と英語�
 | テスト | 地域の選択フィルターは施設の背面編集・Undo・一括切り替え・作図ロックに対応する | 草を含む全項目とアイコン、確定前後の選択・編集可否 | [ui.application-menu.selection-filter.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.selection-filter.e2e.ts) |
 | テスト | 選択フィルターはワールド・地域・間取りで共有し、作品を開くと初期化する | モード移動と作品の切り替え | [ui.application-menu.selection-filter.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.selection-filter.e2e.ts) |
 | テスト | コメント一覧から移動するとコメントだけをオンに戻し、他の確定値と下書きを保つ | 一覧からの移動と設定の同期 | [ui.application-menu.selection-filter.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.selection-filter.e2e.ts) |
+| 実装 | `presetList` / `presetNameInput` | 光源と移動手段の一覧、選択の維持、名称の入力と空白の検査を扱う | [preset-list.ts](../../../src/components/preset-list.ts) |
 | 実装 | `travelPanel` / `openTravelModes` | 使用箇所を集計し、警告後に一覧の変更と割り当てを一括確定する | [editor.ts](../../../src/modes/world/editor.ts)・[presets.ts](../../../src/features/routing/presets.ts) |
 | テスト | ワールドで移動手段とルートを作成し、曲げて経由探索する | 削除の警告、取消と確定、比率維持、Undo／Redoを確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
 | テスト | 移動手段の削除はワールドと未表示地域の使用本数を分けて該当ルートだけを置換する | 使用箇所ごとの本数と、対象外のルートを維持した保存・復元を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
@@ -206,10 +207,10 @@ macOSパッケージに含めるElectronの言語データは日本語と英語�
 | 実装 | `openSettings / installMcpSettings / validMcpPort` | 設定画面、担当判定、待受と保存の切替 | [settings.ts](../../../src/app/settings.ts)、[MCP設定](../../../src/desktop/mcp/settings.ts)、[ポート範囲](../../../src/desktop/mcp/port.ts) |
 | テスト | 設定メニューでMCPを許可してトークンをコピーし、再起動と失効を確認する | 設定保存、ポート境界と競合、発行時のコピー・再発行・失効 | [mcp.tools.e2e.ts](../../../tests/ST/L6/mcp/mcp.tools.e2e.ts) |
 | 実装 | `PRESET_LIMIT` / `validateUserPresetCount` | 標準を含む共通の登録上限を定め、追加分の件数を検証する | [presets.ts](../../../src/models/presets.ts) |
-| 実装 | `isPresetSpeed` / `adjacentSpeed` / `speedLimit` / `adjustSpeeds` | 速度帯の刻みと段階別の上下限を判定し、順序が崩れるときに隣の値を調整する | [network.ts](../../../src/features/routing/network.ts) |
+| 実装 | `isPresetSpeed` / `adjacentSpeed` / `speedLimit` / `adjustSpeeds` | 速度帯の刻みと段階別の上下限を判定し、順序が崩れるときに隣の値を調整する | [travel-mode.ts](../../../src/features/routing/travel-mode.ts) |
 | テスト | 戸・窓・光源・移動手段は標準込み各40件で追加だけを止め、削除確定後に再開する | 追加制限が解除されるタイミングを確認する | [ui.application-menu.spec.ts](../../../tests/ST/L4/browser/ui.application-menu.spec.ts) |
 | テスト | 移動手段の三段階の連動と速度幅の個別調整 | 速度順を守れる範囲で他の入力値を維持することを確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
-| テスト | 移動手段の速度は同値・逆転時だけ連動し、下限でも順序を保つ | 最小値付近の連動と独立した調整を確認する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
+| テスト | 移動手段の速度は同値・逆転時だけ連動し、下限でも順序を保つ | 最小値付近の連動と独立した調整を確認する | [model.route-search.speed.test.ts](../../../tests/UT/L3/model.route-search.speed.test.ts) |
 | 実装 | `WorldRegionValidation` | 未表示の地域を含めてルートと移動手段の対応を保持する | [region-validation.ts](../../../src/modes/world/region-validation.ts) |
-| テスト | 通常速度の各境界は増減で往復でき、上限でも3段階を保つ | 境界での増減、刻み外の値、上限と比率適用後の速度を検証する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
+| テスト | 通常速度の各境界は増減で往復でき、上限でも3段階を保つ | 境界での増減、刻み外の値、上限と比率適用後の速度を検証する | [model.route-search.speed.test.ts](../../../tests/UT/L3/model.route-search.speed.test.ts) |
 | テスト | 移動時間を伴わない馬車を保存し、再読込後に速度と比率を復元する | 速度欄の無効化、0分表示、再読込後の速度3値と比率の復元を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |

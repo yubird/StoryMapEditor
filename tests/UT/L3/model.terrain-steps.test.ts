@@ -6,10 +6,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addFacility, createDocument, addEdge, deleteLine } from '../../../src/features/map/document.ts';
 import { paintEnvironment } from '../../../src/features/brush/environment.ts';
-import { paintStairs, paintTerrain } from '../../../src/features/brush/stairs.ts';
+import { paintStairs, paintTerrain } from '../../../src/features/brush/terrain-brush.ts';
 import { addPlanEdge, createFloorplan } from '../../../src/features/floorplan/document.ts';
 import { parseFloorplan } from '../../../src/features/floorplan/persistence.ts';
-import { parseMapModel } from '../../../src/features/persistence/files.ts';
+import { parseMapModel } from '../../../src/features/persistence/map-reader.ts';
 
 /** 間取りの段差の下地、保存と行列の変更を検証する。@param なし @returns なし */
 function terrainSteps(): void {

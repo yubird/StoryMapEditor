@@ -128,7 +128,7 @@ test('構成初回登録は整数を現在の順序に挿入し、文字列と�
   assert.deepEqual(ordered(null), [1, 2, 3, 5, 4]);
 });
 
-import { deleteMapLines, mapLinesOccupied } from '../../../src/features/map/line-edit.ts';
+import { deleteMapLines, mapLinesOccupied } from '../../../src/features/map/row-column-edit.ts';
 test('コメントの所属変更で空になった子項目と親項目を整理する', /** 他の枝を保持し最後の移動で親も消す。@param なし @returns なし */ () => {
   const data: import('../../../src/features/comments/model.ts').CommentData = { scenarioItems: [], comments: [] };
   const target = { commentTarget: 'world', position: { X: 0, Y: 0, SX: 0, SY: 0 } } as const;

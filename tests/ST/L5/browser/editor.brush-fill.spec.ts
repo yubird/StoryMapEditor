@@ -7,7 +7,7 @@ import { enterFloorplan, selectFacility, resetStage } from '../../../helpers/can
 import { test, expect, type Page } from '@playwright/test';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
-import { parseMapModel } from '../../../../src/features/persistence/files.ts';
+import { parseMapModel } from '../../../../src/features/persistence/map-reader.ts';
 import { key, rectangle } from '../../../../src/utils/grid.ts';
 import { clickCell } from '../../../helpers/region-editor.ts';
 

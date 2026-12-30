@@ -1,4 +1,8 @@
-import { eraseTrackCell } from '../../features/track/geometry.ts';
+/**
+ * @file 間取りのブラシの入力を判定し、塗りと消去を適用する。
+ * @see [ブラシ系共通仕様](../../../docs/specs/L5/editor.brush.md)
+ */
+import { eraseTrackCell } from '../../features/track/connection-edit.ts';
 import { pillarCells } from '../../features/floorplan/pillars.ts';
 import { floorplanFill } from '../../features/brush/fill.ts';
 import { editSnapshot } from '../../features/history/edit-snapshot.ts';
@@ -10,10 +14,11 @@ import { floorConnections, syncUpperSites } from '../../features/floorplan/floor
 import { initialExcavation, validateLevels } from '../../features/floorplan/levels.ts';
 import type { EraseTarget } from '../../components/eraser-controls.ts';
 import { eraseEnvironment, isEnvironmentTool, paintEnvironment } from '../../features/brush/environment.ts';
-import { eraseTrackPoint, stationsError } from '../../features/brush/tracks.ts';
+import { eraseTrackPoint } from '../../features/brush/tracks.ts';
+import { stationsError } from '../../features/placed-assets/facility-placement.ts';
 import { landscape } from '../../features/floorplan/environment.ts';
 import { roomMatches } from '../../features/floorplan/rooms.ts';
-import { eraseWallsInCells } from '../../features/floorplan/erase.ts';
+import { eraseWallsInCells } from '../../features/floorplan/wall-erase.ts';
 import type { Cell, CellKey, Facility, MapDocument } from '../../models/map.ts';
 import { cell, key } from '../../utils/grid.ts';
 import { FLOOR_MATERIALS, type FloorMaterial, type Floorplan } from '../../features/floorplan/model.ts';

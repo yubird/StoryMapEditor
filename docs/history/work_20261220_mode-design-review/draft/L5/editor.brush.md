@@ -36,7 +36,7 @@
 
 | 種別 | 処理名・ケース名 | 概要 | リンク |
 | --- | --- | --- | --- |
-| 実装 | `BrushLineTool` | 描き方の切り替え、予告、確定と取消を扱う | [共通ブラシ](../../../../../src/features/brush/line-tool.ts) |
+| 実装 | `BrushLineTool` | 描き方の切り替え、予告、確定と取消を扱う | [共通ブラシ](../../../../../src/features/brush/drawing-tool.ts) |
 | 実装 | `brushContext`・`lineBrushContext` | 図面とツールに応じてセルの寸法と使える描き方を渡す | [ワールド](../../../../../src/modes/world/editor.ts)・[地域と間取り](../../../../../src/app/editor.ts) |
 | テスト | ワールドの共通ブラシで直線・ペン曲線・閉塞塗りつぶしとUndoを使う | 確定前の状態と履歴を確認する | [ワールド](../../../../../tests/ST/L5/browser/editor.world.spec.ts) |
 | テスト | 地域・間取りのブラシは基準セル標準で1〜8分割セルを選び5×5・8×8を塗れる | 幅と実際のセル数を確認する | [ブラシサイズ](../../../../../tests/ST/L5/browser/editor.brush-size.spec.ts) |

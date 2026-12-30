@@ -61,7 +61,7 @@
 
 | 種別 | 処理名・ケース名 | 概要 | リンク |
 | --- | --- | --- | --- |
-| 実装 | `paintTerrain`・`supportsStairs`・`paintStairs` | 下地の変更、段差の可否と向きを扱う | [下地と段差](../../../src/features/brush/stairs.ts) |
+| 実装 | `paintTerrain`・`supportsStairs`・`paintStairs` | 下地の変更、段差の可否と向きを扱う | [下地と段差](../../../src/features/brush/terrain-brush.ts) |
 | 実装 | `eraseEnvironment` | 地形と道路2種の消去対象を区別する | [消去判定](../../../src/features/brush/environment.ts) |
 | テスト | ワールドの草は若草色で塗り、選択・消去・再読込できる | 描画色、消去と保存後の選択名を確認する | [editor.world.spec.ts](../../../tests/ST/L5/browser/editor.world.spec.ts) |
 | テスト | 段差の四角形指定・方向・下地・消去・保存・履歴 | 地域で異なる素材をまたぐ範囲と段差の向きを確認する | [地域の段差](../../../tests/ST/L5/browser/editor.brush-navigation.region.spec.ts) |

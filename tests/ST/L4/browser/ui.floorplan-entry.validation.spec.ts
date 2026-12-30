@@ -16,7 +16,7 @@ test('検証表示は横書き・縦書き・長い名称・移動・非表示�
     const positions = await page.evaluate(
       /** 同名の隣接施設の片方を検証する。@param なし @returns マークの位置と寸法 */
       async () => {
-        const validationPath = '/src/features/map/plan-validation.ts', documentPath = '/src/features/map/document.ts';
+        const validationPath = '/src/features/map/floorplan-status-overlay.ts', documentPath = '/src/features/map/document.ts';
         const { renderPlanValidation } = await import(validationPath);
         const { createDocument, addFacility } = await import(documentPath);
         const doc = createDocument(16, 16), facility = addFacility(doc, 3, 2), layer = document.createElement('div');
@@ -58,7 +58,7 @@ test('縮小時は14pxまで敷地内、25%では同時検証中とエラーの3
     const result = await page.evaluate(
       /** 同じ並びで縮小と引き出し表示を比較する。@param なし @returns 各表示の計測値 */
       async () => {
-        const validationPath = '/src/features/map/plan-validation.ts', documentPath = '/src/features/map/document.ts';
+        const validationPath = '/src/features/map/floorplan-status-overlay.ts', documentPath = '/src/features/map/document.ts';
         const { renderPlanValidation } = await import(validationPath);
         const { createDocument, addFacility } = await import(documentPath);
         const doc = createDocument(16, 16), layer = document.createElement('div');

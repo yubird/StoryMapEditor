@@ -2,12 +2,13 @@
  * @file 間取りで選択した対象の詳細を表示する。
  * @see [家具・景観・駅と光源](../../../docs/specs/L5/editor.placed-objects.md)
  */
+import { element } from '../../utils/element.ts';
 import { ceilingHeight } from '../../features/fixture-presets/model.ts';
 import { mountDropdown } from '../../components/themed-dropdown.ts';
 import { themedButton } from '../../components/themed-button.ts';
 import { inspectorSelection } from '../../components/inspector-details.ts';
 import { type PlanBuilding } from '../../features/floorplan/buildings.ts';
-import { lineSelectionText } from '../../features/canvas/line-selection.ts';
+import { lineSelectionText } from '../../features/canvas/row-column-selection.ts';
 import { PAINTS } from '../../models/map.ts';
 import { formatShapeMeasurements } from '../../features/canvas/area.ts';
 import { OBJECT_NAMES } from '../../features/placed-assets/objects.ts';
@@ -49,15 +50,6 @@ interface InspectorState {
   buildingControls(actions: HTMLElement): void;
   roomControls(actions: HTMLElement): void;
   changeConnectionWidth(event: Event): void;
-}
-
-/**
- * 画面要素を取得する。
- * @param selector セレクタ
- * @returns 要素
- */
-function element<T extends HTMLElement>(selector: string): T {
-  return document.querySelector<T>(selector)!;
 }
 
 /**

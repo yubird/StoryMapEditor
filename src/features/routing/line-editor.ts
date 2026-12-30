@@ -1,3 +1,7 @@
+/**
+ * @file 通常ルートの入力と編集を管理する。
+ * @see [ワールド・地域のルート設定と探索](../../../docs/specs/L5/editor.route-search.md)
+ */
 import { drawRouteStroke, ROUTE_COLOR } from './render.ts';
 import type { Cell, MapDrawing } from '../../models/map.ts';
 import { routeIssue as issue } from './geometry.ts';
@@ -7,15 +11,14 @@ import type { InputDialog } from '../../components/dialog.ts';
 import {
   isSpeedRatio,
   lengthOf,
-  levels,
   nearLine,
   routeSpeed,
   speedRatio,
-  type TravelMode,
   type RoutePoint,
   type RouteBook,
   type LineRoute,
 } from './network.ts';
+import { levels, type TravelMode } from './travel-mode.ts';
 
 /**
  * ルート設定の入力に合わせて3段階の適用速度を表示する。

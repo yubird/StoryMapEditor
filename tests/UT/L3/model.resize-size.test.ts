@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { formatCellCount } from '../../../src/features/canvas/resize-size.ts';
+import { formatCellCount } from '../../../src/features/canvas/resize-indicator.ts';
 
 /** 各分割で小数ではなく基準セルと余りを表すことを確認する。@param なし @returns なし */
 function counts(): void {

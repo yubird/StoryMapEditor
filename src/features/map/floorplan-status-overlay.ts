@@ -2,7 +2,7 @@
  * @file 地域の検証中・検証失敗のマークと、敷地への引き出し線を重ねる。
  * @see [地域と間取りの入場制限](../../../docs/specs/L4/ui.region-entry.md)
  */
-import { validationLayout } from './plan-validation-layout.ts';
+import { validationLayout } from './floorplan-status-layout.ts';
 import type { Facility, MapDocument } from '../../models/map.ts';
 import type { ValidationState } from '../persistence/package-validation.ts';
 

@@ -7,7 +7,7 @@ import { mountDropdown } from '../../../components/themed-dropdown.ts';
 import type { WorldDocument } from '../model.ts';
 import { COVERS, DEFAULT_HUMIDITY, LANDFORMS, type TerrainSettings } from './presets.ts';
 import { TerrainPlan, type PlannedRegion } from './plan.ts';
-import { TerrainPlanning } from './planning.ts';
+import { TerrainPlanning } from './plan-editor.ts';
 import { TerrainPreview } from './preview.ts';
 import type { TerrainOutput, TerrainRequest, TerrainResult } from './terrain.worker.ts';
 

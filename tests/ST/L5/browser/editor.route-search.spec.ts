@@ -2,6 +2,7 @@
  * @file ワールドと地域で指定条件に応じた探索結果が図面に反映されることを確認する。
  * @see [ワールド・地域のルート設定と探索](../../../../docs/specs/L5/editor.route-search.md)
  */
+import { clickCell as click } from '../../../helpers/region-editor.ts';
 import { CANVAS_METRICS } from '../../../../src/features/canvas/metrics.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
@@ -10,8 +11,6 @@ import { test, expect, type Page } from '@playwright/test';
 import { encodeFixture,decodeFixture } from '../../../helpers/package-codec.ts';
 import { readFile } from 'node:fs/promises';
 import { createDocument } from '../../../../src/features/map/document.ts';
-/** 分割セル中心を選択する。@param page 画面 @param x 横 @param y 縦 @returns 完了 */
-async function click(page:Page,x:number,y:number):Promise<void>{await page.locator('#map-canvas').click({position:{x:32+(x+.5)*8,y:32+(y+.5)*8}});}
 /** 一時探索・経由30点・到達不可・解除と保存非混入を確認する。@param fixture 画面 @returns 完了 */
 async function routing({page}:{page:Page}):Promise<void>{
  const doc=createDocument(16,16);for(let x=0;x<=30;x++)doc.paint[`${x},4`]=x<15?'road':'street';for(let y=4;y<=10;y++){doc.paint[`15,${y}`]='street';doc.paint[`20,${y}`]='street';}for(let x=15;x<=20;x++)doc.paint[`${x},10`]='street';doc.paint['35,4']='street';await page.goto('/');await page.locator('#file').setInputFiles({name:'route.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await enterRegionFromWorld(page);await page.getByRole('button',{name:'ルート探索',exact:true}).click();await click(page,0,4);await expect(page.locator('#selection-info')).toContainText('到着点');await click(page,30,4);await expect(page.locator('#selection-info')).toContainText('行程 60m');await expect(page.locator('#selection-info')).toContainText('普通：');await click(page,15,10);await expect(page.locator('#selection-info')).toContainText('行程 60m');await page.getByRole('button',{name:'経由地を追加',exact:true}).click();await click(page,15,10);await expect(page.locator('#selection-info')).toContainText('行程 76.971m');await expect(page.locator('#selection-info')).toContainText('経由地1か所');await click(page,35,4);await expect(page.locator('#selection-info')).toContainText('到達できる道路経路がありません');await expect(page.locator('#selection-info')).not.toContainText('行程');await click(page,20,9);await expect(page.locator('#selection-info')).toContainText('行程 77.638m');await expect(page.locator('#selection-info')).toContainText('経由地2か所');await page.keyboard.press('Escape');await page.getByRole('button',{name:'ルート探索',exact:true}).click();await click(page,0,4);await click(page,30,4);await expect(page.locator('#selection-info')).toContainText('行程 60m');await page.getByRole('button',{name:'経由地を追加',exact:true}).click();for(let x=1;x<=30;x++){if(x===30)await click(page,15,5);else await click(page,x,4);await expect(page.locator('#selection-info')).toContainText(`経由地${x}か所`);}await expect(page.getByRole('button',{name:'経由地を追加',exact:true})).toBeDisabled();await page.keyboard.press('Escape');await expect(page.locator('[data-tool=route]')).toHaveClass(/active/);await expect(page.locator('#selection-info')).not.toContainText('行程');await page.keyboard.press('Escape');await expect(page.locator('[data-tool=select]')).toHaveClass(/active/);await page.getByRole('button',{name:'ルート探索',exact:true}).click();await click(page,0,4);await click(page,35,4);await expect(page.locator('#selection-info')).toContainText('到達できる道路経路がありません');await expect(page.locator('#selection-info')).not.toContainText('行程');await click(page,30,4);await expect(page.locator('#selection-info')).toContainText('行程 60m');
@@ -967,7 +966,7 @@ async function railRegion(page:Page,count:number):Promise<void>{
   await page.goto('/');
   if(!count)await openFixture(page,doc);
   else{
-    const modes:import('../../../../src/features/routing/network.ts').TravelMode[]=[];
+    const modes:import('../../../../src/features/routing/travel-mode.ts').TravelMode[]=[];
     for(const name of ['電車','気動車'].slice(0,count))modes.push({id:crypto.randomUUID(),name,railEligible:true,instant:false,speeds:[20,40,60]});
     const buffer=await encodeFixture(JSON.stringify(doc),{worldRoutes:[],modes});
     await page.locator('#file').setInputFiles({name:'rail.smepkg',mimeType:'application/x-smepkg',buffer});

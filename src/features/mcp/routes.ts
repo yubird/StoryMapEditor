@@ -1,7 +1,11 @@
-import type { Bounds, Cell, MapDrawing } from '../../models/map.ts';
+/**
+ * @file 設定ルートの頂点・速度・詳細を場所の照会用に変換する。
+ * @see [場所の詳細](../../../docs/specs/L6/mcp/mcp.get-place.md)
+ */
+import type { Cell, MapDrawing } from '../../models/map.ts';
 import { key } from '../../utils/grid.ts';
-import { trackInCell } from '../track/geometry.ts';
-import { lengthOf, levels, travelMinutes, routeKey, type LineRoute, type TravelMode } from '../routing/network.ts';
+import { lengthOf, travelMinutes, routeKey, type LineRoute } from '../routing/network.ts';
+import { levels, type TravelMode } from '../routing/travel-mode.ts';
 
 /**
  * 頂点をMCPの基準セル座標へ変換する。
@@ -18,29 +22,6 @@ export function routePath(line: LineRoute, division: number): Cell[] {
      */
     p => ({ x: p.x / division, y: p.y / division }),
   );
-}
-
-/**
- * 折れ線が矩形と交わるか判定する。
- * @param path 折れ線
- * @param area 同一単位の矩形
- * @returns 交差または包含
- */
-export function routeInArea(path: Cell[], area: Bounds): boolean {
-  /**
-   * 矩形を単位セルとする座標へ変換する。
-   * @param p 頂点
-   * @returns 正規化座標
-   */
-  function unit(p: Cell): Cell {
-    return { x: (p.x - area.x) / area.width, y: (p.y - area.y) / area.height };
-  }
-  for (let i = 1; i < path.length; i++) {
-    if (trackInCell(unit(path[i - 1]), unit(path[i]), { x: 0, y: 0 })) {
-      return true;
-    }
-  }
-  return false;
 }
 
 /**

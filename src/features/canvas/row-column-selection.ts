@@ -1,3 +1,7 @@
+/**
+ * @file 行・列の選択範囲を更新し、選択状態と表示文を求める。
+ * @see [行列の編集](../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
 import { columnName } from '../../utils/grid.ts';
 import type { Cell } from '../../models/map.ts';
 

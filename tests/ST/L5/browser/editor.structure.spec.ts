@@ -6,14 +6,14 @@ import { downloadWork, openSavedWork } from '../../../helpers/editor-workspace.t
 import { pngPath } from '../../../helpers/evidence.ts';
 import { loadPackageFloorplan } from '../../../../src/features/persistence/package-file.ts';
 import {test,expect,type Page} from '@playwright/test';
-import { saved, readSavedModel } from '../../../helpers/floorplan-editor.ts';
+import { dragStructure as drag, saved, readSavedModel } from '../../../helpers/floorplan-editor.ts';
 import {encodeFixture,makeTestFixture} from '../../../helpers/package-codec.ts';
 import { CANVAS_METRICS } from '../../../../src/features/canvas/metrics.ts';
 import {point} from '../../../../src/utils/grid.ts';
 import {readFile} from 'node:fs/promises';
 import {removeLayout} from '../../../../src/features/floorplan/connection-layout.ts';
 import {fixtureReviewDocument,structureDocument} from '../../../helpers/structure.ts';
-import { switchFloor, canvasPoint, enterFirstFloorplan } from '../../../helpers/canvas.ts';
+import { clickSubdivision as click, switchFloor, canvasPoint, enterFirstFloorplan } from '../../../helpers/canvas.ts';
 import type {MapDocument} from '../../../../src/models/map.ts';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 /** 検証用文書を読み込む。@param page 画面 @param doc 文書 @param highWindow 上端240cmの実寸窓を追加するか @returns 完了 */
@@ -33,10 +33,6 @@ async function open(page:Page,doc:MapDocument,highWindow=false):Promise<void>{
 async function mode(page:Page):Promise<void>{await openModes(page);await page.getByRole('menuitem',{name:'建物を選択',exact:true}).click();}
 /** 選択モードのメニューを長押しで開く。@param page 画面 @returns 完了 */
 async function openModes(page:Page):Promise<void>{const button=page.locator('#plan-tools [data-plan-tool=select]');await button.hover();await page.mouse.down();await expect(page.getByRole('menu',{name:'選択モード'})).toBeVisible();await page.mouse.up();}
-/** 分割座標をクリックする。@param page 画面 @param x 列 @param y 行 @returns 完了 */
-async function click(page:Page,x:number,y:number):Promise<void>{await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:x/4,y:y/4})});}
-/** 選択構造をドラッグする。@param page 画面 @param a 始点 @param b 終点 @returns 完了 */
-async function drag(page:Page,a:[number,number],b:[number,number]):Promise<void>{const box=(await page.locator('#map-canvas').boundingBox())!,start=await canvasPoint(page,{x:a[0]/4,y:a[1]/4}),end=await canvasPoint(page,{x:b[0]/4,y:b[1]/4});await page.mouse.move(box.x+start.x,box.y+start.y);await page.mouse.down();await page.mouse.move(box.x+end.x,box.y+end.y,{steps:5});await page.mouse.up();}
 /** 右ペインで建物操作を開始する。@param page 画面 @param operation 操作 @returns 完了 */
 async function operation(page:Page,operation:'移動'|'コピー'|'削除'):Promise<void>{await expect(page.getByRole('dialog')).toBeHidden();await page.locator('#selection-actions').getByRole('button',{name:'建物を'+operation,exact:true}).click();if(operation==='コピー')await page.getByRole('dialog').getByRole('button',{name:'確定',exact:true}).click();}
 /** 現在階から建物名を登録する。@param x 列 @param y 行 @param name 建物名 @param height 天井高 @param page 画面 @returns 完了 */

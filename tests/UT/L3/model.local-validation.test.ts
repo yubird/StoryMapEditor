@@ -10,7 +10,7 @@ import {validateLocalConstruction} from '../../../src/features/floorplan/local-v
 import {validateLevels} from '../../../src/features/floorplan/levels.ts';
 import {floorAt} from '../../../src/features/floorplan/floors.ts';
 import {syncWallLadders} from '../../../src/features/floorplan/connection-layout.ts';
-import {point,rectangle} from '../../../src/utils/grid.ts';
+import {boundsIntersect,point,rectangle} from '../../../src/utils/grid.ts';
 import {objectPlacementError} from '../../../src/features/placed-assets/objects.ts';
 /** ブロック境界の反対側にいる家具との衝突も検出する。@param なし @returns なし */
 function boundary():void{const root=roomGroupDocument().facilities[0].floorplan!,before=structuredClone(root);root.objects.push({...structuredClone(root.objects[0]),id:'neighbor',origin:point(18,9,4),cells:['0,0']});root.objects[0].origin=point(16.5,9,4);assert.throws(/** 境界をまたぐ衝突を拒否する。@param なし @returns 検証結果 */()=>validateLocalConstruction(root,before,1,{objects:['desk']}),/重なる/);assert.throws(/** 全体検証と同じ不正を拒否する。@param なし @returns なし */()=>validateLevels(root),/重なる/);}
@@ -59,3 +59,15 @@ test('壁・塀の新しい重なりは拒否し、接触・離脱・撤去で�
     validateLocalConstruction(plan,initial,1,{walls:[wall.id]});
     assert.deepEqual(plan.objects,initial.objects);
   });
+
+test('局所検証の外接矩形は辺・角・幅のない壁を含め、離れた範囲を除く', /** 接触と離隔を両方向で確認する。@param なし @returns なし */ () => {
+  const area = { x: 3, y: 2, width: 4, height: 2 };
+  for (const [x, y, width, height, expected] of [
+    [7, 3, 2, 1, true], [7, 4, 1, 1, true], [4, 1, 0, 4, true], [4, 3, 1, 0.5, true],
+    [7.01, 3, 1, 1, false], [3, 4.01, 2, 1, false],
+  ] as const) {
+    const other = { x, y, width, height };
+    assert.equal(boundsIntersect(area, other), expected);
+    assert.equal(boundsIntersect(other, area), expected);
+  }
+});

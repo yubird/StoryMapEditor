@@ -1,3 +1,7 @@
+/**
+ * @file 同じ種類で端点が接する壁・塀を直線にまとめる。
+ * @see [間取りの編集](../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
 import { cloneDrawing } from '../../models/tile-layer.ts';
 import { point, position } from '../../utils/grid.ts';
 import type { Floorplan, PlanWall } from './model.ts';

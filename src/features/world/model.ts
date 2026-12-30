@@ -1,4 +1,8 @@
-import { WORLD_MAX, WORLD_MIN, WORLD_SCALES, WORLD_STANDARD_MAX } from '../../modes/world/config.ts';
+/**
+ * @file ワールドの型と作成時の寸法・縮尺の条件を定義する。
+ * @see [ワールドと地域の操作](../../../docs/specs/L5/editor.world.md)
+ */
+import { WORLD_MAX, WORLD_MIN, WORLD_SCALES, WORLD_STANDARD_MAX } from './limits.ts';
 
 export interface WorldDocument {
   name: string;

@@ -5,7 +5,7 @@
 import { worldPoint } from '../world/position.ts';
 import { addRailPlaces } from './rail-places.ts';
 import { routeDetails, routePath } from './routes.ts';
-import type { TravelMode } from '../routing/network.ts';
+import type { TravelMode } from '../routing/travel-mode.ts';
 import type { MapDrawing } from '../../models/map.ts';
 import { tunnelGeometry, type TunnelGeometry } from './tunnel-geometry.ts';
 import { verticalLevels } from './vertical-context.ts';

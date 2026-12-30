@@ -3,7 +3,7 @@
  * @see [文字表示と行き先の設定](../../../../docs/specs/L5/editor.text-settings.md)
  * @see [地形ブラシ](../../../../docs/specs/L5/editor.terrain.md)
  */
-import { downloadWork, openSavedWork, openFixture } from '../../../helpers/editor-workspace.ts';
+import { eraser, downloadWork, openSavedWork, openFixture } from '../../../helpers/editor-workspace.ts';
 import { dragCells, saved, readSavedModel } from '../../../helpers/region-editor.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
@@ -21,11 +21,6 @@ async function load(page: Page, doc: MapDocument): Promise<void> {
   await page.goto('/');
   await openFixture(page, doc, 'directions-and-stairs.smepkg');
   await enterRegionFromWorld(page);
-}
-/** 消しゴムの対象を選ぶ。@param page 画面 @param targets 対象 @returns 完了 */
-async function eraser(page: Page, targets: string[]): Promise<void> {
-  await page.getByRole('button', { name: '消しゴム', exact: true }).click();
-  for (const input of await page.locator('[data-erase-target]').all()) await setSwitch(input.getByRole('switch'), targets.includes((await input.getAttribute('data-erase-target'))!));
 }
 /** 分割セルの中心をクリックする。@param page 画面 @param x 列 @param y 行 @returns 完了 */
 async function clickCell(page: Page, x: number, y: number): Promise<void> {
@@ -153,7 +148,7 @@ async function snapWorkflow({ page }: { page: Page }): Promise<void> {
   await page.locator('#redo').click(); expect((await saved(page)).directions[0].position).toEqual(intersection);
   await expect(page.locator('#division')).toHaveCount(0);
   const savedWork = await downloadWork(page);
-  const result = await readSavedModel(savedWork);
+  expect((await readSavedModel(savedWork)).directions[0].position).toEqual(intersection);
   await page.goto('/');
   await openSavedWork(page, savedWork, 'directions-and-stairs.smepkg');
   await enterRegionFromWorld(page);

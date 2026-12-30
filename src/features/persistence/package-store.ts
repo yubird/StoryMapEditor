@@ -8,7 +8,7 @@ import { unpackEntry } from './work-compression.ts';
 import { floorDrawings } from './work-tiles.ts';
 import { PackageZip } from './package-zip.ts';
 import { PACKAGE_FORMAT, requirePackageFormat, checkObjectFormat, type PackageFormat } from './package-format.ts';
-import { savedFurnitureNames, type PackageDocuments } from './package-schema.ts';
+import { requirePackageObject, savedFurnitureNames, type PackageDocuments } from './package-schema.ts';
 import type { TileFiles, WorkTileArchive } from './work-tiles.ts';
 import type { DrawingGrid } from '../canvas/drawing-grid.ts';
 
@@ -16,17 +16,6 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{1
 const decoder = new TextDecoder('utf-8', { fatal: true });
 export type PackageSource = { blob: Blob; regionId?: string };
 
-/**
- * JSON のオブジェクトを検証する。
- * @param value 入力値
- * @returns オブジェクト
- */
-function object(value: unknown): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error('パッケージ内の JSON 形式が不正です。');
-  }
-  return value as Record<string, unknown>;
-}
 /**
  * ZIP の JSON 項目を読む。
  * @param zip ZIP
@@ -84,7 +73,7 @@ export async function floorBytesForSave(
       throw new Error('光源の保存データが不正です。');
     }
     for (const light of floor.lights) {
-      const settings = object(object(light).settings);
+      const settings = requirePackageObject(requirePackageObject(light).settings);
       if (settings.surface === 'ceiling' && settings.heightCm === undefined) {
         settings.heightCm = 220;
         changed = true;
@@ -99,7 +88,7 @@ export async function floorBytesForSave(
 
 /** 地域と未展開の間取りを別々に取得するパッケージ。 */
 export class PackageStore {
-  travelModes?: readonly import('../routing/network.ts').TravelMode[];
+  travelModes?: readonly import('../routing/travel-mode.ts').TravelMode[];
   readonly region: unknown;
   readonly palettes: unknown;
   readonly manifest: unknown;
@@ -146,9 +135,9 @@ export class PackageStore {
    */
   static async open(file: Blob): Promise<PackageStore> {
     const zip = await PackageZip.open(file);
-    const manifest = object(await readJson(zip, 'manifest.json'));
-    const info = object(manifest.fileInfo);
-    const format = object(info.format);
+    const manifest = requirePackageObject(await readJson(zip, 'manifest.json'));
+    const info = requirePackageObject(manifest.fileInfo);
+    const format = requirePackageObject(info.format);
     requirePackageFormat(format);
     if (
       manifest.region !== 'region.json' ||
@@ -210,7 +199,7 @@ export class PackageStore {
     palettes: unknown,
     plans: readonly string[],
     furnitureNames: Record<string, unknown>,
-    travelModes: readonly import('../routing/network.ts').TravelMode[],
+    travelModes: readonly import('../routing/travel-mode.ts').TravelMode[],
     format: PackageFormat,
     tiles?: WorkTileArchive,
     grids?: ReadonlyMap<string, DrawingGrid>,
@@ -261,8 +250,8 @@ export class PackageStore {
     ids: Set<string>,
     regionId?: string,
   ): PackageStore {
-    const region = object(value);
-    const drawing = object(region.drawingData);
+    const region = requirePackageObject(value);
+    const drawing = requirePackageObject(region.drawingData);
     if ('tracks' in drawing) {
       throw new Error('旧方式の線路データには対応していません。');
     }
@@ -271,7 +260,7 @@ export class PackageStore {
     }
     const references = new Set<string>();
     for (const value of drawing.facilities) {
-      const facility = object(value);
+      const facility = requirePackageObject(value);
       const id = facility.floorplanId;
       if (facility.floorplan !== undefined) {
         throw new Error('地域データに間取り本体を埋め込むことはできません。');
@@ -287,7 +276,7 @@ export class PackageStore {
     if (references.size !== ids.size) {
       throw new Error('施設から参照されない間取りがあります。');
     }
-    const namesIndex = object(manifest.furnitureNames);
+    const namesIndex = requirePackageObject(manifest.furnitureNames);
     const furnitureNames = new Map<string, string[]>();
     if (Object.keys(namesIndex).length !== ids.size) {
       throw new Error('家具名索引が不正です。');
@@ -370,8 +359,8 @@ export class PackageStore {
    * @returns 元パレット
    */
   palettesFor(id: string): unknown {
-    const index = object(this.manifest).floorplanPalettes;
-    return index === undefined ? this.palettes : (object(index)[id] ?? this.palettes);
+    const index = requirePackageObject(this.manifest).floorplanPalettes;
+    return index === undefined ? this.palettes : (requirePackageObject(index)[id] ?? this.palettes);
   }
 
   /**
@@ -442,7 +431,7 @@ export class PackageStore {
    */
   private async readFloorplan(id: string, capture?: TileFiles, hydrate = true): Promise<Record<string, unknown>> {
     const path = this.floorplanPath(id);
-    const plan = object(await readJson(this.zip, path));
+    const plan = requirePackageObject(await readJson(this.zip, path));
     if (this.workTiles) {
       for (const floor of floorDrawings(plan).values()) {
         if ('trackGraph' in floor) {

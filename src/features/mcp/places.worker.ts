@@ -1,5 +1,9 @@
+/**
+ * @file 受け取った図面の場所を検索して結果を返す。
+ * @see [get_place](../../../docs/specs/L6/mcp/mcp.get-place.md)
+ */
 import { receivedDrawing } from '../../models/tile-layer.ts';
-import { queryPlaces } from './place-geometry.ts';
+import { queryPlaces } from './place-query.ts';
 import type { PlaceRequest } from './places.ts';
 
 /**

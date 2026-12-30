@@ -56,8 +56,12 @@
 | テスト | 部屋名は分割セル未満でドラッグでき、小数位置を保存・履歴・再読込で維持する | 保存した作品を開き、部屋名の小数位置を確認する | [editor.room-labels.spec.ts](../../../tests/ST/L5/browser/editor.room-labels.spec.ts) |
 | テスト | 縦書きは一文字ずつ描画し縦方向で省略する | 縦書きの省略、横書き・縦書きの丸い縁取りと描画後の状態復元を確認する | [model.writing.test.ts](../../../tests/UT/L3/model.writing.test.ts) |
 | テスト | 既存の小数オフセットは他の設定だけを変えても保存値を保つ | 設定画面を通して旧来の値を保持する | [editor.text-settings.spec.ts](../../../tests/ST/L5/browser/editor.text-settings.spec.ts) |
+| 実装 | `snapHalfCell` / `center` | 行き先の配置を半分割セル刻みに丸め、名称範囲の初期位置を形状から求める | [grid.ts](../../../src/utils/grid.ts) |
 | 実装 | `refreshDirectionWarnings` | 施設などの配置変更後に行き先の配置警告を更新する | [markers.ts](../../../src/features/directions/markers.ts) |
-| 実装 | `applyNameRangeCells / transformNameRange` | 名前範囲のセル集合と名称位置を編集する | [editor.ts](../../../src/features/labels/editor.ts) |
+| テスト | 名称範囲の共通操作はモードごとの座標を維持する | 全消去の拒否とセル集合の変更後の名称位置を確認する | [model.world.test.ts](../../../tests/UT/L3/model.world.test.ts) |
+| テスト | 行き先を4分割で中心・辺中央・交差点へスナップし、吸着先の下地を検証する | 吸着位置と移動可否を確認する | [model.directions.test.ts](../../../tests/UT/L3/model.directions.test.ts) |
+| テスト | 行き先を辺中央へ設置し交差点へドラッグ・Undo/Redo・4分割と保存 | 画面での移動、保存直後と再読込後の座標を確認する | [editor.directions-and-stairs.spec.ts](../../../tests/ST/L5/browser/editor.directions-and-stairs.spec.ts) |
+| 実装 | `applyNameRangeCells / transformNameRange` | 名称範囲のセル集合と名称位置を編集する | [editor.ts](../../../src/features/labels/editor.ts) |
 | 実装 | `rangeAppearanceValues / drawNameRanges` | 名称範囲の表示設定を反映し描画する | [appearance.ts](../../../src/features/labels/appearance.ts) |
 | 実装 | `nameSettingsFields / pointPositionFields` | 名称、補足、フォントサイズと対象に応じた表示項目を組み立てる | [settings-fields.ts](../../../src/features/labels/settings-fields.ts) |
 | 実装 | `editDirection / promptDirectionSettings` | 行き先の設置と編集で名称と表示設定をまとめて受け取る | [editor.ts](../../../src/modes/region/editor.ts) |

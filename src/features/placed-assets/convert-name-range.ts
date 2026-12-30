@@ -1,6 +1,10 @@
+/**
+ * @file 名称範囲の形状と名前を使って施設を作成する。
+ * @see [設置物](../../../docs/specs/L5/editor.placements.md)
+ */
 import type { CellKey, Facility, MapDocument } from '../../models/map.ts';
 import { bounds, cell, key, point } from '../../utils/grid.ts';
-import { placementError } from '../brush/tracks.ts';
+import { placementError } from './facility-placement.ts';
 
 /**
  * 名称範囲の形状・文字・色を保って、出入り口のない未登場施設へ置き換える。

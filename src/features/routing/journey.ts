@@ -2,7 +2,7 @@
  * @file 駅での停車と地上の経由順を保ち、距離・時間・乗り換え回数で地域の行程を選ぶ。
  * @see [ルート探索](../../../docs/specs/L5/editor.route-search.md)
  */
-import type { WalkEdge } from '../map/route-path.ts';
+import type { WalkEdge } from '../map/region-route-search.ts';
 import { visibleRoadCandidates, type RoadGrid, type RoadCell } from '../map/road-visibility.ts';
 import { cell } from '../../utils/grid.ts';
 import { journeyBounds } from './journey-bounds.ts';
@@ -12,11 +12,11 @@ import {
   edgeLength,
   journeyClock,
   lengthOf,
-  walking,
   type LineRoute,
   type WalkNode,
   type Links,
 } from './network.ts';
+import { walking } from './travel-mode.ts';
 import type { JourneyOptions } from './rail-links.ts';
 
 // 優先する移動手段の探索上の重み。実際の行程には反映しない。

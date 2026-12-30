@@ -1,7 +1,11 @@
+/**
+ * @file 間取りの各階や壁・部屋・建具の型と床材を定義する。
+ * @see [地域・間取りの基本編集](../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
 import type { Light } from '../lights/model.ts';
 import type { PlanPillar } from './pillars.ts';
 import type { PlanObject } from '../placed-assets/objects.ts';
-import type { FixtureMaterialId } from './materials.ts';
+import type { FixtureMaterialId } from './fixture-materials.ts';
 import type { CellKey, Division, Edge, GridPoint, Facility, Paint, Track, NameRange } from '../../models/map.ts';
 
 export type FloorMaterial = 'wood' | 'tatami' | 'earth' | 'stone';

@@ -4,16 +4,16 @@
  * @see [戸・窓の配置と設定](../../../docs/specs/L5/editor.fixtures.md)
  */
 import { refreshPlanEntrances } from '../../../src/features/floorplan/entrances.ts';
-import { connectWalls } from '../../../src/features/floorplan/connect.ts';
+import { connectWalls } from '../../../src/features/floorplan/wall-join.ts';
 import { crossesWall, parallelTooClose, translateWall } from '../../../src/features/floorplan/walls.ts';
-import { FIXTURE_MATERIALS } from '../../../src/features/floorplan/materials.ts';
-import { cutWall, eraseWallSegment } from '../../../src/features/floorplan/erase.ts';
+import { FIXTURE_MATERIALS } from '../../../src/features/floorplan/fixture-materials.ts';
+import { cutWall, eraseWallSegment } from '../../../src/features/floorplan/wall-erase.ts';
 import { lineInsideSite, strandsConstruction } from '../../../src/features/floorplan/site.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../../../src/features/map/document.ts';
 import { addPlanEdge, deletePlanLine, createFloorplan, makeFixture } from '../../../src/features/floorplan/document.ts';
-import { parseMapModel } from '../../../src/features/persistence/files.ts';
+import { parseMapModel } from '../../../src/features/persistence/map-reader.ts';
 import { key, point, position } from '../../../src/utils/grid.ts';
 import type { PlanWall } from '../../../src/features/floorplan/model.ts';
 

@@ -7,7 +7,7 @@ import { canvasPoint, selectFacility, selectCanvasAt, enterRegionFromWorld } fro
 import { test, expect, type Page } from '@playwright/test';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { createDocument, facilityCells } from '../../../../src/features/map/document.ts';
-import { parseMapModel } from '../../../../src/features/persistence/files.ts';
+import { parseMapModel } from '../../../../src/features/persistence/map-reader.ts';
 import { paletteJSON } from '../../../../src/features/palette/palette.ts';
 import { point } from '../../../../src/utils/grid.ts';
 

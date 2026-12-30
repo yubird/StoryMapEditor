@@ -31,6 +31,6 @@
 | 種別 | 処理名・ケース名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `beginShape`・`applyRegionShape` | 選択対象の下書きを開き、配置を検査して出入り口を更新する | [編集画面](../../../../../src/app/editor.ts) |
-| 実装 | `confirmShape`・`closeShape` | 確定できない下書きを保持し、終了時に図面へフォーカスを戻す | [形状変更](../../../../../src/features/brush/line-tool.ts) |
+| 実装 | `confirmShape`・`closeShape` | 確定できない下書きを保持し、終了時に図面へフォーカスを戻す | [形状変更](../../../../../src/features/brush/drawing-tool.ts) |
 | テスト | 5種類とも形状編集の確定後に現在の矩形だけを右下ガイドで拡縮できる | 施設を含む5種類でパレットの切り替え、下書きの消去と確定後の選択表示を確認する | [形状変更の画面試験](../../../../../tests/ST/L5/browser/editor.shape-brush.spec.ts) |
 | テスト | 形状パレットの直線・ペン曲線・塗りつぶしとEscapeは同じ下書きに作用する | 名称範囲を使い、共通パレットの入力途中と待機中の取消を確認する | [共通パレットの画面試験](../../../../../tests/ST/L5/browser/editor.shape-brush.spec.ts) |

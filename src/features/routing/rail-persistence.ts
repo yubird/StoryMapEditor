@@ -3,8 +3,7 @@
  * @see [保存と読み込み](../../../docs/specs/L1/io.package-file.md)
  */
 import type { MapDocument } from '../../models/map.ts';
-import type { TravelMode } from './network.ts';
-import { walking } from './network.ts';
+import { walking, type TravelMode } from './travel-mode.ts';
 import { RailDraft, type RailRoute, type RailStop } from './rail-draft.ts';
 import { RailNetwork, type RailSection } from './rail-path.ts';
 import { record } from './persistence.ts';

@@ -1,14 +1,12 @@
+/**
+ * @file 線路の作図と端点の編集を管理する。
+ * @see [地域・間取りの線路編集](../../../docs/specs/L5/editor.track-lines.md)
+ */
 import { CANVAS_METRICS } from '../canvas/metrics.ts';
 import type { Cell, GridPoint } from '../../models/map.ts';
 import type { TrackSurface, TrackSegment, TrackConnection } from './model.ts';
-import {
-  cleanTrackConnections,
-  hitTrack,
-  snapTrackEndpoint,
-  trackEndpoint,
-  trackPath,
-  trackSegmentError,
-} from './geometry.ts';
+import { hitTrack, snapTrackEndpoint, trackEndpoint, trackPath, trackSegmentError } from './geometry.ts';
+import { cleanTrackConnections } from './connection-edit.ts';
 import { drawTrackLines } from './render.ts';
 
 /** 地域と間取りが共有する線路の操作状態。文書の変更確定はホストへ返す。 */
