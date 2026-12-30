@@ -2,7 +2,7 @@
  * @file 地域の経由地点列から、区間ごとに優先できる登録ルートを求める。
  * @see [ルート探索](../../../docs/specs/L5/editor.route-search.md)
  */
-import type { CellKey } from '../../models/map.ts';
+import type { CellKey, Facility } from '../../models/map.ts';
 import { routeKey, type LineRoute } from './network.ts';
 import type { RailRoute } from './rail-draft.ts';
 import { walking, type TravelMode } from './travel-mode.ts';
@@ -215,18 +215,20 @@ export interface PreferredLeg {
  * 重複や途中で使えない路線を拒否し、各区間の終点番号で引けるようにする。
  * @param preferences 照会で指定した優先ルート
  * @param groups 登録ルートの候補
- * @param count 地点数
+ * @param points 指定順の地点
+ * @param stations エラーで駅名を示すための施設一覧
  * @returns 区間ごとの優先ルートIDと乗降前後の登録徒歩
  */
 export function preferenceIds(
   preferences: JourneyPreference[],
   groups: PreferenceGroup[],
-  count: number,
+  points: PreferencePoint[],
+  stations: Facility[],
 ): (PreferredLeg | undefined)[] {
   const ids: (PreferredLeg | undefined)[] = [];
   for (const preference of preferences) {
     const { fromStopIndex: from, toStopIndex: to } = preference;
-    if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from < 0 || to <= from || to >= count) {
+    if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from < 0 || to <= from || to >= points.length) {
       throw new Error('優先区間は出発点を0として地点番号を昇順で指定してください。');
     }
     let reverse: boolean | undefined;
@@ -244,7 +246,25 @@ export function preferenceIds(
       );
       if ('automatic' in preference) {
         if (!group) {
-          throw new Error('優先区間に利用できるルートがありません。');
+          const fromId = points[i - 1].stationId;
+          const toId = points[i].stationId;
+          let start = '地点' + (i - 1);
+          let end = '地点' + i;
+          for (const station of stations) {
+            if (station.id === fromId) {
+              start += '「' + station.name + '」';
+            }
+            if (station.id === toId) {
+              end += '「' + station.name + '」';
+            }
+          }
+          const hint =
+            fromId && toId
+              ? '両駅に停車する共通の路線がありません。乗り換え駅を経由地に追加するか、この区間の優先指定を外してください。'
+              : '駅同士か、徒歩以外の通常ルートで結べる頂点同士を指定するか、この区間の優先指定を外してください。';
+          throw new Error(
+            '優先区間に利用できるルートがありません。' + start + ' → ' + end + '（出発は地点0）。' + hint,
+          );
         }
         const candidates: PreferredLeg = { ids: new Set() };
         for (const choice of group.choices) {

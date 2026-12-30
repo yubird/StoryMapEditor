@@ -425,9 +425,10 @@ function journeySummary(walk: RegionWalk, surface: Surface) {
  * 採用した一行程を経由順で集計し、出発から各地点までの標準時間を最後に丸める。
  * @param walk 探索結果
  * @param surface 地域の移動設定
+ * @param stopStationIds 経由駅の指定順
  * @returns 区間別の距離、移動手段、累積距離と標準時間
  */
-function journeyLegs(walk: RegionWalk, surface: Surface) {
+function journeyLegs(walk: RegionWalk, surface: Surface, stopStationIds: (string | undefined)[]) {
   const clock = journeyClock(surface, routeMeters(1, surface));
   const routes = new Map<string, string>();
   const modes = new Map<string, string>([[walking.id, walking.name]]);
@@ -441,7 +442,12 @@ function journeyLegs(walk: RegionWalk, surface: Surface) {
   let index = 0;
   let total = 0;
   let minutes = 0;
-  for (const [fromStopIndex, end] of (walk.legEnds ?? []).entries()) {
+  for (const [fromStopIndex, reached] of (walk.legEnds ?? []).entries()) {
+    // 停車必須の探索では乗車地点で駅を経由済みにする。集計は駅前で区切り、
+    // 乗車の構内徒歩を次の区間に含める。列車で着いた駅は停車時点のまま。
+    const action = walk.edges[reached - 1]?.station;
+    const end =
+      action?.kind === 'board' && action.stationId === stopStationIds[fromStopIndex + 1] ? reached - 1 : reached;
     const before = total;
     const travelModes = new Set<string>();
     const routeIds = new Set<string>();
@@ -802,7 +808,7 @@ export function queryRegion(
       };
     }
     if (unique.size !== used.length) {
-      throw new Error('同じ位置を複数の地点に指定できません。');
+      throw new Error('同じ位置を複数の地点に指定できません。往復は往路と復路に分けて照会してください。');
     }
     if (stopStationIds.some(Boolean)) {
       const served = new Set<string>();
@@ -886,8 +892,8 @@ export function queryRegion(
       : {
           priority,
           ...journeySummary(walk, surface),
-          legs: journeyLegs(walk, surface),
-          ...(settings.preferredRoutes?.length && { preferredRoutes: settings.preferredRoutes }),
+          legs: journeyLegs(walk, surface, stopStationIds),
+          ...(settings.preferredRoutes !== undefined && { preferredRoutes: settings.preferredRoutes }),
         }),
     stops,
     distanceMeters,

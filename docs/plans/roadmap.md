@@ -84,3 +84,5 @@
 - [#30 地域のルート探索をさらに高速化し、経由地が多い場合のMCPタイムアウトを減らせるか検討する](https://github.com/yubird/StoryMapEditor/issues/30)
 - [#40 軌道ルート探索で乗降駅・利用路線・継続乗車を任意指定できるようにする案を検討する](https://github.com/yubird/StoryMapEditor/issues/40)
 - [#41 MCPの地域ルート探索結果に移動手段の優先補正条件を含める](https://github.com/yubird/StoryMapEditor/issues/41)
+- [#47 地域のルート探索で徒歩優先・徒歩限定を指定できるようにする案を検討する](https://github.com/yubird/StoryMapEditor/issues/47)
+- [#48 MCPで道路の実通行経路・方向転換点・区間距離を任意取得できるようにする案を検討する](https://github.com/yubird/StoryMapEditor/issues/48)

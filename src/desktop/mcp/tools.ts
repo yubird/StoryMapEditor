@@ -91,7 +91,7 @@ const stop: Field = {
       minimum: 0,
       description: 'get_place で canUseAsWaypoint=true の頂点の index（0始まり）。',
     },
-    stationId: string,
+    stationId: { ...string, description: '経由駅専用。駅前の発着や道路経由にはfacilityIdを使う。' },
     entrance: { type: 'integer', minimum: 1, maximum: 4 },
   },
   additionalProperties: false,
@@ -121,7 +121,7 @@ const regionSearch: Record<string, Field> = {
           type: 'boolean',
           const: true,
           description:
-            '画面の「優先する」と同じ。隣り合う各駅に停車する路線、または各頂点を結ぶ徒歩以外の通常ルートから距離や時間で選ぶ。乗降前後に登録徒歩ルートでつながる頂点も可。',
+            '画面の「優先する」と同じ。隣り合う指定駅の両方に停車する路線が必要。共通路線がなければ乗り換え駅をstopsに追加する。通常ルートは徒歩以外の区間を対象とし、乗降前後の登録徒歩を含められる。',
         },
         routeId: {
           ...string,
@@ -140,11 +140,13 @@ const stops: Field = { type: 'array', items: stop, minItems: 2, maxItems: 32 };
 const routeState =
   'diagramのみで画面の行程を読む。入力・再編集中は2点以上でも未確定（selecting）、探索中はsearching、警告時はwarning。stopsを指定すると画面を変えずに一括探索する。';
 const routeAdvice =
-  '駅前の発着・道路経由は{facilityId:駅ID}。chooseRoadではroadChoicesの各stopIndexを候補のpointに置換。同一入口に複数候補がある場合は座標を使う。' +
-  '駅名はfind_placesのkind=stationとqueryで検索し、得たidを経由地のstationIdに使う。路線を任せて軌道を優先する例はstops:[{"x":1,"y":2},{"stationId":"C駅のID"},{"stationId":"D駅のID"},{"stationId":"E駅のID"},{"x":3,"y":4}]、preferredRoutes:[{fromStopIndex:1,toStopIndex:3,automatic:true}]。各駅間で候補を選び、D駅での乗り換えも比較する。渡し船などは乗降地点の頂点か、そこに接続した徒歩ルートの道路側の頂点を2点指定して自動優先できる。' +
-  '特定路線を優先するときだけautomaticの代わりにrouteIdを指定。[]は優先なし。いずれも連続駅間や連続頂点間は徒歩も可。利用は保証されないので、乗車を描写する前にridesとlegsのrouteIdsを確認する。';
-const routeVertex =
-  '地域の通常ルートはget_placeのverticesでcanUseAsWaypoint=trueの端点・共有頂点を選び、{routeId,vertexIndex}だけの組で指定する。routeIdには通常ルートのid、vertexIndexには現在のindex（0始まり）を使う。編集後は再取得する。利用ルートは固定されないため、実際の経路はsectionsで確認する。';
+  '\n地点指定　stopsは出発・経由・到着の順に2〜32点。同じ位置の重複は不可。往復は往路と復路に分けて照会する。priorityはdistance（既定）かtime。' +
+  '基準セル座標{x,y}は0始まり。施設は{facilityId,entrance?}（入口は1始まり）。chooseRoadならroadChoicesの各stopIndexを候補のpointに置き換える。同一入口に複数候補がある場合も座標で選ぶ。' +
+  '\n駅　find_placesのkind=stationとqueryで駅名を検索。駅前の発着・道路経由は{facilityId:駅ID}。経由駅は{stationId:駅ID}。単独の経由駅は必ず停車する。' +
+  '\n通常ルート　get_placeのverticesからcanUseAsWaypoint=trueの端点・共有頂点を選び、{routeId,vertexIndex}で経由する。indexは0始まりで編集後は再取得する。発着は線の途中も可。' +
+  '\n優先条件　preferredRoutesを省略すると連続駅間は停車と軌道利用が必須（乗り換え可）。徒歩を挟むには道路を経由する。配列を渡すと連続駅間・連続頂点間は徒歩も可。[]は優先なしで成功応答にも残る。' +
+  '例として出発・C駅・D駅・E駅・到着の順ならpreferredRoutes:[{fromStopIndex:1,toStopIndex:3,automatic:true}]で各駅間の路線を選ぶ。隣り合う指定駅に共通の停車路線がなければ乗り換え駅を追加する。渡し船は乗降地点か、接続した徒歩ルートの道路側の頂点を2点指定できる。特定路線の優先はautomaticの代わりにrouteIdを指定する。' +
+  '\n結果　優先しても利用は保証されない。実際の乗車はrides、利用ルートはlegs[].routeIdsで確認する。legsは徒歩で駅に着くときは出入り口の外側、列車では停車時点で区切る。乗降・乗り換えの構内徒歩は次の区間に含む。';
 /**
  * 定義と読み取り専用属性をまとめる。
  * @param name 公開名
@@ -292,17 +294,18 @@ export const mcpTools = [
     'get_region_route',
     '開いている地域の行程。' +
       routeState +
-      '出発・経由・到着の順に2〜32地点。priorityはstops指定時にdistance（既定）またはtime。座標は0始まりの基準セル{x,y}、施設の出入り口は{facilityId,entrance?}（1始まり）。' +
-      routeVertex +
       routeAdvice +
-      'preferredRoutes省略時、経由地専用の{stationId}は乗車・降車・継続乗車のいずれかで停車を必須とする。{stationId}を続けて指定すると駅間は軌道のみ（同駅での乗り換え可）。軌道で結べなければunreachable。省略時に徒歩を挟むには駅の間に道路の経由地を指定する。停車必須で停車路線のない駅はunreachable、reason=no_stopping_rail_route、stopIndex（出発が0）を返す。単独の{stationId}は常に停車必須。駅の全路線はget_placeで駅IDとdetails=trueを指定。行程要約のrides[].routeIdまたは乗車区間のsections[].ride.idをget_placeのidに指定すると、利用路線の全駅を確認できる。通常ルートの経由地は端点・共有頂点。出発・到着は線の途中も指定可能。preferredRoutes省略時は駅・通常ルートの経由地からは対応する手段、道路・坑口・地下の経由地の前後は徒歩を優先。省略時の補正は移動分を20%で比較し、停車・乗り換えは全分を加算。経由指定時は最短・最速を保証しない。表示値は補正前。要約だけならlimit:1。全ページに地点間のlegs（距離、累積距離、出発からの標準分数cumulativeMinutes、移動手段）、全行程のrides（連続乗車ごとの路線・乗降駅）、railDistanceMeters、roadWalkingMeters、stationWalkingMeters、stopMinutes、transferMinutes、rideCount（乗車回数）、transferCount（同駅構内の乗り換え）、reboardCount（降車後に駅外を経由した再乗車）を返す。道路種別と重なる軌道IDもsectionsにある。地点・範囲の確認はinspect_region_layers。sectionsのkindはroad・portalAccess・tunnel・routeAccess・route・rail（乗車）・stationWalk（構内徒歩）。railとstationWalkはwaitMinutesに停車・乗り換えの加算分を返す。routeはrouteId、direction、実際のpath、distanceMeters、移動手段と速度比率、両端の頂点番号（途中はnull）。travelReferenceは設定した停車・乗り換え加算込み、運行待ちや滞在は除外。walkingReferenceは総距離の徒歩換算で徒歩経路の探索結果とは異なる。',
+      '要約を重視する場合はlimit:1。全ページにlegs（区間距離、累積距離、出発からの標準分数cumulativeMinutes、移動手段）、rides（連続乗車ごとの路線・乗降駅）、railDistanceMeters、roadWalkingMeters、stationWalkingMeters、stopMinutes、transferMinutes、rideCount（乗車回数）、transferCount（構内乗り換え）、reboardCount（駅外を経由した再乗車）を返す。' +
+      '\n路線確認　停車が必要な駅に停車路線がなければunreachable、reason=no_stopping_rail_route、stopIndex（出発は0）。get_placeで駅IDとdetails=trueを指定すると全路線、rides[].routeIdかsections[].ride.idをidに指定すると路線の全駅を確認できる。' +
+      '\n内訳　sectionsのkindはroad・portalAccess・tunnel・routeAccess・route・rail（乗車）・stationWalk（構内徒歩）。道路種別と重なる軌道ID、railとstationWalkのwaitMinutes、routeのrouteId・direction・path・distanceMeters・移動手段・速度比率・両端の頂点番号（途中はnull）を確認できる。地点・範囲はinspect_region_layersで照会する。' +
+      '\n比較　preferredRoutes省略時、駅・通常ルートの経由地からは対応する手段、道路・坑口・地下の経由地の前後は徒歩を優先し、移動分を20%で比較する。経由時の最短・最速は保証しない。表示値は補正前。travelReferenceは停車・乗り換え加算を全分含み、運行待ちと滞在は除外。walkingReferenceは総距離の徒歩換算で、全徒歩の探索結果とは異なる。',
     { diagram, stops, ...regionSearch, ...paging },
     ['diagram'],
   ),
   tool(
     'inspect_region_layers',
-    '地域の地形ブラシ・線路・設定ルート（routesのid・vertexIndices）と、坑口中心・内部経路の重なり（tunnelsのid・parts）を確認する。diagram と point（基準セル座標）または area（同座標の矩形）を指定。両方省略で表示中の経路、stops 指定で別案を行程順に照会。経路の探索条件・全行程の要約・区間はget_region_routeと共通。' +
-      routeVertex +
+    '地域の地形ブラシ・線路・設定ルート（routesのid・vertexIndices）と、坑口中心・内部経路の重なり（tunnelsのid・parts）を確認する。diagram と point（基準セル座標）または area（同座標の矩形）を指定。地点・範囲の代わりに行程も照会できる。探索条件・要約・区間はget_region_routeと共通。' +
+      routeState +
       routeAdvice,
     { diagram, point, area, stops, ...regionSearch, ...paging },
     ['diagram'],

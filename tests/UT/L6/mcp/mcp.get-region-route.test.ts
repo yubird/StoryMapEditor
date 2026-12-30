@@ -197,6 +197,8 @@ test('駅間の優先指定を省略した停車必須と空配列での再乗�
         return queryRegion({name,args:{stops,priority:'time',limit:1,preferredRoutes},surface,current},doc.paint);
       }
       const strict=read(),open=read([]);
+      assert.equal(Object.hasOwn(strict,'preferredRoutes'),false);
+      assert.deepEqual(open.preferredRoutes,[]);
       assert.equal(strict.rideCount,1);
       assert.equal(open.rideCount,2);
       assert.equal(open.transferCount,0);
@@ -212,7 +214,7 @@ test('駅間の優先指定を省略した停車必須と空配列での再乗�
       assert.equal(read([pref]).rideCount,1);
       assert.equal(read([automatic]).rideCount,1);
       assert.throws(/** 自動とIDが同一区間を指定した。@param なし @returns 行程 */()=>read([automatic,pref]),/重複/);
-      assert.throws(/** 駅から道路までを優先できない。@param なし @returns 行程 */()=>read([{...automatic,toStopIndex:3}]),/優先区間/);
+      assert.throws(/** 駅から道路までを優先できない。@param なし @returns 行程 */()=>read([{...automatic,toStopIndex:3}]),/優先区間.*地点2「東駅」 → 地点3.*頂点.*優先指定を外/);
       surface.cols=doc.cols;
       for(const bad of [[pref,pref],[{...pref,toStopIndex:3}],[{...pref,routeId:'unknown'}],[{...pref,fromStopIndex:2}],[{...pref,toStopIndex:4}]]){
         assert.throws(/** 不正な区間を拒否する。@param なし @returns 行程 */()=>read(bad),/区間/);
@@ -362,5 +364,42 @@ test('渡し船の前後にある徒歩ルートの端点をMCPから自動優�
       assert.ok(!used([]).includes(ship.id));
       assert.deepEqual(used([{...range,automatic:true}]),[left.id,ship.id,right.id]);
       assert.throws(/** 外側の頂点は航路上にない。@param なし @returns ルートID列 */()=>used([{...range,routeId:ship.id}]),/各頂点/);
+    }
+  });
+
+test('駅までの距離と累積時間は同じ経路なら優先条件やページに左右されない',
+  /** 徒歩到着と乗車・乗り換え・降車を同じ区切りで集計する。@param なし @returns なし */
+  ()=>{
+    const {doc,ids,branch,options}=fixture();
+    const surface={...doc,routes:doc.routes??[],modes:options.modes};
+    const current={stops:[],walk:null,active:false,busy:false,warning:''};
+    const stops=[{x:8.875,y:5.125},{stationId:ids[2]},{stationId:ids[1]},{stationId:branch.stops[2].stationId},north];
+    doc.paint['35,20']='road';
+    const automatic={fromStopIndex:1,toStopIndex:3,automatic:true as const};
+    for(const name of ['get_region_route','inspect_region_layers']){
+      /** 同じ経路の区切りを比べる。@param args 探索条件 @returns 照会結果 */
+      function read(args:RegionArgs){
+        return queryRegion({name,args:{stops,priority:'time',...args},surface,current},doc.paint);
+      }
+      const base=read({});
+      assert.equal(base.status,'ready');
+      const legs=base.legs as {distanceMeters:number;travelModes:string[];cumulativeMinutes:number}[];
+      assert.equal(legs[0].distanceMeters,2);
+      assert.deepEqual(legs[0].travelModes,['徒歩']);
+      assert.deepEqual(legs[1].travelModes,['徒歩','電車']);
+      assert.deepEqual(legs[3].travelModes,['徒歩']);
+      assert.equal(legs[3].cumulativeMinutes,(base.travelReference as {estimates:{minutes:number}[]}).estimates[1].minutes);
+      for(const preferredRoutes of [[],[automatic]]){
+        const actual=read({preferredRoutes});
+        assert.deepEqual(actual.sections,base.sections);
+        assert.deepEqual(actual.legs,legs);
+        assert.deepEqual(read({preferredRoutes,offset:1,limit:1}).legs,legs);
+      }
+      const missing=[stops[0],stops[1],stops[3],stops[4]];
+      assert.throws(/** 共通路線のない駅間を示す。@param なし @returns 照会結果 */
+        ()=>read({stops:missing,preferredRoutes:[{...automatic,toStopIndex:2}]}),/地点1「東駅」 → 地点2「北駅」.*乗り換え駅.*優先指定を外/);
+      assert.equal(read({stops:missing,preferredRoutes:[]}).status,'ready');
+      assert.throws(/** 往復を一括では指定できない。@param なし @returns 照会結果 */
+        ()=>read({stops:[east,north,east]}),/同じ位置.*往路と復路/);
     }
   });

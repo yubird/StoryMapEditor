@@ -82,7 +82,7 @@ export function findJourney(
         (node, i) => ({ at: coordinate(node), stationId: stations[i], routeId: stopRouteIds[i] }),
       );
       const groups = preferenceGroups(points, options.railRoutes, lines, options.modes);
-      selected = preferenceIds(options.preferredRoutes, groups, nodes.length);
+      selected = preferenceIds(options.preferredRoutes, groups, points, options.stations);
     }
     for (let i = 1; i < nodes.length; i++) {
       if ((stations[i - 1] && stations[i]) || (stopRouteIds[i - 1] && stopRouteIds[i])) {

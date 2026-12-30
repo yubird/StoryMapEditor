@@ -288,11 +288,19 @@ async function inspectEditor(): Promise<void> {
           const automatic={fromStopIndex:1,toStopIndex:3,automatic:true};
           const auto=(await call(name,{...onward,preferredRoutes:[automatic],limit:1})).structuredContent;
           expect(auto).toMatchObject({status:'ready',preferredRoutes:[automatic],transferCount:1,rides:transfer.rides});
-          // 出発点が東駅前なので、駅前を経由できる指定では構内徒歩を次の区間に含める。
+          // 東駅前が出発点なので、停車必須でも乗車の構内徒歩は次の区間に含める。
+          expect(transfer).not.toHaveProperty('preferredRoutes');
+          const neutral=(await call(name,{...onward,preferredRoutes:[]})).structuredContent;
+          expect(neutral.preferredRoutes).toEqual([]);
+          expect(neutral.sections).toEqual(transfer.sections);
+          expect(neutral.legs).toEqual(transfer.legs);
+          expect(auto.legs).toEqual(transfer.legs);
+          const missing={...onward,stops:[onward.stops[0],onward.stops[1],onward.stops[3],onward.stops[4]],
+            preferredRoutes:[{...automatic,toStopIndex:2}]};
+          expect(await call(name,missing)).toMatchObject({isError:true,content:[
+            {text:expect.stringMatching(/地点1「東駅」 → 地点2「北駅」.*乗り換え駅.*優先指定を外/)}]});
           expect(auto.legs[0]).toMatchObject({distanceMeters:0,travelModes:[]});
           expect(auto.legs[1]).toMatchObject({travelModes:['徒歩','電車'],routeIds:[transfer.rides[0].routeId]});
-          expect(auto.legs[1].cumulativeDistanceMeters).toBe(transfer.legs[1].cumulativeDistanceMeters);
-          expect(auto.legs.slice(2)).toEqual(transfer.legs.slice(2));
           expect(auto.distanceMeters).toBe(transfer.distanceMeters);
           expect(auto.legs).toEqual(weighted.legs);
           for(const bad of [{...automatic,routeId:branch.id},{...automatic,automatic:false}]){
@@ -316,7 +324,9 @@ async function inspectEditor(): Promise<void> {
         }
         await page.keyboard.press('Enter');
         await expect(page.locator('#selection-info')).toContainText('快速');
-        expect((await call('get_region_route',{diagram})).structuredContent).toEqual({...fast,source:'editor'});
+        // 画面からの探索は優先を選ばなかった場合も空配列を明示する。
+        expect(fast).not.toHaveProperty('preferredRoutes');
+        expect((await call('get_region_route',{diagram})).structuredContent).toEqual({...fast,source:'editor',preferredRoutes:[]});
         await page.getByRole('radio',{name:'時間優先'}).click();
         await expect(page.locator('#selection-info')).toContainText('快速');
         await page.getByRole('button',{name:'地点を再編集',exact:true}).click();
@@ -354,6 +364,9 @@ async function inspectEditor(): Promise<void> {
         });
         expect(tool.description).toContain('automatic:true');
         expect(tool.description).toContain('roadChoices');
+        expect(tool.description).toContain('往路と復路');
+        expect(tool.description).toContain('出入り口の外側');
+        expect(tool.description).toContain('乗り換え駅を追加');
       }
       expect(routeTool.description).toContain('find_places');
       expect(routeTool.description).toContain('selecting');
