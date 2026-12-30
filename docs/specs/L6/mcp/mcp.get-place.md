@@ -64,6 +64,7 @@
 
 - 全体の `distanceMeters` は折れ線の全長。`travelModeId`・`travelMode`・`speedPercent` は[移動手段と速度比率](mcp.get-world-route.md#設定ルートの区間と時間)。全行程の所要時間には最上位の `travelReference.estimates` の各速度の `minutes` を使う。
 - `vertices` は始点から順に、0始まりの `index`、`kind`（`start`・`control`・`end`）、基準セル座標 `point`、道路への接続 `roadConnected` を持つ。ワールドの地域や目印に接続する場合は `regionId` または `landmarkId` と、取得できれば `objectName` が付く。
+- 地域の `canUseAsWaypoint` は端点・共有頂点で真。このルートのIDと頂点のindexを [`get_region_route`](mcp.get-region-route.md) または [`inspect_region_layers`](mcp.inspect-region-layers.md) の `stops` で `{routeId,vertexIndex}` として使える。編集後は番号を再取得する。
 - 各頂点の `connections` は同じ位置に登録頂点を持つ別ルートの `routeId`・`vertexIndex`・`kind` の配列。`connectedRouteIds` は相手のIDを返す。制御点での分岐もたどれる。線同士が交差するだけでは接続にならない。
 - `segments` は隣り合う登録頂点間を順方向に並べた区間。`routeId`、`fromVertexIndex`・`toVertexIndex`、基準セル座標 `from`・`to`、`distanceMeters`、`travelModeId`・`travelModeName`・`speedPercent`、`travelReference` を持つ。手段と速度比率は同じルート内で共通。所要時間は全体と各区間を独立して分単位に切り上げるため、区間の分数を合算すると全体と一致しない場合がある。
 

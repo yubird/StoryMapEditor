@@ -9,7 +9,8 @@
 | `diagram` | object | 必須 | 対象図面の参照。workId と mode、およびモードに対応するID・階。 |
 | `point` | object | 任意 | 左上を基準とした非負の x・y。 |
 | `area` | object | 任意 | 左上 x・y と正の width・height。 |
-| `stops` | array | 任意 | 出発・経由・到着の順に2〜32地点。基準セル座標 `{x,y}` または `{facilityId,entrance?}`（入口番号1〜4）。経由地のみ `{stationId}` で停車駅を指定できる。 |
+| `stops` | array | 任意 | 出発・経由・到着の順に2〜32地点。基準セル座標 `{x,y}`、`{facilityId,entrance?}`（入口番号1〜4）、通常ルートの `{routeId,vertexIndex}` または経由地専用の `{stationId}`。 |
+| `preferredRoutes` | array | 任意 | `stops` と一緒に指定。省略・空配列・区間指定の違いは[地域の優先条件](mcp.get-region-route.md#優先条件と区間集計)を参照。 |
 | `priority` | string | 任意 | `stops` と一緒に指定する。`distance`（既定）または `time`。 |
 | `offset` | integer | 任意 | 0始まりの開始位置。既定0。 |
 | `limit` | integer | 任意 | 1ページの件数。既定30、1〜100。 |

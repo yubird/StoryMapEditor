@@ -4,6 +4,8 @@
 
 ## 対象から探す
 
+[Shiftでの初期配置](editor.floorplan-editing.md#閉塞範囲への設置)では候補を斜線と外周で示す。地域では地図の端までの空白を対象とし、[初期配置の処理](../../../src/features/placed-assets/initial-placement.ts)で直近の範囲の外周を再利用する。[画面試験](../../../tests/ST/L5/browser/editor.shape-brush.spec.ts)で地域の角までの配置とUndoを確認する。
+
 図面上の位置に置くものと、面を占めるものでは、配置や名称を移動できる範囲が異なる。右列は[描画順](../L4/ui.drawing-area.md)の参照番号。複数ある場合は記号・面と文字などに分かれる。
 
 | ツール | 基本仕様・固有の条件 | [ワールド](../L4/ui.drawing-area.md#ワールド) | [地域](../L4/ui.drawing-area.md#地域マップ) | [間取り](../L4/ui.drawing-area.md#間取り) |
