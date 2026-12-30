@@ -28,13 +28,10 @@ export function renderRegionInspector(host: RegionHost, info: HTMLElement, actio
     info.replaceChildren(route.description(doc));
     actions.append(route.priorityControl(doc, host.update));
     info.style.whiteSpace = 'pre-line';
-    if (route.walk || route.addingWaypoint) {
-      host.actionButton(
-        actions,
-        'route-waypoint',
-        route.waypointAction,
-        !route.addingWaypoint && route.waypointLimitReached,
-      );
+    if (route.walk) {
+      host.actionButton(actions, 'route-edit', '地点を再編集');
+    } else {
+      host.actionButton(actions, 'route-confirm', '確定', !route.canConfirm);
     }
     host.actionButton(actions, 'route-clear', 'ルート探索を解除');
     return;

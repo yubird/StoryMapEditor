@@ -292,11 +292,19 @@ async function inspectEditor(): Promise<void> {
         for(const at of [start,end]){
           await page.locator('#map-canvas').click({position:{x:32+at.x*32,y:32+at.y*32}});
         }
+        await page.keyboard.press('Enter');
         await expect(page.locator('#selection-info')).toContainText('快速');
         expect((await call('get_region_route',{diagram})).structuredContent).toEqual({...fast,source:'editor'});
         await page.getByRole('radio',{name:'時間優先'}).click();
-        await page.getByRole('button',{name:'経由地を追加',exact:true}).click();
+        await expect(page.locator('#selection-info')).toContainText('快速');
+        await page.getByRole('button',{name:'地点を再編集',exact:true}).click();
+        const editing=(await call('get_region_route',{diagram})).structuredContent;
+        expect(editing).toMatchObject({source:'editor',status:'selecting',stops:[{point:start},{point:end}]});
+        expect(editing.sections).toBeUndefined();
+        await page.locator('#map-canvas').click({position:{x:32+end.x*32,y:32+end.y*32},button:'right'});
         await page.locator('#map-canvas').click({position:{x:32+20.5*8,y:32+16.5*8}});
+        await page.locator('#map-canvas').click({position:{x:32+end.x*32,y:32+end.y*32}});
+        await page.keyboard.press('Enter');
         await expect(page.locator('#selection-info')).toContainText('普通列車');
         const displayed=(await call('get_region_route',{diagram})).structuredContent;
         expect(displayed).toMatchObject({source:'editor',priority:'time',sections:slow.sections,distanceMeters:slow.distanceMeters,travelReference:slow.travelReference});
@@ -311,6 +319,16 @@ async function inspectEditor(): Promise<void> {
       for(const field of ['rides','railDistanceMeters','stopMinutes','transferMinutes','transferCount','reason','stopIndex']){
         expect(routeTool.description).toContain(field);
       }
+      for(const name of ['get_region_route','inspect_region_layers']){
+        const tool=listing.find(/** 地域の行程を受け取るツールを特定する。@param item 公開定義 @returns 名前が一致するか */
+          (item:{name:string})=>item.name===name);
+        expect(tool.inputSchema.properties.stops.items.properties).toMatchObject({
+          routeId:{type:'string'},vertexIndex:{type:'integer',minimum:0}
+        });
+        expect(tool.description).toContain('canUseAsWaypoint');
+      }
+      expect(routeTool.description).toContain('find_places');
+      expect(routeTool.description).toContain('selecting');
       for(const name of ['get_region_route','get_place']){
         for(const field of ['rides[].routeId','sections[].ride.id']){
           expect(listing).toContainEqual(expect.objectContaining({name,description:expect.stringContaining(field)}));
@@ -411,6 +429,7 @@ async function inspectEditor(): Promise<void> {
       const lineDetail=(await call('get_place',{...worldQuery,id:worldLine.id})).structuredContent;
       expect(lineDetail).toMatchObject({kind:'route',distanceMeters:24000,travelMode:mode,speedPercent:200,
         vertices:[{index:0,kind:'start',regionId:TEST_REGION_ID},{index:1,kind:'control'},{index:2,kind:'end'}]});
+      expect(lineDetail.vertices[0]).not.toHaveProperty('canUseAsWaypoint');
       expect(lineDetail.vertices[0].objectName).toBe(doc.name);
       expect(lineDetail.vertices[2].objectName).toBe(landmark.name);
       expect(lineDetail.travelReference.estimates[1].minutes).toBe(72);
@@ -430,6 +449,8 @@ async function inspectEditor(): Promise<void> {
       expect((await call('get_world_route',{...worldQuery,stops:[{x:45,y:45},{x:8.5,y:2.5}]})).structuredContent.status).toBe('noRoute');
       await page.locator('.world-tools [data-world-tool=route]').click();
       await clickWorld(page,2,2);await clickWorld(page,14,2);
+      expect((await call('get_world_route',worldQuery)).structuredContent).toMatchObject({source:'editor',status:'selecting'});
+      await page.keyboard.press('Enter');
       await expect(page.locator('.world-info')).toContainText('約1時間10分');
       expect((await call('get_world_route',worldQuery)).structuredContent).toMatchObject({...worldTrip,source:'editor'});
       await page.locator('.world-tools [data-world-tool=select]').click();
@@ -827,6 +848,9 @@ async function inspectEditor(): Promise<void> {
       const routeDetail=(await call('get_place',{...routeQuery,id:regional.id})).structuredContent;
       expect(routeDetail).toMatchObject({distanceMeters:40,travelMode:mode,vertices:[
         {index:0,roadConnected:true},{index:1,roadConnected:false,connectedRouteIds:[branch.id]},{index:2,roadConnected:true}]});
+      expect(routeDetail.vertices).toMatchObject([{canUseAsWaypoint:true},{canUseAsWaypoint:true},{canUseAsWaypoint:true}]);
+      const branchDetail=(await call('get_place',{...routeQuery,id:branch.id})).structuredContent;
+      expect(branchDetail.vertices[1]).toMatchObject({kind:'control',roadConnected:true,canUseAsWaypoint:false});
       expect(routeDetail.vertices[1].connections).toContainEqual(expect.objectContaining({routeId:branch.id,vertexIndex:0,kind:'start'}));
       expect(routeDetail.segments[0]).toMatchObject({fromVertexIndex:0,toVertexIndex:1,distanceMeters:20,travelModeName:mode.name});
       expect(routeDetail.travelReference.estimates[1].minutes).toBe(1);
@@ -866,14 +890,27 @@ async function inspectEditor(): Promise<void> {
       const mixed=(await call('get_region_route',{...routeQuery,stops:mixedStops})).structuredContent;
       expect(mixed).toMatchObject({status:'ready',distanceMeters:56,roadWalkingMeters:16,routeDistanceMeters:40,rides:[],sections:[{kind:'road'},{kind:'route',routeId:regional.id,
         fromVertexIndex:0,toVertexIndex:2,distanceMeters:40},{kind:'road'}]});
+      const waypoint={routeId:routeDetail.id,vertexIndex:routeDetail.vertices[1].index};
+      const vertexStops=[mixedStops[0],waypoint,mixedStops[1]];
+      for(const name of ['get_region_route','inspect_region_layers']){
+        const trip=(await call(name,{...routeQuery,stops:vertexStops})).structuredContent;
+        expect(trip).toMatchObject({source:'requested',status:'ready',stops:[{point:mixedStops[0]},
+          {...waypoint,point:control},{point:mixedStops[1]}],sections:mixed.sections,distanceMeters:56});
+        const bad={...routeQuery,stops:[mixedStops[0],{routeId:branch.id,vertexIndex:1},mixedStops[1]]};
+        expect(await call(name,bad)).toMatchObject({isError:true,content:[{text:expect.stringContaining('canUseAsWaypoint')}]});
+        const invalid={...routeQuery,stops:[mixedStops[0],{...waypoint,vertexIndex:-1}]};
+        expect((await (await request('tools/call',{name,arguments:invalid})).json()).error.code).toBe(-32602);
+      }
       await page.getByRole('button',{name:'ルート探索',exact:true}).click();
       for (const stop of mixedStops) await clickMap(stop);
+      await page.keyboard.press('Enter');
       await expect(page.locator('#selection-info')).toContainText('行程 56m');
       expect((await call('get_region_route',routeQuery)).structuredContent).toMatchObject({...mixed,source:'editor'});
       await page.getByRole('button',{name:'選択',exact:true}).click();
       expect((await call('get_region_route',routeQuery)).structuredContent.status).toBe('inactive');
       await page.getByRole('button',{name:'ルート探索',exact:true}).click();
       for (const point of [start,end]) await page.locator('#map-canvas').click({position:await canvasPoint(page,point)});
+      await page.keyboard.press('Enter');
       await expect(page.locator('#selection-info')).toContainText('行程 60m');
       const displayed=(await call('get_region_route',routeQuery)).structuredContent;
       expect(displayed).toMatchObject({source:'editor',status:'ready',stops:[{point:start},{point:end}],distanceMeters:60,
@@ -928,6 +965,7 @@ async function inspectEditor(): Promise<void> {
       expect((await call('get_map_legend',{renderId:pathCrop.renderId,point:{x:13,y:38}})).structuredContent.entries).toContainEqual(expect.objectContaining({id:tunnel.id,parts:['path']}));
       await page.getByRole('button',{name:'ルート探索',exact:true}).click();
       await clickMap(a);await clickMap(b);
+      await page.keyboard.press('Enter');
       await expect(page.locator('#selection-info')).toContainText('行程 42m');
       const full=(await call('get_region_route',routeQuery)).structuredContent;
       expect(full.sections).toMatchObject([{kind:'road'},{kind:'portalAccess',distanceMeters:1},{kind:'tunnel',tunnelId:tunnel.id,direction:'forward',path:[portalA,bend,portalB],distanceMeters:40},{kind:'portalAccess',distanceMeters:1},{kind:'road'}]);
@@ -940,8 +978,12 @@ async function inspectEditor(): Promise<void> {
       await page.getByRole('button',{name:'ルート探索を解除',exact:true}).click();
       await page.getByRole('button',{name:'ルート探索',exact:true}).click();
       await clickMap(a);await clickMap(mid);
+      await page.keyboard.press('Enter');
       await expect(page.locator('#selection-info')).toContainText('行程 11m');
-      await page.getByRole('button',{name:'経由地を追加',exact:true}).click();await clickMap(bend);
+      await page.getByRole('button',{name:'地点を再編集',exact:true}).click();
+      await page.locator('#map-canvas').click({position:await canvasPoint(page,mid),button:'right'});
+      await clickMap(bend);await clickMap(mid);
+      await page.keyboard.press('Enter');
       await expect(page.locator('#selection-info')).toContainText('行程 31m');
       expect((await call('get_region_route',routeQuery)).structuredContent).toMatchObject({sections:partial.sections,stops:partial.stops,walkingReference:partial.walkingReference});
       await page.getByRole('button',{name:'ルート探索を解除',exact:true}).click();

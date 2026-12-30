@@ -21,7 +21,8 @@ async function nativeRasterWorkflow(): Promise<void> {
     await expect.poll(readBuildingMenu).toBe(false);
     expect(await application.evaluate(/** 間取り以外では切り替え不可。@param electron OSメニュー @returns 有効か */ ({Menu}) => Menu.getApplicationMenu()?.getMenuItemById('building-names')?.enabled)).toBe(false);
     await page.evaluate(installRasterCounter); await page.locator('#file').setInputFiles({name:'native-worker.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))}); await expect(page.locator('#status')).toContainText('読み込みました'); await enterRegionFromWorld(page); await expect.poll(mapImages).toBeGreaterThan(0);
-    await page.getByRole('button',{name:'ルート探索',exact:true}).click(); await page.locator('#map-canvas').click({position:{x:36,y:68}}); await page.locator('#map-canvas').click({position:{x:196,y:68}}); await expect(page.locator('#selection-info')).toContainText('行程 40m'); await page.getByRole('button',{name:'ルート探索を解除',exact:true}).click();
+    await page.getByRole('button',{name:'ルート探索',exact:true}).click(); await page.locator('#map-canvas').click({position:{x:36,y:68}}); await page.locator('#map-canvas').click({position:{x:196,y:68}}); await page.keyboard.press('Enter');
+    await expect(page.locator('#selection-info')).toContainText('行程 40m'); await page.getByRole('button',{name:'ルート探索を解除',exact:true}).click();
     await selectFacility(page, facility, doc.division); await enterFloorplan(page); await expect.poll(runImages).toBeGreaterThan(0);
     /** 地域画像の完成を読む。@param なし @returns 完成数 */
     async function mapImages():Promise<number>{return page.evaluate(nativeRasterCount);}

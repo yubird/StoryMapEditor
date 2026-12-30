@@ -6,7 +6,10 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {branchedRailJourney,parallelRailJourney} from '../../../helpers/rail-journey.ts';
 import {queryRegion} from '../../../../src/features/mcp/region-query.ts';
-import type {RegionArgs} from '../../../../src/features/mcp/region.ts';
+import {createDocument} from '../../../../src/features/map/document.ts';
+import {walking} from '../../../../src/features/routing/travel-mode.ts';
+import {routeDetails} from '../../../../src/features/mcp/routes.ts';
+import type {RegionArgs,Stop} from '../../../../src/features/mcp/region.ts';
 
 const west={x:2.625,y:5.125},east={x:8.625,y:5.125},north={x:5.625,y:2.125};
 
@@ -105,5 +108,72 @@ test('駅を連続指定すると並行道路に降りず、軌道が切れて�
       // 中央駅の道路セル22から、東駅の出入り口に接する手前側のセル33まで（1分割セル2m）。
       assert.equal(walking.roadWalkingMeters,22);
       assert.equal((walking.rides as unknown[]).length,2);
+    }
+  });
+
+test('通常ルートの端点と共有頂点を指定し、同じ地点を結ぶ別ルートを利用できる',
+  /** 指定した頂点と実際に通った区間の所属を両方の照会で比較する。@param なし @returns なし */
+  ()=>{
+    const doc=createDocument(16,16);
+    const c={x:8.5,y:8.5},d={x:24.5,y:8.5};
+    const detour={id:'detour',travelModeId:'walk',speedPercent:100,points:[c,{x:16.5,y:20.5},d]};
+    const direct={...detour,id:'direct',points:[c,d]};
+    const through={...detour,id:'through',points:[{x:8.5,y:2.5},c,{x:8.5,y:15.5}]};
+    doc.routes=[detour,direct,through];
+    for(let x=2;x<=30;x++)if(x<=8||x>=24)doc.paint[`${x},8`]='road';
+    const surface={...doc,routes:doc.routes,modes:[walking]};
+    const current={stops:[],walk:null,active:false,busy:false,warning:''};
+    const a={x:2.5/4,y:8.5/4},b={x:30.5/4,y:8.5/4};
+    const first={routeId:detour.id,vertexIndex:0},last={routeId:detour.id,vertexIndex:2};
+    const shared={routeId:through.id,vertexIndex:1};
+    const vertices=routeDetails(through,doc,[walking]).vertices;
+    assert.equal(vertices[1].kind,'control');
+    assert.equal(vertices[1].canUseAsWaypoint,true);
+    for(const name of ['get_region_route','inspect_region_layers']){
+      /** 指定した順と距離を返す。@param stops 地点列 @returns 探索結果 */
+      function read(stops:Stop[]){
+        return queryRegion({name,args:{stops},surface,current},doc.paint);
+      }
+      const trip=read([a,first,last,b]);
+      assert.equal(trip.status,'ready');
+      assert.equal(trip.distanceMeters,56);
+      assert.deepEqual(trip.stops,[{point:a},{...first,point:vertices[1].point},{...last,point:{x:6.125,y:2.125}},{point:b}]);
+      const sections=trip.sections as {kind:string;routeId?:string}[];
+      assert.equal(sections[1].routeId,direct.id);
+      assert.deepEqual(read([a,shared,last,b]).sections,trip.sections);
+      assert.deepEqual(read([a,vertices[1].point,last,b]).sections,trip.sections);
+      assert.equal(read([last,shared]).distanceMeters,32);
+      assert.throws(/** 同じ頂点を別IDで指定する。@param なし @returns 探索結果 */()=>read([a,first,shared,b]),/同じ位置/);
+    }
+  });
+
+test('通常ルートの指定で単独の制御点・交差・不正なIDと番号を別の地点に読み替えない',
+  /** 道路と交差する制御点でも同じ制約を適用する。@param なし @returns なし */
+  ()=>{
+    const doc=createDocument(16,16);
+    const line={id:'main',travelModeId:'walk',speedPercent:100,points:[{x:2.5,y:8.5},{x:8.5,y:8.5},{x:14.5,y:8.5}]};
+    doc.paint['8,8']='road';
+    doc.routes=[line,{...line,id:'cross',points:[{x:8.5,y:2.5},{x:8.5,y:15.5}]}];
+    const surface={...doc,routes:doc.routes,modes:[walking]};
+    const current={stops:[],walk:null,active:false,busy:false,warning:''};
+    const vertices=routeDetails(line,doc,[walking]).vertices;
+    assert.equal(vertices[1].roadConnected,true);
+    assert.equal(vertices[1].canUseAsWaypoint,false);
+    assert.equal(vertices[0].canUseAsWaypoint,true);
+    assert.equal(vertices[2].canUseAsWaypoint,true);
+    const a={routeId:'main',vertexIndex:0},b={routeId:'main',vertexIndex:2};
+    for(const name of ['get_region_route','inspect_region_layers']){
+      /** 公開入力に混在・欠落がある場合を含めて検査する。@param stop 経由指定 @returns 行程 */
+      function read(stop:unknown){
+        return queryRegion({name,args:{stops:[a,stop as Stop,b]},surface,current},doc.paint);
+      }
+      assert.throws(/** 単独の制御点を指定する。@param なし @returns 行程 */()=>read({...a,vertexIndex:1}),/canUseAsWaypoint/);
+      assert.throws(/** 他の図面のIDを指定する。@param なし @returns 行程 */()=>read({...a,routeId:'unknown'}),/通常ルートが見つかりません/);
+      for(const vertexIndex of [-1,0.5,3,Number.MAX_SAFE_INTEGER+1]){
+        assert.throws(/** 不正な頂点番号を指定する。@param なし @returns 行程 */()=>read({...a,vertexIndex}),/vertexIndex/);
+      }
+      for(const bad of [{routeId:'main'},{vertexIndex:1},{...a,x:1,y:2},{...a,stationId:'s'},{...a,facilityId:'f'},{...a,entrance:1}]){
+        assert.throws(/** 不完全な組を指定する。@param なし @returns 行程 */()=>read(bad),/組だけ/);
+      }
     }
   });

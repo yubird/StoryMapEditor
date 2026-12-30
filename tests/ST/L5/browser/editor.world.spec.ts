@@ -629,6 +629,7 @@ test('1kmの交点にルートを接続し地域と目印の移動後も交点�
   await page.locator('.world-pen-actions').getByRole('button', { name: '確定', exact: true }).click();
   await tools.locator('[data-world-tool=route]').click();
   await clickWorld(page, 3.5, 3.5); await clickWorld(page, 11.5, 3.5);
+  await page.keyboard.press('Enter');
   await expect(page.locator('.world-selection')).toContainText('行程 8km');
   await expect(page.locator('.world-selection')).toContainText('標準：約2時間');
   await page.getByRole('button', { name: '計測', exact: true }).click();

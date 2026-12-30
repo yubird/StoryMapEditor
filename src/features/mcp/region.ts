@@ -14,6 +14,7 @@ import type { TrackSurface } from '../track/model.ts';
 
 export type Stop =
   | Cell
+  | { routeId: string; vertexIndex: number }
   | { stationId: string }
   | { facilityId: string; entrance?: number }
   | { regionId: string }

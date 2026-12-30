@@ -106,20 +106,10 @@ export function renderRegion(
   ctx.restore();
   if (s.tool === 'route') {
     s.route.feedback?.layout(ox, oy, step, s.doc.cols * s.scale, s.doc.rows * s.scale);
-  }
-  if (s.tool === 'route') {
-    drawRoute(
-      ctx,
-      s.route.walk?.roads ?? [],
-      s.route.stops,
-      step,
-      ox,
-      oy,
-      s.route.walk?.edges ?? [],
-      s.doc.tunnels ?? [],
-      s.route.book?.routes,
-      s.route.hovered,
-    );
+    if (s.route.hovered?.station) {
+      outlineShape(ctx, s.route.hovered.station, s.doc.division, step, ox, oy, '#128de7');
+    }
+    drawRoute(ctx, s.route, step, ox, oy, s.doc.tunnels ?? [], s.route.book?.routes);
   }
   if (s.selection?.kind === 'terrain') {
     ctx.fillStyle = '#538f6638';

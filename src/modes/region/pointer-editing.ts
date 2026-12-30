@@ -258,10 +258,9 @@ export class RegionPointerEditing {
       if (localX >= CANVAS_METRICS.rulerPx && localY >= CANVAS_METRICS.rulerPx && this.host.inside(p)) {
         this.host.route.click(
           this.host.doc,
-          key(p.x, p.y),
-          this.host.update,
           this.host.pointerPosition(event),
           Math.min(0.8, (6 * this.host.doc.division) / this.host.scale()),
+          this.host.update,
         );
       }
       return;

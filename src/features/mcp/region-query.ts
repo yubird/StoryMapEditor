@@ -5,7 +5,7 @@
  */
 import { tileLayer } from '../../models/tile-layer.ts';
 import { pathIntersectsArea } from './path-geometry.ts';
-import { routeSpeeds } from './routes.ts';
+import { routeSpeeds, routeWaypointKeys } from './routes.ts';
 import { outsideRoads } from '../routing/station-walk.ts';
 import { facilityCells } from '../placed-assets/facility-cells.ts';
 import type { Ride, StationAction } from '../routing/rail-links.ts';
@@ -89,23 +89,60 @@ function center(at: CellKey, n: number): Cell {
   return { x: (p.x + 0.5) / n, y: (p.y + 0.5) / n };
 }
 /**
- * 施設の入口・接続済みマーカー・図面座標を探索地点に直す。
+ * 施設の入口・通常ルートの頂点・接続済みマーカー・図面座標を探索地点に直す。
  * @param stop 入力
  * @param surface 図面
  * @param roads 道路集合
  * @param world ワールドか
  * @param waypoint 地域の経由地か
+ * @param markers 通常ルートの頂点指定に使える座標
  * @returns 探索候補
  */
-function candidates(stop: Stop, surface: Surface, roads: Set<CellKey>, world: boolean, waypoint: boolean) {
+function candidates(
+  stop: Stop,
+  surface: Surface,
+  roads: Set<CellKey>,
+  world: boolean,
+  waypoint: boolean,
+  markers?: ReadonlySet<CellKey>,
+) {
   const options: {
     at: CellKey;
     routeId?: string;
+    vertexIndex?: number;
     facilityId?: string;
     name?: string;
     entrance?: number;
     stationId?: string;
   }[] = [];
+  if ('routeId' in stop || 'vertexIndex' in stop) {
+    if (world || !('routeId' in stop) || !('vertexIndex' in stop) || Object.keys(stop).length !== 2) {
+      throw new Error('地域の通常ルートの頂点は routeId と vertexIndex の組だけで指定してください。');
+    }
+    const { routeId, vertexIndex } = stop;
+    const line = surface.routes.find(
+      /**
+       * 現在の図面の通常ルートだけを対象にする。
+       * @param route 登録ルート
+       * @returns 指定IDと一致するか
+       */
+      route => route.id === routeId,
+    );
+    if (!line) {
+      throw new Error('この地域に指定した通常ルートが見つかりません。');
+    }
+    if (!Number.isSafeInteger(vertexIndex) || vertexIndex < 0 || vertexIndex >= line.points.length) {
+      throw new Error('vertexIndex は現在の通常ルートにある0始まりの頂点番号で指定してください。');
+    }
+    const at = routeKey(line.points[vertexIndex]);
+    if (!markers?.has(at)) {
+      throw new Error(
+        '通常ルートの頂点指定には get_place で canUseAsWaypoint が true の端点か共有頂点を選んでください。',
+      );
+    }
+    options.push({ at, routeId, vertexIndex });
+    return options;
+  }
   if ('stationId' in stop) {
     if (world || Object.keys(stop).length !== 1) {
       throw new Error('駅IDは地域の経由地に単独で指定してください。');
@@ -616,7 +653,11 @@ export function queryRegion(
     const stopRouteIds: (string | undefined)[] = [];
     stops = [];
     const unique = new Set<string>();
+    let markers: Set<CellKey> | undefined;
     for (const stop of args.stops) {
+      if ('routeId' in stop) {
+        markers ??= routeWaypointKeys(surface.routes);
+      }
       if ('stationId' in stop && (!used.length || used.length === args.stops.length - 1)) {
         throw new Error('駅IDは経由地にだけ指定できます。');
       }
@@ -626,6 +667,7 @@ export function queryRegion(
         roads,
         world,
         !world && used.length > 0 && used.length < args.stops.length - 1,
+        markers,
       );
       if (!choices.length) {
         return {
@@ -644,7 +686,11 @@ export function queryRegion(
          * @param candidate 道路候補
          * @returns 地点
          */
-        ({ at, routeId, ...info }) => ({ ...info, point: center(at, n) }),
+        ({ at, routeId, ...info }) => ({
+          ...info,
+          ...(info.vertexIndex !== undefined ? { routeId } : {}),
+          point: center(at, n),
+        }),
       );
       if (choices.length > 1) {
         return {

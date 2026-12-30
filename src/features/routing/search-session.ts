@@ -41,7 +41,7 @@ export class RegionRoute extends RouteSession {
     group.addEventListener(
       'change',
       /**
-       * 地点が揃っていれば、実行中の検索も新しい条件でやり直す。
+       * 確定後は、実行中の検索も新しい条件でやり直す。
        * @param なし
        * @returns なし
        */
@@ -49,7 +49,7 @@ export class RegionRoute extends RouteSession {
         const value = group.value === 'time' ? 'time' : 'distance';
         if (this.priority !== value) {
           this.priority = value;
-          if (this.stops.length >= 2) {
+          if (!this.editing) {
             this.search(doc, changed);
           }
         }

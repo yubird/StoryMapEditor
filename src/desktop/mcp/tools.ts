@@ -83,6 +83,12 @@ const stop: Field = {
     x: coordinate,
     y: coordinate,
     facilityId: string,
+    routeId: { ...string, description: '通常ルートのID。vertexIndex と組にして他の地点項目とは併用しない。' },
+    vertexIndex: {
+      type: 'integer',
+      minimum: 0,
+      description: 'get_place で canUseAsWaypoint=true の頂点の index（0始まり）。',
+    },
     stationId: string,
     entrance: { type: 'integer', minimum: 1, maximum: 4 },
   },
@@ -102,6 +108,10 @@ const regionSearch: Record<string, Field> = {
   priority: { type: 'string', enum: ['distance', 'time'] },
 };
 const stops: Field = { type: 'array', items: stop, minItems: 2, maxItems: 32 };
+const routeState =
+  'diagramのみで画面の行程を読む。入力・再編集中は2点以上でも未確定（selecting）、探索中はsearching、警告時はwarning。stopsを指定すると画面を変えずに一括探索する。';
+const routeVertex =
+  '地域の通常ルートはget_placeのverticesでcanUseAsWaypoint=trueの端点・共有頂点を選び、{routeId,vertexIndex}だけの組で指定する。routeIdには通常ルートのid、vertexIndexには現在のindex（0始まり）を使う。編集後は再取得する。利用ルートは固定されないため、実際の経路はsectionsで確認する。';
 /**
  * 定義と読み取り専用属性をまとめる。
  * @param name 公開名
@@ -239,19 +249,26 @@ export const mcpTools = [
   ),
   tool(
     'get_world_route',
-    '表示中のワールドの最短距離の行程を取得。diagramのみで画面の行程を読む。stopsは出発・経由・到着順に2〜32件。各点はルート上の基準セル座標{x,y}、接続した{regionId}または{landmarkId}。sectionsに移動手段、速度比率、方向、通過した部分のpathと距離、travelReferenceに3段階の合計分数を返す。',
+    '表示中のワールドの最短距離の行程を取得。' +
+      routeState +
+      'stopsは出発・経由・到着順に2〜32件。各点はルート上の基準セル座標{x,y}、接続した{regionId}または{landmarkId}。sectionsに移動手段、速度比率、方向、通過した部分のpathと距離、travelReferenceに3段階の合計分数を返す。',
     { diagram, stops: worldStops, ...paging },
     ['diagram'],
   ),
   tool(
     'get_region_route',
-    '開いている地域の行程。priorityはdistance（既定）またはtime。diagram だけで画面の経路を読む。stops は出発・経由（最大30）・到着順、各点は0始まり基準セル座標 {x,y} または {facilityId,entrance?}（出入口番号は1始まり）。経由地の{stationId}は乗車・降車・継続乗車のいずれかで停車を必須とする。{stationId}を続けて指定すると駅間は軌道のみ（同駅での乗り換え可）。軌道で結べなければunreachable。徒歩を挟むには駅の間に道路の経由地を指定する。停車路線のない駅はunreachable、reason=no_stopping_rail_route、stopIndex（出発が0）を返す。駅の全路線はget_placeで駅IDとdetails=trueを指定。路線は自動選択。行程要約のrides[].routeIdまたは乗車区間のsections[].ride.idをget_placeのidに指定すると、利用路線の全駅を確認できる。通常ルートの経由地は端点・共有頂点で接続ルートを利用。出発・到着は線の途中も指定可能。駅・通常ルートの経由地からは対応する手段、道路・坑口・地下の経由地の前後は徒歩を優先。優先手段の距離または移動時間を20%で比較し、停車・乗り換えは全分を加算。経由指定時は最短・最速を保証しない。表示値は補正前。全ページに全行程のrides（連続乗車ごとの路線・乗降駅）、railDistanceMeters、roadWalkingMeters、stationWalkingMeters、stopMinutes、transferMinutes、transferCountを返す。sectionsのkindはroad・portalAccess・tunnel・routeAccess・route・rail（乗車）・stationWalk（構内徒歩）。railとstationWalkはwaitMinutesに停車・乗り換えの加算分を返す。routeはrouteId、direction、実際のpath、distanceMeters、移動手段と速度比率、両端の頂点番号（途中はnull）。travelReferenceは3段階の合計分数、walkingReferenceは全行程を歩く場合の参考値。',
+    '開いている地域の行程。' +
+      routeState +
+      '出発・経由・到着の順に2〜32地点。priorityはstops指定時にdistance（既定）またはtime。座標は0始まりの基準セル{x,y}、施設の出入り口は{facilityId,entrance?}（1始まり）。' +
+      routeVertex +
+      '駅名はfind_placesのkind=stationとqueryで検索し、得たidを経由順に使う。C駅、D駅を経由する例は[{"x":1,"y":2},{"stationId":"C駅のID"},{"stationId":"D駅のID"},{"x":3,"y":4}]。経由地専用の{stationId}は乗車・降車・継続乗車のいずれかで停車を必須とする。{stationId}を続けて指定すると駅間は軌道のみ（同駅での乗り換え可）。軌道で結べなければunreachable。徒歩を挟むには駅の間に道路の経由地を指定する。停車路線のない駅はunreachable、reason=no_stopping_rail_route、stopIndex（出発が0）を返す。駅の全路線はget_placeで駅IDとdetails=trueを指定。路線は自動選択。行程要約のrides[].routeIdまたは乗車区間のsections[].ride.idをget_placeのidに指定すると、利用路線の全駅を確認できる。通常ルートの経由地は端点・共有頂点で接続ルートを利用。出発・到着は線の途中も指定可能。駅・通常ルートの経由地からは対応する手段、道路・坑口・地下の経由地の前後は徒歩を優先。優先手段の距離または移動時間を20%で比較し、停車・乗り換えは全分を加算。経由指定時は最短・最速を保証しない。表示値は補正前。全ページに全行程のrides（連続乗車ごとの路線・乗降駅）、railDistanceMeters、roadWalkingMeters、stationWalkingMeters、stopMinutes、transferMinutes、transferCountを返す。sectionsのkindはroad・portalAccess・tunnel・routeAccess・route・rail（乗車）・stationWalk（構内徒歩）。railとstationWalkはwaitMinutesに停車・乗り換えの加算分を返す。routeはrouteId、direction、実際のpath、distanceMeters、移動手段と速度比率、両端の頂点番号（途中はnull）。travelReferenceは3段階の合計分数、walkingReferenceは全行程を歩く場合の参考値。',
     { diagram, stops, ...regionSearch, ...paging },
     ['diagram'],
   ),
   tool(
     'inspect_region_layers',
-    '地域の地形ブラシ・線路・設定ルート（routesのid・vertexIndices）と、坑口中心・内部経路の重なり（tunnelsのid・parts）を確認する。diagram と point（基準セル座標）または area（同座標の矩形）を指定。両方省略で表示中の経路、stops 指定で別案を行程順に照会。経路の探索条件・全行程の要約・区間はget_region_routeと共通。',
+    '地域の地形ブラシ・線路・設定ルート（routesのid・vertexIndices）と、坑口中心・内部経路の重なり（tunnelsのid・parts）を確認する。diagram と point（基準セル座標）または area（同座標の矩形）を指定。両方省略で表示中の経路、stops 指定で別案を行程順に照会。経路の探索条件・全行程の要約・区間はget_region_routeと共通。' +
+      routeVertex,
     { diagram, point, area, stops, ...regionSearch, ...paging },
     ['diagram'],
   ),
@@ -269,14 +286,14 @@ export const mcpTools = [
   ),
   tool(
     'find_places',
-    '指定図面の場所を名前・補足の部分一致、IDの完全一致、種類で検索。ワールド・地域の通常ルートはkind=route。地域の駅はstation、軌道ルートはrailRoute、トンネルはtunnel。駅や路線のIDはget_placeで照会。間取りのbuildingは施設全階の登録建物。戸・窓は適用時のプリセット名でも検索可能。省略で一覧。nextOffset で続き。' +
+    '指定図面の場所を名前・補足の部分一致、IDの完全一致、種類で検索。ワールド・地域の通常ルートはkind=route。地域ではidをget_placeに渡すと指定可能な頂点が分かる。駅名はkind=stationとqueryで検索し、idをget_region_routeの経由駅のstationIdに使う。軌道ルートはkind=railRoute、トンネルはtunnel。駅や路線のIDはget_placeで照会。間取りのbuildingは施設全階の登録建物。戸・窓は適用時のプリセット名でも検索可能。省略で一覧。nextOffset で続き。' +
       fixtureLookup,
     { diagram, query: string, kind: string, ...paging },
     ['diagram'],
   ),
   tool(
     'get_place',
-    '指定図面の対象IDで場所の所属・位置・面積を取得。地域の駅はdetails=trueでentrances（番号・位置・道路接続・通常ルートID）、stoppingRoutes（停車）・passingRoutes（通過）に路線ID・路線名・両端と前後の停車駅・移動手段・当駅の停車分を返す。路線のidは、駅の路線一覧、get_region_routeの要約（rides[].routeId）、乗車区間（sections[].ride.id）から取得できる。路線IDをidに指定するとrailRouteの全駅をstopsに走行順で返す。駅のstationIdもget_placeで照会できる。stopMinutesは通過時null、0分停車と始終着は0。通常ルートはverticesに0始まりのindex、kind、point、roadConnected、connectedRouteIdsと地域・目印の接続IDを返す。connectionsは共有先のrouteId・vertexIndex・kind。全体と隣接頂点間のsegmentsに距離と速度別所要時間travelReferenceを含む。各区間の所要時間は個別に分単位で切り上げるため、合計がルート全体と異なる場合がある。ルート全体の所要時間は区間を合算せず、最上位のtravelReferenceを使う。地域のトンネルは両坑口start・end、順序付きcontrols、portalSizeを返す。間取りの部屋・光源のverticalContextは、同じ平面位置で直上階の床が直下階の天井になる関係を示す。部屋は各階で状態別の分割セル数・外接範囲・代表点、光源は設置セルの全階の床材・壁の囲み・天井の根拠。建物は全階の登録部屋、部屋は所属建物（未所属はnull）と光源件数を含む。details を true にすると各光源の位置・設置設定、接する壁と建具の概要（ID・反映元プリセット名・開口寸法・素材名）を取得。' +
+    '指定図面の対象IDで場所の所属・位置・面積を取得。地域の駅はdetails=trueでentrances（番号・位置・道路接続・通常ルートID）、stoppingRoutes（停車）・passingRoutes（通過）に路線ID・路線名・両端と前後の停車駅・移動手段・当駅の停車分を返す。路線のidは、駅の路線一覧、get_region_routeの要約（rides[].routeId）、乗車区間（sections[].ride.id）から取得できる。路線IDをidに指定するとrailRouteの全駅をstopsに走行順で返す。駅のstationIdもget_placeで照会できる。stopMinutesは通過時null、0分停車と始終着は0。通常ルートはverticesに0始まりのindex、kind、point、roadConnected、connectedRouteIdsと地域・目印の接続IDを返す。地域ではcanUseAsWaypoint=trueの頂点をget_region_routeとinspect_region_layersのstopsに{routeId:このルートのid,vertexIndex:頂点のindex}で指定できる。connectionsは共有先のrouteId・vertexIndex・kind。全体と隣接頂点間のsegmentsに距離と速度別所要時間travelReferenceを含む。各区間の所要時間は個別に分単位で切り上げるため、合計がルート全体と異なる場合がある。ルート全体の所要時間は区間を合算せず、最上位のtravelReferenceを使う。地域のトンネルは両坑口start・end、順序付きcontrols、portalSizeを返す。間取りの部屋・光源のverticalContextは、同じ平面位置で直上階の床が直下階の天井になる関係を示す。部屋は各階で状態別の分割セル数・外接範囲・代表点、光源は設置セルの全階の床材・壁の囲み・天井の根拠。建物は全階の登録部屋、部屋は所属建物（未所属はnull）と光源件数を含む。details を true にすると各光源の位置・設置設定、接する壁と建具の概要（ID・反映元プリセット名・開口寸法・素材名）を取得。' +
       fixtureState +
       '各光源の equivalentLedWatts は同程度の明るさを持つLEDランプの消費電力（W）を表す目安。' +
       fixtureLookup,

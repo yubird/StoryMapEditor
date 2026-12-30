@@ -616,7 +616,7 @@ export class WorldEditor {
     event.preventDefault();
     if (!this.storage.saving && this.tool === 'route' && this.route.stops.length) {
       this.canvas.focus();
-      this.route.removeWaypoint(null, this.at(event), this.scale, this.update.bind(this));
+      this.route.removeStop(this.at(event), this.scale, this.update.bind(this));
       return;
     }
     if (
@@ -959,13 +959,7 @@ export class WorldEditor {
     const marker = pointRegion ?? flag;
     if (!panning && inside && this.tool === 'route') {
       const p = marker ? worldPoint(marker.position) : at;
-      this.route.click(
-        null,
-        key(Math.floor(p.x), Math.floor(p.y)),
-        this.update.bind(this),
-        p,
-        Math.min(0.8, 7 / this.scale),
-      );
+      this.route.click(null, p, Math.min(0.8, 7 / this.scale), this.update.bind(this));
       return;
     }
     const named = !panning && this.tool === 'select' && !marker ? this.markerNameAt(at) : undefined;
@@ -1163,17 +1157,22 @@ export class WorldEditor {
       this.stage.scrollTop = g.pan.top - event.clientY + g.pan.y;
       return;
     }
+    if (this.tool === 'route' && !this.inside(at) && this.route.hover()) {
+      this.requestRender();
+    }
     if (!g && this.inside(at)) {
+      const picking = this.lines.placing || this.tool === 'route';
       const region =
-        this.lines.placing && !excluded.has('region') ? hitRegionPoint(this.state.regions, at, this.scale) : undefined;
+        picking && !excluded.has('region') ? hitRegionPoint(this.state.regions, at, this.scale) : undefined;
       const landmark =
-        this.lines.placing && !excluded.has('landmark') && !region
-          ? hitLandmark(this.state.landmarks, at, this.scale)
-          : undefined;
+        picking && !excluded.has('landmark') && !region ? hitLandmark(this.state.landmarks, at, this.scale) : undefined;
       const marker = region ?? landmark;
       const point: RoutePoint = marker
         ? { ...worldPoint(marker.position), ...(region ? { regionId: marker.id } : { landmarkId: marker.id }) }
         : at;
+      if (this.tool === 'route' && this.route.hover(point, Math.min(0.8, 7 / this.scale))) {
+        this.requestRender();
+      }
       if (!excluded.has('set-route') && this.lines.move(point, this.scale)) {
         this.requestRender();
         return;
@@ -1539,6 +1538,7 @@ export class WorldEditor {
    * @returns なし
    */
   private clearPlacementGuide(): void {
+    this.route.hover();
     this.placementPointer = null;
     this.requestRender();
   }
@@ -2952,11 +2952,9 @@ export class WorldEditor {
     if (this.tool === 'route') {
       selectionInfo.style.whiteSpace = 'pre-line';
       selectionInfo.replaceChildren(this.route.description(doc));
-      if (this.route.walk || this.route.addingWaypoint) {
-        const via = themedButton(this.route.waypointAction, this.waypoint.bind(this));
-        via.disabled = !this.route.addingWaypoint && this.route.waypointLimitReached;
-        actions.append(via);
-      }
+      const action = themedButton(this.route.walk ? '地点を再編集' : '確定', this.routeAction.bind(this));
+      action.disabled = !this.route.walk && !this.route.canConfirm;
+      actions.append(action);
       actions.append(themedButton('ルート探索を解除', this.endRoute.bind(this)));
     } else {
       this.lines.inspector(
@@ -3722,14 +3720,17 @@ export class WorldEditor {
   }
 
   /**
-   * 経由地の連続入力を切り替える。
+   * 地点を確定するか、探索結果から入力に戻る。
    * @param なし
    * @returns なし
    */
-  private waypoint() {
-    this.route.toggleWaypoints();
-    this.update();
-    this.canvas.focus();
+  private routeAction(): void {
+    if (this.route.walk) {
+      this.route.edit(this.update.bind(this));
+    } else {
+      this.route.confirm(null, this.update.bind(this));
+    }
+    focusToolCanvas(this.canvas);
   }
   /**
    * 探索を終了する。
@@ -3762,9 +3763,7 @@ export class WorldEditor {
         this.state.drawing.cols * this.scale,
         this.state.drawing.rows * this.scale,
       );
-    }
-    if (this.tool === 'route') {
-      drawRoute(this.ctx, [], this.route.stops, this.scale, x, y, this.route.walk?.edges ?? [], []);
+      drawRoute(this.ctx, this.route, this.scale, x, y, []);
     }
   }
 
@@ -3932,6 +3931,11 @@ export class WorldEditor {
       }
       this.update();
       event.preventDefault();
+      return;
+    }
+    if (event.key === 'Enter' && event.target === this.canvas && this.tool === 'route') {
+      event.preventDefault();
+      this.route.confirm(null, this.update.bind(this));
       return;
     }
     if (event.key === 'Enter' && this.brush.editingShape && event.target === this.canvas) {

@@ -7,13 +7,13 @@ import { shapeAt } from '../canvas/shape-index.ts';
 import { tileLayer } from '../../models/tile-layer.ts';
 import type { RouteFeedback } from './feedback.ts';
 import { formatRouteDistance, formatRouteTime } from './format.ts';
-import { nearLine, nearRouteMarker, routeKey, travelMinutes, type RouteBook } from './network.ts';
+import { nearLine, nearRouteMarker, routeKey, travelMinutes, type LineRoute, type RouteBook } from './network.ts';
 import { levels, walking } from './travel-mode.ts';
-import { cell } from '../../utils/grid.ts';
+import { cell, key } from '../../utils/grid.ts';
 import { CANVAS_METRICS } from '../canvas/metrics.ts';
 import { regionWalkStop, type RegionWalk } from '../map/region-route-search.ts';
 import { routeMeters, walkingEstimates } from './walking.ts';
-import type { Cell, CellKey, MapDrawing, MapDocument } from '../../models/map.ts';
+import type { Cell, CellKey, Facility, MapDrawing, MapDocument } from '../../models/map.ts';
 /**
  * 通過順に手段を並べ、連続して同じ条件で移動する部分をまとめる。
  * @param walk 探索した行程
@@ -101,6 +101,15 @@ function travelModeList(walk: RegionWalk, book: RouteBook): HTMLOListElement {
   return list;
 }
 
+/** クリックで選んだ座標と所属を訂正時も一緒に扱う。 */
+interface RouteStop {
+  at: CellKey;
+  station?: Facility;
+  line?: LineRoute;
+  marker?: Cell;
+  endpointOnly?: boolean;
+}
+
 /** モード別の探索を支える一時表示・経由地・時間表示の共通基盤。 */
 export abstract class RouteSession {
   /**
@@ -114,43 +123,131 @@ export abstract class RouteSession {
   protected abstract createWorker(): Worker;
   book?: RouteBook;
   priority: JourneyOptions['priority'] = 'distance';
-  hovered?: Cell;
+  hovered?: RouteStop;
+  private points: RouteStop[] = [];
+  walk: RegionWalk | null = null;
+  feedback?: RouteFeedback;
   /**
-   * 出発点と到着点を除く経由地の上限を判定する。
+   * 画面と探索に渡す地点を入力順に並べる。
    * @param なし
-   * @returns 上限に達したか
+   * @returns 座標の一覧
    */
-  get waypointLimitReached(): boolean {
-    return this.stops.length >= 32;
+  get stops(): CellKey[] {
+    return this.points.map(
+      /**
+       * 探索座標を取り出す。
+       * @param stop 指定地点
+       * @returns 座標
+       */
+      stop => stop.at,
+    );
   }
   /**
-   * 経由地の追加時と到達不能後の再指定時を判定する。
+   * 停車指定を地点番号に対応させる。
    * @param なし
-   * @returns 経由地を選択中か
+   * @returns 各地点の駅ID
    */
-  get choosingWaypoint(): boolean {
-    return this.retryIndex === null ? this.addingWaypoint : this.retryIndex < this.stops.length - 1;
+  get stopStationIds(): (string | undefined)[] {
+    return this.points.map(
+      /**
+       * 停車指定を取り出す。
+       * @param stop 指定地点
+       * @returns 駅ID
+       */
+      stop => stop.station?.id,
+    );
   }
   /**
-   * 地域の通常ルートで経由地にできる頂点を強調する。
+   * 未確定の地点を編集できるか判定する。
+   * @param なし
+   * @returns 入力中か
+   */
+  get editing(): boolean {
+    return !this.busy && !this.walk;
+  }
+  /**
+   * 経由専用の駅の後には到着点を必要とする。
+   * @param なし
+   * @returns 探索を開始できるか
+   */
+  get canConfirm(): boolean {
+    return this.editing && this.points.length >= 2 && !this.points.at(-1)?.station;
+  }
+  /**
+   * 末尾が発着専用の線上にあるときは経由地への変更を防ぐ。
+   * @param なし
+   * @returns 次の点を指定できるか
+   */
+  private get canAppend(): boolean {
+    return this.editing && this.points.length < 32 && (this.points.length < 2 || !this.points.at(-1)?.endpointOnly);
+  }
+  /**
+   * 強調とクリックで同じ候補を採用する。通常ルートの途中と道路の重なりでは線の所属を保つ。
+   * @param doc 地域の図面。ワールドはnull
+   * @param point 図面座標
+   * @param tolerance 選択余白
+   * @returns 該当する地点
+   */
+  private candidate(doc: MapDocument | null, point: Cell, tolerance: number): RouteStop | undefined {
+    const lines = this.book?.routes ?? [];
+    const marker = doc && nearRouteMarker(lines, point, tolerance);
+    if (marker) {
+      return { at: routeKey(marker.at), line: marker.line, marker: marker.at };
+    }
+    const center = { x: Math.floor(point.x), y: Math.floor(point.y) };
+    const at = key(center.x, center.y);
+    if (doc && this.points.length) {
+      const station = shapeAt(doc.facilities, center, doc.division);
+      if (station?.kind === 'station') {
+        return { at, station };
+      }
+    }
+    const hit = nearLine(lines, point, tolerance);
+    if (hit) {
+      return { at: routeKey(hit.at), line: hit.line, endpointOnly: !!doc };
+    }
+    if (doc) {
+      const terrain = doc.paint[at];
+      const stop = regionWalkStop(doc.tunnels ?? [], point, at, terrain === 'road' || terrain === 'street', tolerance);
+      if (stop !== undefined) {
+        return { at: stop };
+      }
+    }
+    return undefined;
+  }
+  /**
+   * 同じ地点と同じ駅の再指定を防ぐ。
+   * @param candidate 追加候補
+   * @returns 追加できない理由
+   */
+  private issue(candidate: RouteStop): string {
+    if (candidate.station && this.points.length === 31) {
+      return '最後の地点に経由駅は指定できません。';
+    }
+    for (const stop of this.points) {
+      if (stop.at === candidate.at || (candidate.station && stop.station?.id === candidate.station.id)) {
+        return '別の位置を選んでください。';
+      }
+    }
+    return '';
+  }
+  /**
+   * 追加可能な候補だけを強調する。
    * @param point カーソル位置
    * @param tolerance 選択余白
+   * @param doc 地域の図面。ワールドはnull
    * @returns 描き直すか
    */
-  hover(point?: Cell, tolerance = 0.55): boolean {
+  hover(point?: Cell, tolerance = 0.55, doc: MapDocument | null = null): boolean {
     const previous = this.hovered;
-    this.hovered =
-      point && (this.stops.length < 2 || this.choosingWaypoint)
-        ? nearRouteMarker(this.book?.routes ?? [], point, tolerance)?.at
-        : undefined;
-    return this.hovered !== previous;
+    const candidate = point && this.canAppend ? this.candidate(doc, point, tolerance) : undefined;
+    this.hovered = candidate && !this.issue(candidate) ? candidate : undefined;
+    return (
+      this.hovered?.at !== previous?.at ||
+      this.hovered?.line !== previous?.line ||
+      this.hovered?.station !== previous?.station
+    );
   }
-  stopStationIds: (string | undefined)[] = [];
-  private lastEdit = 1;
-  private stopRouteIds: (string | undefined)[] = [];
-  walk: RegionWalk | null = null;
-  stops: CellKey[] = [];
-  feedback?: RouteFeedback;
   private searching = false;
   /**
    * 探索の実行状態を返す。
@@ -169,10 +266,8 @@ export abstract class RouteSession {
     this.searching = value;
     this.feedback?.setBusy(value);
   }
-  addingWaypoint = false;
   warning = '';
   private worker: Worker | null = null;
-  private retryIndex: number | null = null;
   /**
    * 探索を終了し、処理中の計算も取り消す。
    * @param なし
@@ -181,157 +276,102 @@ export abstract class RouteSession {
   clear(): void {
     this.worker?.terminate();
     this.worker = null;
-    this.stops = [];
-    this.stopRouteIds = [];
-    this.stopStationIds = [];
+    this.points = [];
     this.priority = 'distance';
     this.hovered = undefined;
-    this.lastEdit = 1;
     this.walk = null;
     this.busy = false;
     this.warning = '';
-    this.retryIndex = null;
-    this.addingWaypoint = false;
   }
   /**
-   * 追加中は探索結果を残して終了できるようにする。
-   * @param なし
-   * @returns 右ペインのボタン名
-   */
-  get waypointAction(): string {
-    return this.addingWaypoint ? '経由地の追加を終了' : '経由地を追加';
-  }
-  /**
-   * 経由地を連続して指定する状態を切り替える。
-   * @param なし
+   * 結果を外して同じ地点列を訂正できるようにする。
+   * @param changed 画面更新
    * @returns なし
    */
-  toggleWaypoints(): void {
-    if (this.addingWaypoint) {
-      this.addingWaypoint = false;
-      this.hovered = undefined;
-    } else if (this.walk && !this.waypointLimitReached) {
-      this.addingWaypoint = true;
-    }
+  edit(changed: () => void): void {
     if (this.walk) {
-      this.warning = '';
+      this.walk = null;
+      this.updateInput(changed);
     }
   }
   /**
-   * 番号に最も近い経由地を一つだけ外す。発着点も当たり判定に含め、隣の番号の誤削除を防ぐ。
-   * @param doc 地域の図面。ワールドではnull
+   * 追加できる場合だけ仮線の起点を末尾に移す。
+   * @param changed 画面更新
+   * @returns なし
+   */
+  private updateInput(changed: () => void): void {
+    this.warning = '';
+    this.hovered = undefined;
+    this.feedback?.begin(this.canAppend ? this.points.at(-1)?.at : undefined);
+    changed();
+  }
+  /**
+   * 最寄りの番号を外す。始点も判定に含め、隣の番号の誤削除を防ぐ。
    * @param point ポインタの図面座標
    * @param step 描画時のセル幅
-   * @param changed 画面の更新
+   * @param changed 画面更新
    * @returns なし
    */
-  removeWaypoint(doc: MapDocument | null, point: Cell, step: number, changed: () => void): void {
+  removeStop(point: Cell, step: number, changed: () => void): void {
+    if (!this.editing) {
+      return;
+    }
     let index = -1;
     let nearest = CANVAS_METRICS.route.radiusPx + CANVAS_METRICS.route.strokePx / 2;
-    for (const [i, at] of this.stops.entries()) {
-      const p = cell(at);
+    for (const [i, stop] of this.points.entries()) {
+      const p = cell(stop.at);
       const distance = Math.hypot(point.x - p.x - 0.5, point.y - p.y - 0.5) * step;
       if (distance <= nearest) {
         index = i;
         nearest = distance;
       }
     }
-    if (index <= 0 || index >= this.stops.length - 1) {
-      return;
+    if (index > 0) {
+      this.points.splice(index, 1);
+      this.updateInput(changed);
     }
-    this.stops.splice(index, 1);
-    this.stopRouteIds.splice(index, 1);
-    this.stopStationIds.splice(index, 1);
-    if (this.lastEdit > index) {
-      this.lastEdit--;
-    } else if (this.lastEdit === index) {
-      this.lastEdit = this.stops.length - 1;
-    }
-    this.search(doc, changed);
   }
   /**
-   * 出発点・到着点・経由地を追加する。
-   * @param doc 地域の道路とトンネル。ワールドならnull
-   * @param at 選択セル
+   * 入力順に地点を追加する。探索は確定まで開始しない。
+   * @param doc 地域の図面。ワールドはnull
+   * @param point クリック位置
+   * @param tolerance 選択余白
    * @param changed 画面更新
-   * @param pointer 実際のクリック位置
-   * @param tolerance 坑口・内部経路の選択余白
    * @returns なし
    */
-  click(doc: MapDocument | null, at: CellKey, changed: () => void, pointer?: Cell, tolerance = 0.55): void {
-    if (this.busy && !this.addingWaypoint) {
+  click(doc: MapDocument | null, point: Cell, tolerance: number, changed: () => void): void {
+    if (!this.editing) {
       return;
     }
-    if (this.stops.length >= 2 && this.retryIndex === null && !this.addingWaypoint) {
-      return;
-    }
-    const terrain = doc?.paint[at];
-    const road = terrain === 'road' || terrain === 'street';
-    const center = cell(at);
-    const point = pointer ?? { x: center.x + 0.5, y: center.y + 0.5 };
-    this.hovered = undefined;
-    const lines = this.book?.routes ?? [];
-    const waypoint = doc && this.choosingWaypoint;
-    const marker = doc ? nearRouteMarker(lines, point, tolerance) : undefined;
-    const via = waypoint && !marker ? shapeAt(doc.facilities, center, doc.division) : undefined;
-    const stationId = via?.kind === 'station' ? via.id : undefined;
-    const hit = marker ?? (waypoint ? undefined : nearLine(lines, point, tolerance));
-    const stop = stationId
-      ? at
-      : hit
-        ? routeKey(hit.at)
-        : doc
-          ? regionWalkStop(doc.tunnels ?? [], point, at, road, tolerance)
-          : undefined;
-    if (stop === undefined) {
-      if (this.book?.routes.length || doc?.railRoutes?.length) {
+    if (!this.canAppend) {
+      this.warning = this.points.length >= 32 ? '経由地は最大30か所です。' : 'ルートの途中は経由地にできません。';
+    } else {
+      const candidate = this.candidate(doc, point, tolerance);
+      if (candidate) {
+        this.warning = this.issue(candidate);
+        if (!this.warning) {
+          this.points.push(candidate);
+          this.updateInput(changed);
+          return;
+        }
+      } else if (this.book?.routes.length || doc?.railRoutes?.length) {
         this.warning = '選択位置に経路がありません。';
       } else {
         this.warning = doc ? '選択位置に道路またはトンネルがありません。' : '設定済みのルートがありません。';
       }
-      changed();
-      return;
     }
-    at = stop;
-    if (!this.stops.length) {
-      this.stops = [at];
-      this.feedback?.begin(at);
-      this.stopRouteIds = [hit?.line.id];
-      this.stopStationIds = [undefined];
-      this.warning = '';
-      changed();
-      return;
+    changed();
+  }
+  /**
+   * 有効な入力を一括探索する。
+   * @param doc 地域の図面。ワールドはnull
+   * @param changed 画面更新
+   * @returns なし
+   */
+  confirm(doc: MapDocument | null, changed: () => void): void {
+    if (this.canConfirm) {
+      this.search(doc, changed);
     }
-    if (stationId ? this.stopStationIds.includes(stationId) : this.stops.includes(at)) {
-      this.warning = '別の位置を選んでください。';
-      changed();
-      return;
-    }
-    let editedIndex: number;
-    if (this.stops.length === 1) {
-      this.stops.push(at);
-      editedIndex = 1;
-    } else if (this.retryIndex !== null) {
-      editedIndex = this.retryIndex;
-      this.stops[editedIndex] = at;
-    } else {
-      if (this.waypointLimitReached) {
-        this.warning = '経由地は最大30か所です。';
-        changed();
-        return;
-      }
-      editedIndex = this.stops.length - 1;
-      this.stops.splice(editedIndex, 0, at);
-    }
-    if (this.retryIndex === null) {
-      this.stopRouteIds.splice(editedIndex, 0, hit?.line.id);
-      this.stopStationIds.splice(editedIndex, 0, stationId);
-    } else {
-      this.stopRouteIds[editedIndex] = hit?.line.id;
-      this.stopStationIds[editedIndex] = stationId;
-    }
-    this.lastEdit = editedIndex;
-    this.search(doc, changed);
   }
   /**
    * 地点とその所属を維持し、古い探索を破棄して現在の条件を適用する。
@@ -346,7 +386,6 @@ export abstract class RouteSession {
       this.worker?.terminate();
       this.worker = null;
     }
-    this.retryIndex = null;
     this.warning = '';
     this.busy = true;
     this.walk = null;
@@ -417,7 +456,14 @@ export abstract class RouteSession {
           options,
           roads,
           lines: this.book?.routes ?? [],
-          stopRouteIds: this.stopRouteIds,
+          stopRouteIds: this.points.map(
+            /**
+             * 交差でも選んだ線の所属を保持する。
+             * @param stop 指定地点
+             * @returns 通常ルートID
+             */
+            stop => stop.line?.id,
+          ),
           stops: this.stops,
           tunnels: doc?.tunnels ?? [],
         },
@@ -428,7 +474,7 @@ export abstract class RouteSession {
     }
 
     /**
-     * 取消済みの応答を除き、表示と再試行位置を確定する。
+     * 取消済みの応答を除き、結果または訂正待ちの状態を反映する。
      * @param walk 探索結果
      * @param warning 警告文
      * @param failedWorker Workerを再利用できない異常か
@@ -448,10 +494,9 @@ export abstract class RouteSession {
       }
       session.busy = false;
       session.walk = walk;
-      if (walk && session.waypointLimitReached) {
-        session.addingWaypoint = false;
+      if (!walk && session.canAppend) {
+        session.feedback?.begin(session.points.at(-1)?.at);
       }
-      session.retryIndex = walk ? null : session.lastEdit;
       session.warning = warning;
       refresh();
     }
@@ -488,14 +533,20 @@ export abstract class RouteSession {
    */
   description(doc: Pick<MapDrawing, 'cellMeters' | 'division'>): DocumentFragment {
     const result = document.createDocumentFragment();
-    const lines = [
-      'ルート探索',
-      !this.stops.length
-        ? '出発点を選択中'
-        : this.stops.length === 1
-          ? '到着点を選択中'
-          : `出発 → 経由地${this.stops.length - 2}か所 → 到着`,
-    ];
+    const total = this.points.length;
+    const lines = ['ルート探索'];
+    if (!total) {
+      lines.push('出発点を選択中');
+    } else if (this.editing) {
+      lines.push(`地点を選択中（${total}/32）`);
+      if (this.points.at(-1)?.station) {
+        lines.push('経由駅・到着点待ち');
+      } else if (total > 1 && this.points.at(-1)?.endpointOnly) {
+        lines.push('末尾は到着点専用');
+      }
+    } else {
+      lines.push(`出発 → 経由地${total - 2}か所 → 到着`);
+    }
     if (this.busy) {
       lines.push('探索中…');
     }
@@ -524,7 +575,6 @@ export abstract class RouteSession {
           lines.push(`${name}：${formatRouteTime(minutes)}（${speedKmh}km/h）`);
         }
       }
-      lines.push(this.addingWaypoint ? '経由地を選択中' : '経由地は最大30か所');
     }
     if (this.warning) {
       lines.push(`⚠ ${this.warning}`);

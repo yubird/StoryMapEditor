@@ -5790,9 +5790,12 @@ export class Editor {
         return;
       }
       const action = button.dataset.action;
-      if (action === 'route-waypoint') {
-        this.route.toggleWaypoints();
-        this.update();
+      if (action === 'route-confirm' || action === 'route-edit') {
+        if (action === 'route-confirm') {
+          this.route.confirm(this.doc, this.update.bind(this));
+        } else {
+          this.route.edit(this.update.bind(this));
+        }
         focusToolCanvas(this.canvas);
         return;
       }
@@ -6226,6 +6229,11 @@ export class Editor {
         if (event.key === 'Delete' || event.key === 'Backspace') {
           event.preventDefault();
         }
+        return;
+      }
+      if (event.key === 'Enter' && event.target === this.canvas && this.tool === 'route' && !this.floorplan.plan()) {
+        event.preventDefault();
+        this.route.confirm(this.doc, this.update.bind(this));
         return;
       }
       if (event.key === 'Enter' && (event.target as Element).closest('button, wa-button')) {
@@ -6724,7 +6732,11 @@ export class Editor {
     if (!this.floorplan.plan() && this.tool === 'route') {
       const point = this.pointerPosition(event);
       if (
-        this.route.hover(this.inside(point) ? point : undefined, Math.min(0.8, (6 * this.doc.division) / this.scale()))
+        this.route.hover(
+          this.inside(point) ? point : undefined,
+          Math.min(0.8, (6 * this.doc.division) / this.scale()),
+          this.doc,
+        )
       ) {
         this.requestRender();
       }
@@ -6912,12 +6924,7 @@ export class Editor {
       event.preventDefault();
       element('#context').hidden = true;
       focusToolCanvas(this.canvas);
-      this.route.removeWaypoint(
-        this.doc,
-        this.pointerPosition(event),
-        this.scale() / this.doc.division,
-        this.update.bind(this),
-      );
+      this.route.removeStop(this.pointerPosition(event), this.scale() / this.doc.division, this.update.bind(this));
       return;
     }
     if (this.railEditor.editing) {
