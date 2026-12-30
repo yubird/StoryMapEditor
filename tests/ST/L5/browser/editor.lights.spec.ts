@@ -11,9 +11,9 @@ import { WorkPackage } from '../../../../src/features/persistence/work-package.t
 import { parseMapModel } from '../../../../src/features/persistence/map-reader.ts';
 import { commentFixture } from '../../../helpers/comment-fixture.ts';
 import { decodeFixture, TEST_REGION_ID } from '../../../helpers/package-codec.ts';
-import { load, downloadWork } from '../../../helpers/editor-workspace.ts';
+import { chooseErase, load, downloadWork } from '../../../helpers/editor-workspace.ts';
 import { canvasPoint, selectFacility, switchFloor, enterFloorplan } from '../../../helpers/canvas.ts';
-import { clickCell as planClick, drag, chooseErase } from '../../../helpers/floorplan-editor.ts';
+import { clickCell as planClick, drag } from '../../../helpers/floorplan-editor.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { startMap, clickCell, saved } from '../../../helpers/region-editor.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';

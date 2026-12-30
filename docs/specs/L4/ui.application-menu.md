@@ -210,7 +210,7 @@ macOSパッケージに含めるElectronの言語データは日本語と英語�
 | 実装 | `isPresetSpeed` / `adjacentSpeed` / `speedLimit` / `adjustSpeeds` | 速度帯の刻みと段階別の上下限を判定し、順序が崩れるときに隣の値を調整する | [travel-mode.ts](../../../src/features/routing/travel-mode.ts) |
 | テスト | 戸・窓・光源・移動手段は標準込み各40件で追加だけを止め、削除確定後に再開する | 追加制限が解除されるタイミングを確認する | [ui.application-menu.spec.ts](../../../tests/ST/L4/browser/ui.application-menu.spec.ts) |
 | テスト | 移動手段の三段階の連動と速度幅の個別調整 | 速度順を守れる範囲で他の入力値を維持することを確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
-| テスト | 移動手段の速度は同値・逆転時だけ連動し、下限でも順序を保つ | 最小値付近の連動と独立した調整を確認する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
+| テスト | 移動手段の速度は同値・逆転時だけ連動し、下限でも順序を保つ | 最小値付近の連動と独立した調整を確認する | [model.route-search.speed.test.ts](../../../tests/UT/L3/model.route-search.speed.test.ts) |
 | 実装 | `WorldRegionValidation` | 未表示の地域を含めてルートと移動手段の対応を保持する | [region-validation.ts](../../../src/modes/world/region-validation.ts) |
-| テスト | 通常速度の各境界は増減で往復でき、上限でも3段階を保つ | 境界での増減、刻み外の値、上限と比率適用後の速度を検証する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
+| テスト | 通常速度の各境界は増減で往復でき、上限でも3段階を保つ | 境界での増減、刻み外の値、上限と比率適用後の速度を検証する | [model.route-search.speed.test.ts](../../../tests/UT/L3/model.route-search.speed.test.ts) |
 | テスト | 移動時間を伴わない馬車を保存し、再読込後に速度と比率を復元する | 速度欄の無効化、0分表示、再読込後の速度3値と比率の復元を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |

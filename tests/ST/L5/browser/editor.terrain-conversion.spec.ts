@@ -8,13 +8,11 @@ import { enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts
 import { selectFacility } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
-import { saved } from '../../../helpers/region-editor.ts';
+import { clickCell as click, saved } from '../../../helpers/region-editor.ts';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
 import { point } from '../../../../src/utils/grid.ts';
 import { VIEW_MARGIN } from '../../../../src/features/canvas/viewport.ts';
-/** 指定セルをクリックする。@param page 画面 @param x 横 @param y 縦 @returns 完了 */
-async function click(page:Page,x:number,y:number):Promise<void>{await page.locator('#map-canvas').click({position:{x:32+(x+.5)*8,y:32+(y+.5)*8}});}
 /** 六種類の地形・同種連結・変換設定・取消・Undoと両モードを確認する。@param fixture 画面 @returns 完了 */
 async function conversion({page}:{page:Page}):Promise<void>{
  for(const mode of ['water','earth','gravel','grass','forest','stone','plan'] as const){

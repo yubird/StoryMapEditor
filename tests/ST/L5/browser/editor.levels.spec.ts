@@ -2,13 +2,13 @@
  * @file 地下階の開放・撤去と階段や梯子の移動、各階の復元を確認する。
  * @see [階段・梯子の配置](../../../../docs/specs/L5/editor.connections.md)
  */
-import { saved, readSavedModel, downloadWork, openSavedWork, openFixture } from '../../../helpers/editor-workspace.ts';
+import { saved, readSavedModel, downloadWork, openSavedWork, chooseErase as erase } from '../../../helpers/editor-workspace.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
-import { setSwitch } from '../../../helpers/switch.ts';
+import { openLevelPlan as open, clickLevelCell as clickCell, dragLevelCell as drag } from '../../../helpers/floorplan-editor.ts';
 import { sortFixtureMasks } from '../../../helpers/package-codec.ts';
 import { parseMapModel } from '../../../../src/features/persistence/map-reader.ts';
-import { switchFloor, canvasPoint, enterFirstFloorplanAtOrigin } from '../../../helpers/canvas.ts';
+import { switchFloor, enterFirstFloorplanAtOrigin } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { createDocument, addFacility } from '../../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
@@ -34,18 +34,6 @@ function documentWithPlan(built = true): MapDocument {
   for(const x of [5,7])plan.walls.push({id:`attachment-${x}`,kind:'wall',start:point(x*4,4,4),end:point(x*4,48,4)});
   return parseMapModel(JSON.stringify(doc));
 }
-/** 文書を読み込んで施設の間取りを開く。@param page 画面 @param doc 文書 @returns 完了 */
-async function open(page: Page, doc: MapDocument): Promise<void> {
-  await page.goto('/');
-  await openFixture(page, doc, 'levels.smepkg');
-  await enterFirstFloorplanAtOrigin(page, doc);
-}
-/** 基準セルをクリックする。@param page 画面 @param x 基準列 @param y 基準行 @returns 完了 */
-async function clickCell(page: Page, x: number, y: number): Promise<void> { await page.locator('#map-canvas').click({ position: await canvasPoint(page, { x: x + .25, y: y + .25 }) }); }
-/** 基準交点間をドラッグする。@param page 画面 @param a 始点 @param b 終点 @returns 完了 */
-async function drag(page: Page, a: [number, number], b: [number, number]): Promise<void> { const box = (await page.locator('#map-canvas').boundingBox())!; await page.mouse.move(box.x + 32 + a[0] * 32, box.y + 32 + a[1] * 32); await page.mouse.down(); await page.mouse.move(box.x + 32 + b[0] * 32, box.y + 32 + b[1] * 32, { steps: 6 }); await page.mouse.up(); }
-/** 消しゴムの対象を指定する。@param page 画面 @param target 対象 @returns 完了 */
-async function erase(page: Page, target: string): Promise<void> { await page.getByRole('button', { name: '消しゴム', exact: true }).click(); for (const item of await page.locator('[data-erase-target]').all()) await setSwitch(item.getByRole('switch'), await item.getAttribute('data-erase-target') === target); }
 /** 梯子・地下掘削・制限・保存・撤去・履歴を画面で確認する。@param fixture 画面 @returns 完了 */
 async function workflow({ page }: { page: Page }): Promise<void> {
   const initial = documentWithPlan(); await open(page, initial); await expect(page.getByRole('button', { name: '地下1階', exact: true })).toHaveCount(0);

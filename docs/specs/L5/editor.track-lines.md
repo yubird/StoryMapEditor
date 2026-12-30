@@ -66,8 +66,8 @@
 | テスト | T字の両作図順と再接続で同じ分岐を共有し、逆方向の既存経路と保存後の到達性を維持する | 分岐の作図順と逆方向の扱いを確認する | [model.rail-routes.test.ts](../../../tests/UT/L3/model.rail-routes.test.ts) |
 | テスト | 駅の移設と一意な引き直しでは通過・個別停車時間・走行方向と無関係なルートを保つ | 接続先の変更後に既存の設定を引き継ぐことを確認する | [model.rail-routes.test.ts](../../../tests/UT/L3/model.rail-routes.test.ts) |
 | テスト | 既存の並行線や複数候補から最短経路を選び、到達不能の場合だけ削除候補にする | 短絡と到達不能を区別する | [model.rail-routes.test.ts](../../../tests/UT/L3/model.rail-routes.test.ts) |
-| テスト | 線路の再接続は分割セルの半幅までを含み、斜線を固定して枝の先だけを補正する | 距離の境界と接続先の位置を確認する | [model.track-segments.test.ts](../../../tests/UT/L3/model.track-segments.test.ts) |
-| テスト | 再接続で単なる交差と複数候補を除外し、T字を残して直線だけを統合する | 曖昧な接続先と直線統合の扱いを確認する | [model.track-segments.test.ts](../../../tests/UT/L3/model.track-segments.test.ts) |
+| テスト | 線路の再接続は分割セルの半幅までを含み、斜線を固定して枝の先だけを補正する | 距離の境界と接続先の位置を確認する | [model.track-segments.reconnect.test.ts](../../../tests/UT/L3/model.track-segments.reconnect.test.ts) |
+| テスト | 再接続で単なる交差と複数候補を除外し、T字を残して直線だけを統合する | 曖昧な接続先と直線統合の扱いを確認する | [model.track-segments.reconnect.test.ts](../../../tests/UT/L3/model.track-segments.reconnect.test.ts) |
 | 実装 | `eraseTrackPoint / roadPassable` | 線路のポイントを消去し、道の通行可否を判定する | [tracks.ts](../../../src/features/brush/tracks.ts) |
 | 実装 | `regionReconnection` | 未接続端の補正と直線統合を下書きで検証する | [reconnect.ts](../../../src/features/track/reconnect.ts) |
 | 実装 | `buildTrackGraph` | 線路の両端と分岐を共有する接続点を作る | [graph.ts](../../../src/features/track/graph.ts) |
@@ -84,6 +84,7 @@
 | テスト | 共有端点と分岐をたどり、同じ位置にある別の未接続線に移らない | 線路の共有接続点と交差だけの点を駅間探索で区別する | [model.rail-routes.test.ts](../../../tests/UT/L3/model.rail-routes.test.ts) |
 | テスト | 近道の通過駅を再取得し、削除した駅に0分停車していたルートだけを警告する | 再編集、通過駅の変更、停車駅削除の扱いを照合する | [model.rail-routes.test.ts](../../../tests/UT/L3/model.rail-routes.test.ts) |
 | テスト | 製品アプリの地域・間取りで線路を描きネイティブ保存する | 両図面への線路の描き込みを保存結果で確認する | [editor.track-lines.e2e.ts](../../../tests/ST/L5/desktop/editor.track-lines.e2e.ts) |
+| テスト | 線路線分の新形式保存往復・不正値拒否 | 線路の端点と接続参照を復元し、破損した値を拒否する | [model.track-segments.persistence.test.ts](../../../tests/UT/L3/model.track-segments.persistence.test.ts) |
 | テスト | 分岐線の両モード保存と分岐元の消去・接続解除 | 分岐元を消した後の接続を確認する | [model.track-segments.test.ts](../../../tests/UT/L3/model.track-segments.test.ts) |
 | テスト | 線路線分の重なり・接触・交差・並行 | 線分同士の位置関係を判定する | [model.track-lines.region.test.ts](../../../tests/UT/L3/model.track-lines.region.test.ts) |
 | テスト | 地域の線路は選択から直接伸縮・削除し、線路を消す副メニューでは複数本をまとめて確定できる | 直接編集・消去候補・切替・取消・保存と履歴の単位を確認する | [editor.track-lines.region.spec.ts](../../../tests/ST/L5/browser/editor.track-lines.region.spec.ts) |
@@ -96,4 +97,4 @@
 | テスト | 地域の線路をEnterで一括確定し右クリック・Escapeで作成中の全区間を取消 | Enterでの下書きへの追加、確定と入力中の取消を確認する | [editor.track-lines.spec.ts](../../../tests/ST/L5/browser/editor.track-lines.spec.ts) |
 | テスト | 地域の施設外周へ線路を接続し保存・再読込する | 施設外周への接続を保存して復元できることを確認する | [editor.track-lines.spec.ts](../../../tests/ST/L5/browser/editor.track-lines.spec.ts) |
 | テスト | 間取りの駅内部への線路作成・貫通・伸縮と駅の重ね移動を拒否 | 駅内部への貫通・伸縮や駅の重複移動を拒否することを確認する | [editor.track-lines.spec.ts](../../../tests/ST/L5/browser/editor.track-lines.spec.ts) |
-| テスト | 駅の配置と形状に応じて自動接続し既存の分岐参照を保持 | 駅の配置・形状変更による自動接続と既存の分岐参照の保持を確認する | [model.track-segments.test.ts](../../../tests/UT/L3/model.track-segments.test.ts) |
+| テスト | 駅の配置と形状に応じて自動接続し既存の分岐参照を保持 | 駅の配置・形状変更による自動接続と既存の分岐参照の保持を確認する | [model.track-segments.station.test.ts](../../../tests/UT/L3/model.track-segments.station.test.ts) |

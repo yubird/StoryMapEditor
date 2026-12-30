@@ -1,12 +1,13 @@
 /**
  * @file 製品版で建物の構造を変更した後も、登録範囲と表示名が保存内容に反映されることを確認する。
  * @see [建物の登録と構造選択](../../../../docs/specs/L5/editor.structure-selection.md)
+ * @remarks ELECTRON_RUN_AS_NODE は値にかかわらず子プロセスに渡さない。未指定時と同じくアプリとして起動し、入力と合否条件は変えない。
  */
 import { selectStructure } from '../../../../src/features/floorplan/structure-selection.ts';
-import { clickCell, drag as dragCell } from '../../../helpers/floorplan-editor.ts';
+import { clickCell, drag as dragCell, dragStructure as drag } from '../../../helpers/floorplan-editor.ts';
 import { fixtureReviewDocument, structureDocument } from '../../../helpers/structure.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
-import { switchFloor, canvasPoint, selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
+import { clickSubdivision as click, switchFloor, canvasPoint, selectFacility, enterFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, _electron, type ElectronApplication, type Page } from '@playwright/test';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
@@ -31,24 +32,50 @@ async function selectStructureMode(application: ElectronApplication, page: Page)
   await menu.getByRole('menuitem', { name: '建物を選択', exact: true }).click();
 }
 
+/** Node.js起動用の環境変数を除いて本体を起動する。@param なし @returns 起動した本体 */
+async function launchEditor(): Promise<ElectronApplication> {
+  const env: Record<string, string> = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (key !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[key] = value;
+  }
+  return _electron.launch({ executablePath: 'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor', env });
+}
+
+/** 試験作品の間取りを開き、本館を登録して別名保存できる状態にする。@param application 起動した本体 @returns 画面とケース専用の保存先・保存処理 */
+async function prepareBuilding(application: ElectronApplication) {
+  const path = join(await mkdtemp(join(tmpdir(), 'storymap-building-')), 'building.smepkg');
+  const page = await application.firstWindow();
+  const doc = structureDocument();
+  await page.locator('#file').setInputFiles({
+    name: 'structure.smepkg', mimeType: 'application/x-smepkg', buffer: await encodeFixture(JSON.stringify(doc)),
+  });
+  await expect(page.locator('#status')).toContainText('読み込みました');
+  await enterRegionFromWorld(page);
+  await selectFacility(page, doc.facilities[0], doc.division);
+  await enterFloorplan(page);
+  await selectStructureMode(application, page);
+  await click(page, 10, 10);
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading')).toHaveText('建物を登録');
+  await dialog.getByRole('textbox', { name: '建物名', exact: true }).fill('本館');
+  await dialog.getByRole('button', { name: '確定', exact: true }).click();
+
+  /** 同じ保存先に別名保存して表示位置を除いた内容を返す。@param なし @returns 保存済み文書 */
+  async function saved() {
+    await application.evaluate(approveSave, path);
+    const result = await savedNativeDocument(application, path, 'save-as');
+    delete result.viewport;
+    return result;
+  }
+  return { page, path, saved };
+}
+
 /** OSメニューで建物名を表示し既存の建物操作を検証する。@param なし @returns 完了 */
 async function nativeBuildingReviewWorkflow():Promise<void>{
- const {structureDocument}=await import('../../../helpers/structure.ts'),{canvasPoint}=await import('../../../helpers/canvas.ts');
- const env:Record<string,string>={};for(const [name,value]of Object.entries(process.env))if(name!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[name]=value;
- const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env}),path=join(await mkdtemp(join(tmpdir(),'storymap-building-')),'building.smepkg');
-/** 分割座標をクリックする。@param page 画面 @param x 列 @param y 行 @returns 完了 */
-async function click(page:Page,x:number,y:number):Promise<void>{await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:x/4,y:y/4})});}
-/** 選択構造をドラッグする。@param page 画面 @param a 始点 @param b 終点 @returns 完了 */
-async function drag(page:Page,a:[number,number],b:[number,number]):Promise<void>{const box=(await page.locator('#map-canvas').boundingBox())!,start=await canvasPoint(page,{x:a[0]/4,y:a[1]/4}),end=await canvasPoint(page,{x:b[0]/4,y:b[1]/4});await page.mouse.move(box.x+start.x,box.y+start.y);await page.mouse.down();await page.mouse.move(box.x+end.x,box.y+end.y,{steps:5});await page.mouse.up();}
-/** 1階で建物名を登録する。@param page 画面 @param x 基準位置の分割列 @param y 基準位置の分割行 @param name 建物名 @returns 完了 */
-async function registerBuilding(page:Page,x=10,y=10,name='本館'):Promise<void>{await selectStructureMode(application,page);await click(page,x,y);const dialog=page.getByRole('dialog');await expect(dialog.getByRole('heading')).toHaveText('建物を登録');await dialog.getByRole('textbox',{name:'建物名',exact:true}).fill(name);await dialog.getByRole('button',{name:'確定',exact:true}).click();}
-
- /** 文書を読み込み間取りを開く。@param page 画面 @param doc 文書 @returns 完了 */
- async function open(page:import('@playwright/test').Page,doc:import('../../../../src/models/map.ts').MapDocument):Promise<void>{await page.locator('#file').setInputFiles({name:'structure.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await enterRegionFromWorld(page);await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
- /** OSの別名保存で検証文書を取得する。@param なし @returns 保存済み文書 */
- async function saved():Promise<import('../../../../src/models/map.ts').MapDocument>{await application.evaluate(approveSave,path);const doc=await savedNativeDocument(application,path,'save-as');delete doc.viewport;return doc;}
- try{const page=await application.firstWindow();
- await open(page,structureDocument());await registerBuilding(page);const registered=await saved();expect(registered.facilities[0].floorplan!.buildings![0].name).toBe('本館');
+ const application = await launchEditor();
+ try {
+ const { page, path, saved } = await prepareBuilding(application);
+ const registered=await saved();expect(registered.facilities[0].floorplan!.buildings![0].name).toBe('本館');
  /** 建物名の表示状態を取得する。@param なし @returns チェック状態 */
  async function checked(): Promise<boolean> { return application.evaluate(buildingMenuState); }
  await expect.poll(checked).toBe(true);
@@ -85,24 +112,12 @@ async function registerBuilding(page:Page,x=10,y=10,name='本館'):Promise<void>
 
 test('製品版で建物登録・名称位置調整・自動更新・履歴・別構造の取り込み確認と保存',nativeBuildingReviewWorkflow);
 
-/** OSメニューで建物名を表示し既存の建物操作を検証する。@param なし @returns 完了 */
+/** 建物名を選択し、表示設定と削除の取消を検証する。@param なし @returns 完了 */
 async function nativeBuildingNameSelection():Promise<void>{
- const {structureDocument}=await import('../../../helpers/structure.ts'),{canvasPoint}=await import('../../../helpers/canvas.ts');
- const env:Record<string,string>={};for(const [name,value]of Object.entries(process.env))if(name!=='ELECTRON_RUN_AS_NODE'&&value!==undefined)env[name]=value;
- const application=await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env}),path=join(await mkdtemp(join(tmpdir(),'storymap-building-')),'building.smepkg');
-/** 分割座標をクリックする。@param page 画面 @param x 列 @param y 行 @returns 完了 */
-async function click(page:Page,x:number,y:number):Promise<void>{await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:x/4,y:y/4})});}
-/** 選択構造をドラッグする。@param page 画面 @param a 始点 @param b 終点 @returns 完了 */
-async function drag(page:Page,a:[number,number],b:[number,number]):Promise<void>{const box=(await page.locator('#map-canvas').boundingBox())!,start=await canvasPoint(page,{x:a[0]/4,y:a[1]/4}),end=await canvasPoint(page,{x:b[0]/4,y:b[1]/4});await page.mouse.move(box.x+start.x,box.y+start.y);await page.mouse.down();await page.mouse.move(box.x+end.x,box.y+end.y,{steps:5});await page.mouse.up();}
-/** 1階で建物名を登録する。@param page 画面 @param x 基準位置の分割列 @param y 基準位置の分割行 @param name 建物名 @returns 完了 */
-async function registerBuilding(page:Page,x=10,y=10,name='本館'):Promise<void>{await selectStructureMode(application,page);await click(page,x,y);const dialog=page.getByRole('dialog');await expect(dialog.getByRole('heading')).toHaveText('建物を登録');await dialog.getByRole('textbox',{name:'建物名',exact:true}).fill(name);await dialog.getByRole('button',{name:'確定',exact:true}).click();}
-
- /** 文書を読み込み間取りを開く。@param page 画面 @param doc 文書 @returns 完了 */
- async function open(page:import('@playwright/test').Page,doc:import('../../../../src/models/map.ts').MapDocument):Promise<void>{await page.locator('#file').setInputFiles({name:'structure.smepkg',mimeType:'application/x-smepkg',buffer:await encodeFixture(JSON.stringify(doc))});await expect(page.locator('#status')).toContainText('読み込みました');await enterRegionFromWorld(page);await selectFacility(page,doc.facilities[0],doc.division);await enterFloorplan(page);}
- /** OSの別名保存で検証文書を取得する。@param なし @returns 保存済み文書 */
- async function saved():Promise<import('../../../../src/models/map.ts').MapDocument>{await application.evaluate(approveSave,path);const doc=await savedNativeDocument(application,path,'save-as');delete doc.viewport;return doc;}
- try{const page=await application.firstWindow();
- await open(page,structureDocument());await registerBuilding(page);const registered=await saved(),building=registered.facilities[0].floorplan!.buildings![0];expect(building.fontSize).toBe(16);expect(building.label).toEqual({x:20,y:20});expect(building.anchor).toEqual({x:10,y:10});
+ const application = await launchEditor();
+ try {
+ const { page, saved } = await prepareBuilding(application);
+ const registered=await saved(),building=registered.facilities[0].floorplan!.buildings![0];expect(building.fontSize).toBe(16);expect(building.label).toEqual({x:20,y:20});expect(building.anchor).toEqual({x:10,y:10});
  await page.locator('#plan-tools [data-plan-tool=select]').click();await waitForNativeMenu(application,'building-names');await application.evaluate(invokeMenu,'building-names');await click(page,building.label.x,building.label.y);await expect(page.locator('#selection-info')).toContainText('建物：本館');
  await page.getByRole('button',{name:'表示を設定',exact:true}).click();const dialog=page.getByRole('dialog');await dialog.getByRole('textbox',{name:'名称',exact:true}).fill('新本館');await dialog.getByRole('textbox',{name:'補足',exact:true}).fill('建物の補足');await dialog.getByRole('button',{name:'確定',exact:true}).click();await expect(page.locator('#selection-info')).toContainText('新本館');
  await page.getByRole('button',{name:'表示を設定',exact:true}).click();await dialog.getByRole('spinbutton',{name:'フォントサイズ（4〜72）',exact:true}).fill('24');await dialog.getByRole('button',{name:'確定',exact:true}).click();
@@ -118,9 +133,7 @@ test('製品版の建物名は16で中央配置・名称編集・専用右クリ
 test('製品版で建具確認の取消は元ファイルを保ち、修正後に別名保存と上書き保存を再開する',
   /** OSメニューから保存を開始して修正・再読込を確認する。@param なし @returns 完了 */
   async () => {
-    const env: Record<string,string> = {};
-    for (const [name,value] of Object.entries(process.env)) if (name !== 'ELECTRON_RUN_AS_NODE' && value !== undefined) env[name] = value;
-    const app = await _electron.launch({executablePath:'release/StoryMapEditor-darwin-arm64/StoryMapEditor.app/Contents/MacOS/StoryMapEditor',env});
+    const app = await launchEditor();
     try {
       const folder = await mkdtemp(join(tmpdir(),'storymap-fixture-height-'));
       const original = join(folder,'original.smepkg'), copy = join(folder,'copy.smepkg');

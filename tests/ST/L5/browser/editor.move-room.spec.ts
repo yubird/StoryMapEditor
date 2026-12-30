@@ -3,17 +3,13 @@
  * @see [部屋群の移動](../../../../docs/specs/L5/editor.move-room.md)
  */
 import { downloadWork, openFixture, openSavedWork } from '../../../helpers/editor-workspace.ts';
-import { saved } from '../../../helpers/floorplan-editor.ts';
+import { dragStructure as drag, clickCell as click, saved } from '../../../helpers/floorplan-editor.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { roomGroupDocument } from '../../../helpers/room-group.ts';
 import { canvasPoint, enterFirstFloorplan } from '../../../helpers/canvas.ts';
 import type { MapDocument } from '../../../../src/models/map.ts';
-/** 分割座標をクリックする。@param page 画面 @param x 列 @param y 行 @param shift 追加選択 @returns 完了 */
-async function click(page:Page,x:number,y:number,shift=false):Promise<void>{await page.locator('#map-canvas').click({position:await canvasPoint(page,{x:x/4,y:y/4}),modifiers:shift?['Shift']:[]});}
-/** 分割座標をドラッグする。@param page 画面 @param a 始点 @param b 終点 @returns 完了 */
-async function drag(page:Page,a:[number,number],b:[number,number]):Promise<void>{const box=(await page.locator('#map-canvas').boundingBox())!,start=await canvasPoint(page,{x:a[0]/4,y:a[1]/4}),end=await canvasPoint(page,{x:b[0]/4,y:b[1]/4});await page.mouse.move(box.x+start.x,box.y+start.y);await page.mouse.down();await page.mouse.move(box.x+end.x,box.y+end.y,{steps:5});await page.mouse.up();}
 /** 試験用作品を作り最初の間取りを開く。@param page 画面 @param doc 初期状態 @returns 入場完了 */
 async function open(page: Page, doc: MapDocument): Promise<void> {
   await page.goto('/');

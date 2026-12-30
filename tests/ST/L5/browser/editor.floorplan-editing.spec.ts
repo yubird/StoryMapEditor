@@ -2,7 +2,7 @@
  * @file 間取りの作成と削除、地形・建具・他施設の保存を確認する。
  * @see [地域・間取りの基本編集](../../../../docs/specs/L5/editor.floorplan-editing.md)
  */
-import { downloadWork, openSavedWork, openFixture } from '../../../helpers/editor-workspace.ts';
+import { chooseErase, downloadWork, openSavedWork, openFixture } from '../../../helpers/editor-workspace.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { facilityCells } from '../../../../src/features/map/document.ts';
 import { center } from '../../../../src/utils/grid.ts';
@@ -11,7 +11,7 @@ import { setSwitch } from '../../../helpers/switch.ts';
 import { returnToMap, enterFloorplan, requestFloorplan, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { chooseErase, confirm, clickCell, drag, saved, applyOpeningPreset, begin, readSavedModel } from '../../../helpers/floorplan-editor.ts';
+import { confirm, clickCell, drag, saved, applyOpeningPreset, begin, readSavedModel } from '../../../helpers/floorplan-editor.ts';
 
 /** 初回引き継ぎ・壁と建具・縮小取消・保存・パンくず・方位を検証する。@param fixture 画面 @returns 検証完了 */
 async function planWorkflow({ page }: { page: Page }): Promise<void> {

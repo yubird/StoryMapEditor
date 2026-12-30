@@ -1,5 +1,5 @@
 /**
- * @file ブラウザ試験で初期作品の生成、作品の保存、比較用の解析とファイル選択を扱う。
+ * @file ブラウザ試験で初期作品の生成、作品の保存、比較用の解析と共通操作を扱う。
  * @see [fixtureと補助処理](../../docs/test-and-specification.md#fixtureと補助処理)
  */
 import { setSwitch } from './switch.ts';
@@ -83,4 +83,9 @@ export async function openPlan(page: Page): Promise<void> {
 export async function eraser(page: Page, targets: string[]): Promise<void> {
   await page.getByRole('button', { name: '消しゴム', exact: true }).click();
   for (const input of await page.locator('[data-erase-target]').all()) await setSwitch(input.getByRole('switch'), targets.includes((await input.getAttribute('data-erase-target'))!));
+}
+
+/** 消しゴムの対象を一つに絞る。@param page 画面 @param target 消去対象 @returns 設定完了 */
+export async function chooseErase(page: Page, target: string): Promise<void> {
+  await eraser(page, [target]);
 }

@@ -2,12 +2,12 @@
  * @file 壁と塀の編集、建具の追従、取消と保存結果を確認する。
  * @see [戸・窓の配置と設定](../../../../docs/specs/L5/editor.fixtures.md)
  */
-import { downloadWork, openSavedWork, openFixture } from '../../../helpers/editor-workspace.ts';
+import { chooseErase, downloadWork, openSavedWork, openFixture } from '../../../helpers/editor-workspace.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { enterFloorplan, canvasPoint, enterRegionFromWorld } from '../../../helpers/canvas.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { chooseErase, confirm, clickCell, drag, saved, applyOpeningPreset, begin, setRoom, readSavedModel } from '../../../helpers/floorplan-editor.ts';
+import { confirm, clickCell, drag, saved, applyOpeningPreset, begin, setRoom, readSavedModel } from '../../../helpers/floorplan-editor.ts';
 
 /** 壁上の分割区間の中央をShiftクリックする。@param page 画面 @param x 列位置 @param y 行位置 @returns 完了 */
 async function eraseSegment(page: Page, x: number, y: number): Promise<void> {

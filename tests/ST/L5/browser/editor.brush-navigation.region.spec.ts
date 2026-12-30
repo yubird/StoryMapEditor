@@ -4,10 +4,10 @@
  */
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { enterRegionFromWorld } from '../../../helpers/canvas.ts';
-import { downloadWork, openFixture, openSavedWork } from '../../../helpers/editor-workspace.ts';
+import { chooseErase, downloadWork, openFixture, openSavedWork } from '../../../helpers/editor-workspace.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { createDocument } from '../../../../src/features/map/document.ts';
-import { chooseErase, startMap, clickCell, confirm, saved, readSavedModel, dragCells } from '../../../helpers/region-editor.ts';
+import { startMap, clickCell, confirm, saved, readSavedModel, dragCells } from '../../../helpers/region-editor.ts';
 
 /** ブラシサイズ・Shift優先・消去と名称範囲への共通適用を検証する。@param fixture 画面 @returns 検証完了 */
 async function brushWorkflow({ page }: { page: Page }): Promise<void> {

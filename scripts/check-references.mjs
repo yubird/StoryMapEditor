@@ -76,6 +76,7 @@ const pilot = [
   'tests/helpers/package-open.ts',
   'tests/helpers/package-sample.ts',
   'tests/helpers/region-editor.ts',
+  'tests/helpers/route-network.ts',
 ];
 
 /** 試験の実行定義に依存せず全試験ファイルを列挙する。@param なし @returns UT・STの相対パス */

@@ -5,7 +5,7 @@
 import { createEndpointTunnel, setTunnelPath } from '../../../../src/features/tunnel/endpoints.ts';
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
-import { enterRegionFromWorld, canvasPoint } from '../../../helpers/canvas.ts';
+import { enterRegionFromWorld, clickSubdivision, canvasPoint } from '../../../helpers/canvas.ts';
 import { createDocument } from '../../../../src/features/map/document.ts';
 import { parseMapModel } from '../../../../src/features/persistence/map-reader.ts';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
@@ -31,10 +31,8 @@ async function nativeTunnel():Promise<void>{
     const page=await application.firstWindow();await expect(page.locator('#empty-map')).toBeVisible();await focusPage(application,page);await application.evaluate(approveOpen,path);await application.evaluate(invokeMenu,'open');await expect(page.locator('#status')).toContainText('読み込みました');await enterRegionFromWorld(page);
     await page.getByRole('button',{name:'トンネル',exact:true}).click();
     const canvas=page.locator('#map-canvas');
-    /** 分割セル座標を押す。@param x 横位置 @param y 縦位置 @returns 完了 */
-    async function click(x:number,y:number):Promise<void> { await canvas.click({position:await canvasPoint(page,{x:x/4,y:y/4})}); }
-    await click(23.5,26.5); await expect(page.locator('#selection-info')).toContainText('始点の坑口');
-    await click(44,26.5); await expect(page.locator('#selection-info')).toContainText('経路の下書き');
+    await clickSubdivision(page, 23.5,26.5); await expect(page.locator('#selection-info')).toContainText('始点の坑口');
+    await clickSubdivision(page, 44,26.5); await expect(page.locator('#selection-info')).toContainText('経路の下書き');
     const middle=await canvasPoint(page,{x:34/4,y:26.5/4}), bend=await canvasPoint(page,{x:34/4,y:22.5/4}), box=(await canvas.boundingBox())!;
     await page.mouse.move(box.x+middle.x,box.y+middle.y); await page.mouse.down();
     /** 制御点中央の実描画色を取得する。@param なし @returns RGB値 */
@@ -92,7 +90,7 @@ async function nativeTunnel():Promise<void>{
     await expect.poll(highlightedPortal.bind(null,movedPortal)).toBe(true);
     await page.keyboard.press('Escape'); await expect(page.getByRole('button',{name:'トンネル',exact:true})).toHaveAttribute('aria-pressed','true');
     await page.keyboard.press('Escape'); await expect(page.getByRole('button',{name:'選択',exact:true})).toHaveAttribute('aria-pressed','true');
-    await click(44,14.5); await expect(page.locator('#selection-info')).toContainText('トンネル');
+    await clickSubdivision(page, 44,14.5); await expect(page.locator('#selection-info')).toContainText('トンネル');
     const beforeDeletion = await savedNativeDocument(application, path);
     expect(parseMapModel(JSON.stringify(beforeDeletion)).tunnels).toEqual([tunnel]);
     expect(beforeDeletion.tunnels![0].controls).toHaveLength(3); expect(beforeDeletion.paint['23,26']).toBe('mountain');
@@ -125,22 +123,20 @@ test('山トンネルを確定・再編集・保存して開き直す', /** 確�
     await open();
     const canvas = page.locator('#map-canvas'), actions = page.locator('#selection-actions');
     const tool = page.getByRole('button',{name:'トンネル',exact:true});
-    /** 地域の分割座標をクリックする。@param x 横位置 @param y 縦位置 @returns 完了 */
-    async function click(x:number,y:number): Promise<void> { await canvas.click({position:await canvasPoint(page,{x:x/4,y:y/4})}); }
-    await tool.click(); await click(12,22.5); await click(44,22.5);
-    await click(25.5,22.5);
+    await tool.click(); await clickSubdivision(page, 12,22.5); await clickSubdivision(page, 44,22.5);
+    await clickSubdivision(page, 25.5,22.5);
     await actions.getByRole('button',{name:'確定',exact:true}).click();
     const edit = actions.getByRole('button',{name:'トンネルを編集'});
     await expect(edit).toBeVisible();
-    await edit.click(); await click(33.5,22.5); await actions.getByRole('button',{name:'キャンセル'}).click();
+    await edit.click(); await clickSubdivision(page, 33.5,22.5); await actions.getByRole('button',{name:'キャンセル'}).click();
     await expect(edit).toBeVisible();
-    await edit.click(); await click(30.5,22.5); await actions.getByRole('button',{name:'確定',exact:true}).click();
+    await edit.click(); await clickSubdivision(page, 30.5,22.5); await actions.getByRole('button',{name:'確定',exact:true}).click();
     await expect(edit).toBeVisible();
     await actions.getByRole('button',{name:'表示を設定'}).click();
     const dialog = page.getByRole('dialog');
     await selectChoice(dialog.locator('select[name=portalSize]'),'大');
     await dialog.getByRole('button',{name:'確定',exact:true}).click();
-    await tool.click(); await click(25.5,8); await click(25.5,36);
+    await tool.click(); await clickSubdivision(page, 25.5,8); await clickSubdivision(page, 25.5,36);
     await actions.getByRole('button',{name:'確定',exact:true}).click();
     await expect(page.locator('#status')).toContainText('別のトンネル');
     await actions.getByRole('button',{name:'キャンセル'}).click();
@@ -173,9 +169,9 @@ test('山トンネルを確定・再編集・保存して開き直す', /** 確�
         ]);
     }
     await expect.poll(selectionColors).toEqual([false,false,false]);
-    await click(12,22.5); await expect.poll(selectionColors).toEqual([true,true,true]);
-    await click(8,6); await expect.poll(selectionColors).toEqual([false,false,false]);
-    await click(44,22.5); await expect.poll(selectionColors).toEqual([true,true,true]);
+    await clickSubdivision(page, 12,22.5); await expect.poll(selectionColors).toEqual([true,true,true]);
+    await clickSubdivision(page, 8,6); await expect.poll(selectionColors).toEqual([false,false,false]);
+    await clickSubdivision(page, 44,22.5); await expect.poll(selectionColors).toEqual([true,true,true]);
     await edit.click(); await expect(actions.getByRole('button',{name:'確定',exact:true})).toBeVisible();
     await expect.poll(selectionColors).toEqual([false,false,false]);
   } finally { await app.evaluate(quitApp); await app.close(); }
