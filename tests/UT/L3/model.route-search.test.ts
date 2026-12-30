@@ -259,3 +259,43 @@ test('道路索引の再利用と迂回を含む長距離探索',
     const sparse=new Set<CellKey>([...map,'100000,100000']);
     assert.ok(Math.abs(findRegionWalk(grid,back)!.distance-findRegionWalk(sparse,back)!.distance)<1e-9);
   });
+
+test('通常ルートの優先は選択区間だけを補正し、唯一の航路も大迂回時の徒歩も許す',
+  /** 渡し船の両端と並行道路を順逆で比較する。@param なし @returns なし */
+  ()=>{
+    const {options}=railJourney();
+    options.railRoutes=[];
+    options.modes=[{...walking,id:'boat',name:'船'}];
+    const bend={x:5.5,y:4.5};
+    const line={id:'line',travelModeId:'boat',speedPercent:100,points:[{x:2.5,y:.5},bend,{x:8.5,y:.5}]};
+    options.regionSpan=64;
+    const preference={fromStopIndex:1,toStopIndex:2,routeId:'line'};
+    for(const priority of ['distance','time'] as const)for(const reverse of [false,true]){
+      options.priority=priority;
+      const stops:CellKey[]=['0,0','2,0','8,0','10,0'];
+      if(reverse)stops.reverse();
+      const markers=[undefined,'line','line',undefined];
+      const map=roads('###########');
+      bend.y=4.5;
+      options.preferredRoutes=[];
+      assert.equal(findRegionWalk(map,stops,[],[line],markers,options)!.distance,10);
+      options.preferredRoutes=[preference];
+      const preferred=findRegionWalk(map,stops,[],[line],markers,options)!;
+      assert.equal(preferred.distance,14);
+      assert.equal(preferred.legEnds?.length,3);
+      const direct={...line,id:'short',points:[line.points[0],{x:5.5,y:2.5},line.points[2]]};
+      options.preferredRoutes=[{fromStopIndex:1,toStopIndex:2,automatic:true}];
+      const automatic=findRegionWalk(map,stops,[],[line,direct],markers,options)!;
+      assert.ok(automatic.edges.some(/** 後から登録した短い航路を選ぶ。@param e 辺 @returns 短い航路か */e=>e.routeId===direct.id));
+      assert.ok(automatic.distance>10 && automatic.distance<14);
+      options.preferredRoutes=[preference];
+      // 航路は徒歩6セルの5倍超。余分な距離が地域の半分（32セル）未満なら利用する。
+      bend.y=18.5;
+      assert.ok(findRegionWalk(map,stops,[],[line],markers,options)!.distance>40);
+      bend.y=20.5;
+      assert.equal(findRegionWalk(map,stops,[],[line],markers,options)!.distance,10);
+      map.delete('5,0');
+      options.preferredRoutes=[];
+      assert.ok(findRegionWalk(map,stops,[],[line],markers,options)!.distance>40);
+    }
+  });

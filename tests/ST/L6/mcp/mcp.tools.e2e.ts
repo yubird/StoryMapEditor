@@ -279,6 +279,14 @@ async function inspectEditor(): Promise<void> {
         expect(transfer).toMatchObject({status:'ready',roadWalkingMeters:0,transferCount:1,transferMinutes:4,
           rides:[{route:'普通列車',from:'東駅',to:'中央駅'},{route:branch.name,from:'中央駅',to:'北駅'}]});
         expect((await call('inspect_region_layers',onward)).structuredContent).toEqual(transfer);
+        expect(transfer).toMatchObject({rideCount:2,transferCount:1,reboardCount:0});
+        const preferredRoutes=[{fromStopIndex:1,toStopIndex:2,routeId:transfer.rides[0].routeId}];
+        for(const name of ['get_region_route','inspect_region_layers']){
+          const weighted=(await call(name,{...onward,preferredRoutes,limit:1})).structuredContent;
+          expect(weighted).toMatchObject({status:'ready',preferredRoutes});
+          expect(weighted.legs).toHaveLength(4);
+          expect(weighted.legs.at(-1).cumulativeMinutes).toBe(weighted.travelReference.estimates[1].minutes);
+        }
         const north=(await call('get_region_route',{diagram,priority:'time',stops:[start,{x:5.625,y:2.125}]})).structuredContent;
         expect(north.sections[1].ride.id).toBe(line.id);
         expect(north.sections).toMatchObject([
@@ -326,6 +334,8 @@ async function inspectEditor(): Promise<void> {
           routeId:{type:'string'},vertexIndex:{type:'integer',minimum:0}
         });
         expect(tool.description).toContain('canUseAsWaypoint');
+        expect(tool.inputSchema.properties.preferredRoutes.items.required).toEqual(['fromStopIndex','toStopIndex','routeId']);
+        expect(tool.description).toContain('roadChoices');
       }
       expect(routeTool.description).toContain('find_places');
       expect(routeTool.description).toContain('selecting');
@@ -933,6 +943,7 @@ async function inspectEditor(): Promise<void> {
       expect((await call('get_region_route',{...routeQuery,stops:[start,trackOnly]})).structuredContent.status).toBe('noRoad');
       expect((await call('get_region_route',{...routeQuery,stops:[start,{x:10.125,y:4.125}]})).structuredContent.status).toBe('unreachable');
       const entrance=(await call('get_region_route',{...routeQuery,stops:[{facilityId:facility.id},end]})).structuredContent;
+      expect(entrance.roadChoices[0]).toEqual({stopIndex:0,options:entrance.options});
       expect(entrance).toMatchObject({status:'chooseRoad',stopIndex:0,options:expect.arrayContaining([expect.objectContaining({facilityId:facility.id,entrance:1,point:via})])});
       expect((await call('get_region_route',routeQuery)).structuredContent).toEqual(displayed);
       await page.getByRole('button',{name:'ルート探索を解除',exact:true}).click();

@@ -27,6 +27,7 @@ export function renderRegionInspector(host: RegionHost, info: HTMLElement, actio
   if (tool === 'route') {
     info.replaceChildren(route.description(doc));
     actions.append(route.priorityControl(doc, host.update));
+    route.appendPreferences(doc, actions, host.update);
     info.style.whiteSpace = 'pre-line';
     if (route.walk) {
       host.actionButton(actions, 'route-edit', '地点を再編集');

@@ -605,3 +605,15 @@ wa-button.palette-row::part(label) { display: grid; grid-template-columns: 28px 
 .route-progress::before { content: ""; width: 14px; height: 14px; border: 2px solid #ffffff55; border-top-color: white; border-radius: 50%; animation: plan-validation-spin .9s linear infinite; }
 @media (prefers-reduced-motion: reduce) { .route-progress::before { animation: none; } }
 .route-priority { width: 100%; grid-column: 1 / -1; margin-bottom: 8px; }
+.route-preference-menu { width: max-content; max-width: min(320px, 45vw); max-height: min(340px, 45vh); overflow: auto; overflow-wrap: anywhere; }
+.route-preference-menu > div { border-bottom: 1px solid #505862; margin-bottom: 4px; padding: 0 9px 8px; font-weight: 600; }
+.route-preference-menu strong { display: block; padding: 4px 9px; color: #bac5d0; font-size: 12px; }
+.route-preference-menu wa-button { display: block; width: 100%; }
+.route-preference-menu wa-button::part(base) { color: #e6edf3; justify-content: flex-start; height: auto; min-height: 32px; padding: 5px 9px; }
+.route-preference-menu wa-button:is(:hover, :focus-within)::part(base) { background: #466b50; color: white; }
+.route-preference-menu wa-button::part(label) { white-space: normal; text-align: left; line-height: 1.4; }
+.route-preferences { grid-column: 1 / -1; display: grid; gap: 6px; min-width: 0; overflow-wrap: anywhere; font-size: 12px; }
+.route-preferences > div { display: flex; gap: 4px; min-width: 0; align-items: center; }
+.route-preferences wa-button:first-child { flex: 1; min-width: 0; }
+.route-preferences wa-button::part(label) { white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
+.route-preferences wa-button::part(base) { min-height: 32px; height: auto; padding: 5px 8px; }

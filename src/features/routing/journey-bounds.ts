@@ -18,6 +18,7 @@ type Bound = { distances: Float64Array; boarding: Int32Array; alternate: Float64
  * @param stations 経由駅のID
  * @param units 区間ごとの道路の単価
  * @param cost 道路以外の各辺の比較費用
+ * @param entrances 徒歩でも到達できる駅の外部接続点
  * @returns 次の経由地と現在位置から残り費用の下限を引く関数。大きすぎる場合は省略
  */
 export function journeyBounds(
@@ -27,6 +28,7 @@ export function journeyBounds(
   stations: (string | undefined)[],
   units: number[],
   cost: (edge: WalkEdge, length: number, next: number) => number,
+  entrances?: (Set<WalkNode> | undefined)[],
 ) {
   // 広大な疎地図では道路の座標文字列の生成を避け、従来の直線距離を使う。
   const size = grid.cells.size;
@@ -72,7 +74,11 @@ export function journeyBounds(
   const targets: number[][] = [];
   for (const [i, node] of nodes.entries()) {
     const station = stations[i];
-    targets.push(station ? (byStation.get(station) ?? []) : [index(node)]);
+    const ids = station ? [...(byStation.get(station) ?? [])] : [index(node)];
+    for (const outside of entrances?.[i] ?? []) {
+      ids.push(index(outside));
+    }
+    targets.push(ids);
   }
   // 駅の識別子は0を乗車制限なしとする整数に置き換える。経由地ごとの表は合計48MiBまで。
   const count = size + other.size;

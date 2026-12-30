@@ -38,6 +38,8 @@ export interface WalkEdge {
   roadOffset?: number;
 }
 export interface RegionWalk {
+  /** 経由・到着時点の累積辺数。出発点は省く。 */
+  legEnds?: number[];
   edges: WalkEdge[];
   roads: CellKey[];
   distance: number;
@@ -293,12 +295,10 @@ export function findRegionWalk(
   const nodes = connectLines(links, roads, lines, stops, stopRouteIds, vertices);
   const waypoint = options?.stopStationIds.some(Boolean);
   const rail = options && options.railRoutes.length > 0;
-  if (waypoint && !rail) {
-    return null;
-  }
-  if (rail) {
-    connectRail(links, roads, vertices, lines, options);
-  }
+  const entrances =
+    options && (rail || waypoint)
+      ? connectRail(links, roads, vertices, lines, options)
+      : new Map<string, Set<WalkNode>>();
   /**
    * 道路側の連結成分を返す。
    * @param node 頂点
@@ -307,8 +307,14 @@ export function findRegionWalk(
   function component(node: WalkNode) {
     return typeof node === 'string' ? grid.cells.get(node)?.group : undefined;
   }
-  const mixed = options && (rail || ((options.priority === 'time' || stops.length > 2) && lines.length > 0));
-  const edges = mixed ? findJourney(grid, links, nodes, lines, stopRouteIds, options, visible) : [];
+  const mixed =
+    options &&
+    (rail ||
+      waypoint ||
+      !!options.preferredRoutes?.length ||
+      ((options.priority === 'time' || stops.length > 2) && lines.length > 0));
+  const legEnds: number[] = [];
+  const edges = mixed ? findJourney(grid, links, nodes, lines, stopRouteIds, options, visible, entrances, legEnds) : [];
   if (!edges) {
     return null;
   }
@@ -444,6 +450,7 @@ export function findRegionWalk(
     for (const edge of leg) {
       edges.push(edge);
     }
+    legEnds.push(edges.length);
   }
   const painted: CellKey[] = [];
   let distance = 0;
@@ -491,7 +498,7 @@ export function findRegionWalk(
       },
     );
   }
-  return { edges, roads: painted, distance };
+  return { edges, roads: painted, distance, legEnds };
 }
 
 /**

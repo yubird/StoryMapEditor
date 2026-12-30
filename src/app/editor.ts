@@ -531,6 +531,7 @@ export class Editor {
     document.addEventListener('click', this.click.bind(this));
     document.addEventListener('keydown', this.keyboard.bind(this));
     this.route.feedback = new RouteFeedback(this.canvas);
+    this.route.connectPreferences(this.dialog, this.canvas);
     this.canvas.addEventListener('pointerdown', this.down.bind(this));
     this.canvas.addEventListener('pointermove', this.move.bind(this));
     this.canvas.addEventListener('pointerleave', this.regionPointer.hideDirectionTooltip.bind(this.regionPointer));

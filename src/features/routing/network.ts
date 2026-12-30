@@ -356,17 +356,14 @@ export function travelMinutes(edges: WalkEdge[], meters: number, book: RouteBook
       totals[i] += minutes(edge, distance, i);
     }
   }
-  return totals.map(
-    /**
-     * 0分を保ち、正の時間は浮動小数点誤差を除いて切り上げる。
-     * @param t 合計分
-     * @returns 表示分
-     */
-    t => {
-      if (t === 0) {
-        return 0;
-      }
-      return t <= 1 ? 1 : Math.ceil(t - 1e-9);
-    },
-  );
+  return totals.map(roundMinutes);
+}
+
+/**
+ * 0分と正の時間を区別し、浮動小数点の誤差を除いて切り上げる。
+ * @param t 合計分
+ * @returns 表示分
+ */
+export function roundMinutes(t: number): number {
+  return t === 0 ? 0 : t <= 1 ? 1 : Math.ceil(t - 1e-9);
 }

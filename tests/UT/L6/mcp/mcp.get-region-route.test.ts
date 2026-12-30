@@ -86,7 +86,7 @@ test('全行程の要約は途中停車と通過を一乗車にまとめ、乗�
 
 
 test('駅を連続指定すると並行道路に降りず、軌道が切れていれば到達不可になる',
-  /** 途中の道路を指定した場合だけ駅間の徒歩を許す。@param なし @returns なし */
+  /** 優先なしの明示または途中の道路指定で駅間の徒歩を許す。@param なし @returns なし */
   ()=>{
     const {doc,options,ids,local}=parallelRailJourney();
     const current={stops:[],walk:null,active:false,busy:false,warning:''};
@@ -103,6 +103,10 @@ test('駅を連続指定すると並行道路に降りず、軌道が切れて�
       const failed=queryRegion({...request,surface:split},doc.paint);
       assert.equal(failed.status,'unreachable');
       assert.equal(failed.reason,undefined);
+      const fallback=queryRegion({...request,surface:split,args:{...request.args,preferredRoutes:[]}},doc.paint);
+      assert.equal(fallback.status,'ready');
+      assert.equal(fallback.roadWalkingMeters,22);
+      assert.equal(fallback.reboardCount,1);
       const walking=queryRegion({...request,surface:split,args:{...request.args,stops:[stops[0],stops[1],{x:7.125,y:5.125},stops[2],stops[3]]}},doc.paint);
       assert.equal(walking.status,'ready');
       // 中央駅の道路セル22から、東駅の出入り口に接する手前側のセル33まで（1分割セル2m）。
@@ -175,5 +179,80 @@ test('通常ルートの指定で単独の制御点・交差・不正なIDと番
       for(const bad of [{routeId:'main'},{vertexIndex:1},{...a,x:1,y:2},{...a,stationId:'s'},{...a,facilityId:'f'},{...a,entrance:1}]){
         assert.throws(/** 不完全な組を指定する。@param なし @returns 行程 */()=>read(bad),/組だけ/);
       }
+    }
+  });
+
+test('駅間の優先指定を省略した停車必須と空配列での再乗車、優先区間の入力検証',
+  /** 両ツールで構内乗り換えと道路経由の再乗車を区別する。@param なし @returns なし */
+  ()=>{
+    const {doc,options,ids,local}=parallelRailJourney();
+    const current={stops:[],walk:null,active:false,busy:false,warning:''};
+    const surface={...doc,routes:doc.routes??[],modes:options.modes};
+    const stops=[west,{stationId:ids[1]},{stationId:ids[2]},{x:11.625,y:5.125}];
+    const pref={fromStopIndex:1,toStopIndex:2,routeId:local.id};
+    for(const name of ['get_region_route','inspect_region_layers']){
+      /** 指定の有無を切り替える。@param preferredRoutes 優先する区間 @returns 行程 */
+      function read(preferredRoutes?:typeof pref[]){
+        return queryRegion({name,args:{stops,priority:'time',limit:1,preferredRoutes},surface,current},doc.paint);
+      }
+      const strict=read(),open=read([]);
+      assert.equal(strict.rideCount,1);
+      assert.equal(open.rideCount,2);
+      assert.equal(open.transferCount,0);
+      assert.equal(open.reboardCount,1);
+      assert.equal(open.roadWalkingMeters,22);
+      assert.equal((open.sections as unknown[]).length,1);
+      assert.match((open.travelReference as {assumption:string}).assumption,/運行待ち/);
+      assert.match((open.walkingReference as {assumption:string}).assumption,/総距離/);
+      assert.equal(read([pref]).rideCount,2);
+      surface.cols=213;
+      assert.equal(read([pref]).rideCount,1);
+      surface.cols=doc.cols;
+      for(const bad of [[pref,pref],[{...pref,toStopIndex:3}],[{...pref,routeId:'unknown'}],[{...pref,fromStopIndex:2}],[{...pref,toStopIndex:4}]]){
+        assert.throws(/** 不正な区間を拒否する。@param なし @returns 行程 */()=>read(bad),/区間/);
+      }
+    }
+  });
+
+test('道路候補を全地点分提示し、選び直した行程を経由地ごとに累積する',
+  /** 同一入口の両側に道路があるときも再照会1回で解決する。@param なし @returns なし */
+  ()=>{
+    const {doc,ids,read}=fixture();
+    for(let x=8;x<=37;x++)doc.paint[`${x},20`]='road';
+    const stops:Stop[]=[{facilityId:ids[0],entrance:1},{facilityId:ids[1]},{facilityId:ids[2]}];
+    const first=read({stops});
+    assert.equal(first.status,'chooseRoad');
+    const groups=first.roadChoices as {stopIndex:number;options:{point:typeof west}[]}[];
+    assert.deepEqual(groups.map(/** 番号を取り出す。@param g 候補群 @returns 地点番号 */g=>g.stopIndex),[0,1,2]);
+    assert.deepEqual(groups[0].options,first.options);
+    for(const group of groups)stops[group.stopIndex]=group.options[0].point;
+    const trip=read({stops});
+    assert.equal(trip.status,'ready');
+    const legs=trip.legs as {distanceMeters:number;cumulativeDistanceMeters:number;cumulativeMinutes:number;travelModes:string[]}[];
+    assert.equal(legs.length,2);
+    assert.deepEqual(legs[0].travelModes,['徒歩']);
+    assert.equal(legs[0].distanceMeters+legs[1].distanceMeters,trip.distanceMeters);
+    assert.equal(legs[1].cumulativeDistanceMeters,trip.distanceMeters);
+    assert.equal(legs[0].cumulativeMinutes,1);
+    assert.equal(legs[1].cumulativeMinutes,1);
+    assert.throws(/** 駅前の指定方法を案内する。@param なし @returns 行程 */()=>read({stops:[{stationId:ids[1]},east]}),/facilityId/);
+  });
+
+test('通常ルートの途中に道路がなければ経由地専用の診断を返す',
+  /** 道路があれば従来どおり優先して解決する。@param なし @returns なし */
+  ()=>{
+    const doc=createDocument(16,16);
+    const routes=[{id:'path',travelModeId:'walk',speedPercent:100,points:[{x:2.5,y:8.5},{x:14.5,y:8.5}]}];
+    const surface={...doc,routes,modes:[walking]};
+    const current={stops:[],walk:null,active:false,busy:false,warning:''};
+    const stops=[{routeId:'path',vertexIndex:0},{x:2.125,y:2.125},{routeId:'path',vertexIndex:1}];
+    for(const name of ['get_region_route','inspect_region_layers']){
+      const req={name,args:{stops},surface,current};
+      const r=queryRegion(req,doc.paint);
+      assert.equal(r.status,'noRoad');
+      assert.equal(r.reason,'route_interior_waypoint');
+      assert.equal(r.routeId,'path');
+      assert.equal(r.stopIndex,1);
+      assert.equal(queryRegion(req,{'8,8':'road'}).reason,undefined);
     }
   });

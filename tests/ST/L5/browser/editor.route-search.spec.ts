@@ -963,6 +963,9 @@ test('地域の時間を伴わないルートは速度比率と方向によら�
     await page.getByRole('button',{name:'ルート探索',exact:true}).click();
     await click(page,y===4?4:20,y); await click(page,y===4?20:4,y);
     await page.keyboard.press('Enter');
+    const dialog=page.getByRole('dialog',{name:'指定経由地での優先ルート'});
+    await expect(dialog).toContainText('転移門');
+    await dialog.getByRole('button',{name:y===4?'優先する':'優先しない',exact:true}).click();
     for(const name of ['低速','標準','高速'])await expect(page.locator('#selection-info')).toContainText(name+'：0分');
     await page.getByRole('button',{name:'ルート探索を解除',exact:true}).click();
   }
@@ -1790,6 +1793,7 @@ test('経由駅の連続追加で徒歩区間が乗車に変わり、右クリ�
   /** 時間優先のまま連続駅間だけに乗車条件を適用する。@param fixture ブラウザ @returns 完了 */
   async ({page})=>{
     const {doc,options}=parallelRailJourney();
+    doc.cols=128;
     const buffer=await encodeFixture(JSON.stringify({...doc,railRoutes:saveRailRoutes(options.railRoutes)}),{worldRoutes:[],modes:options.modes});
     await page.goto('/');
     await page.locator('#file').setInputFiles({name:'parallel.smepkg',mimeType:'application/x-smepkg',buffer});
@@ -1807,12 +1811,21 @@ test('経由駅の連続追加で徒歩区間が乗車に変わり、右クリ�
     await expect(info).toContainText('東駅 → 終点駅');
     await page.getByRole('button',{name:'地点を再編集',exact:true}).click();
     await removeStop(page,46,20);
-    await click(page,33,17);await click(page,46,20);
+    await click(page,33,17);
+    const choice=page.getByRole('group',{name:'指定経由地での優先ルート'});
+    await expect(choice).toHaveCount(0);
+    await click(page,46,20);
+    await expect(choice).toContainText('中央駅 → 東駅');
+    await expect(choice).toContainText('軌道ルートを優先しますか？');
+    await choice.getByRole('button',{name:'優先する',exact:true}).click();
+    await expect(page.locator('#map-canvas')).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(info).toContainText('経由地2か所');
     await expect(info).toContainText('西駅 → 終点駅');
     await page.getByRole('button',{name:'地点を再編集',exact:true}).click();
+    await expect(page.locator('.route-preferences')).toContainText('軌道ルート優先');
     await removeStop(page,33,17);
+    await expect(page.locator('.route-preferences')).toHaveCount(0);
     await page.keyboard.press('Enter');
     await expect(info).toContainText('経由地1か所');
     await expect(info).toContainText('西駅 → 中央駅');
@@ -1866,4 +1879,173 @@ test('順次指定の破線と駅の強調を表示し、32点目は停車指定
     await page.keyboard.press('Enter');
     await expect(info).toContainText('行程 62m');
     await expect(info).toContainText('経由地30か所');
+  });
+
+test('駅と渡し船は入力が切り替わるときだけ優先を選び、取消・再編集で地点を維持する',
+  /** 区間ごとの確認、個別の解除、最後の確定での確認を検証する。@param fixture ブラウザ @returns 完了 */
+  async ({page})=>{
+    const {doc,options}=parallelRailJourney();
+    const boat={id:crypto.randomUUID(),name:'渡し船',instant:false,speeds:[6,8,10]};
+    doc.routes=[{id:crypto.randomUUID(),travelModeId:boat.id,speedPercent:100,points:[{x:48.5,y:20.5},{x:54.5,y:25.5},{x:60.5,y:20.5}]}];
+    for(let x=46;x<=62;x++)doc.paint[`${x},20`]='road';
+    const buffer=await encodeFixture(JSON.stringify({...doc,railRoutes:saveRailRoutes(options.railRoutes)}),{worldRoutes:[],modes:[...options.modes,boat]});
+    await page.goto('/');
+    await page.locator('#file').setInputFiles({name:'choice.smepkg',mimeType:'application/x-smepkg',buffer});
+    await enterRegionFromWorld(page);
+    await page.getByRole('button',{name:'ルート探索',exact:true}).click();
+    const dialog=page.getByRole('dialog',{name:'指定経由地での優先ルート'});
+    const menu=page.getByRole('group',{name:'指定経由地での優先ルート'});
+    const pane=page.locator('.route-preferences'),info=page.locator('#selection-info');
+    const prefer=dialog.getByRole('button',{name:'優先する',exact:true});
+    await click(page,10,20);await click(page,21,17);await click(page,33,17);
+    await click(page,45,17);await click(page,47,32);
+    await expect(menu).toHaveCount(0);
+    await click(page,46,20);
+    await expect(menu).toContainText('中央駅 → 終点駅');
+    await expect(dialog).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(info).toContainText('5/32');
+    await pane.getByRole('button',{name:/優先なし/}).click();
+    await prefer.click();
+    await click(page,48,20);await click(page,60,20);
+    await expect(menu).toHaveCount(0);
+    await click(page,62,20);
+    await expect(menu).toContainText('渡し船を優先しますか？');
+    await menu.screenshot({path:pngPath('route-preference.png')});
+    await menu.getByRole('button',{name:'優先する',exact:true}).click();
+    await expect(pane).toContainText('軌道ルート優先');
+    await expect(pane).toContainText('渡し船');
+    await page.keyboard.press('Enter');
+    await expect(info).toContainText('渡し船');
+    await page.getByRole('button',{name:'地点を再編集'}).click();
+    await pane.getByRole('button',{name:/5 → 6の優先を解除/}).click();
+    await expect(pane).toContainText('軌道ルート優先');
+    await expect(pane).not.toContainText('渡し船');
+    await page.keyboard.press('Enter');
+    await expect(info).toContainText('行程');
+    await expect(info).not.toContainText('渡し船');
+    await page.keyboard.press('Escape');
+    await click(page,48,20);await click(page,60,20);
+    await page.keyboard.press('Enter');
+    await expect(dialog).toContainText('渡し船');
+    await dialog.getByRole('button',{name:'優先しない'}).click();
+    await expect(info).toContainText('行程');
+    await expect(info).not.toContainText('渡し船');
+  });
+
+test('共通の停車駅で優先の有無だけを尋ね、複数候補から快速を選ぶ',
+  /** 遅い普通列車を先に登録しても距離が同じなら快速を選ぶ。@param fixture ブラウザ @returns 完了 */
+  async({page})=>{
+    const {doc,options}=railJourney();
+    doc.paint['9,20']='road';
+    doc.paint['35,20']='road';
+    const buffer=await encodeFixture(JSON.stringify({...doc,railRoutes:saveRailRoutes([...options.railRoutes].reverse())}),{worldRoutes:[],modes:options.modes});
+    await page.goto('/');
+    await page.locator('#file').setInputFiles({name:'choice.smepkg',mimeType:'application/x-smepkg',buffer});
+    await enterRegionFromWorld(page);
+    await page.getByRole('button',{name:'ルート探索',exact:true}).click();
+    await click(page,9,20);await click(page,9,17);await click(page,33,17);await click(page,35,20);
+    const menu=page.getByRole('group',{name:'指定経由地での優先ルート'});
+    await expect(menu.locator('wa-button')).toHaveText(['優先する','優先しない']);
+    await expect(page.locator('#map-canvas')).toBeFocused();
+    const canvas=(await page.locator('#map-canvas').boundingBox())!;
+    expect((await menu.boundingBox())!.x).toBeGreaterThan(canvas.x+32+35.5*8);
+    await page.screenshot({path:pngPath('route-choice-menu.png')});
+    await menu.getByRole('button',{name:'優先する',exact:true}).click();
+    await expect(menu).toHaveCount(0);
+    await expect(page.locator('.route-preferences')).toContainText('軌道ルート優先');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#selection-info')).toContainText('快速');
+  });
+
+test('優先メニューを無視した次の地点追加と確定は一度で通り、図面右端では左に開く',
+  /** 右クリック訂正とキーボード選択でもフォーカスを保つ。@param fixture ブラウザ @returns 完了 */
+  async({page})=>{
+    const {doc,options}=parallelRailJourney();
+    doc.cols=64;
+    for(let x=46;x<200;x++)doc.paint[`${x},20`]='road';
+    const buffer=await encodeFixture(JSON.stringify({...doc,railRoutes:saveRailRoutes(options.railRoutes)}),{worldRoutes:[],modes:options.modes});
+    await page.goto('/');
+    await page.locator('#file').setInputFiles({name:'skip.smepkg',mimeType:'application/x-smepkg',buffer});
+    await enterRegionFromWorld(page);
+    await page.getByRole('button',{name:'ルート探索',exact:true}).click();
+    const menu=page.getByRole('group',{name:'指定経由地での優先ルート'});
+    const canvas=page.locator('#map-canvas'),info=page.locator('#selection-info');
+    await click(page,10,20);await click(page,21,17);await click(page,33,17);await click(page,46,20);
+    await expect(menu).toBeVisible();
+    await click(page,52,20);
+    await expect(menu).toHaveCount(0);
+    await expect(info).toContainText('5/32');
+    await expect(page.locator('.route-preferences')).toContainText('優先なし');
+    await removeStop(page,52,20);await removeStop(page,46,20);
+    await click(page,47,20);
+    await expect(menu).toHaveCount(0);
+    await expect(info).toContainText('4/32');
+    await removeStop(page,47,20);await removeStop(page,33,17);await click(page,33,17);
+    const rect=(await canvas.boundingBox())!;
+    const x=Math.floor((rect.width-68)/8);
+    await click(page,x,20);
+    await expect(menu).toBeVisible();
+    const box=(await menu.boundingBox())!;
+    expect(box.x+box.width).toBeLessThan(rect.x+32+(x+.5)*8);
+    await page.keyboard.press('Enter');
+    await expect(menu).toHaveCount(0);
+    await expect(info).toContainText('行程');
+    await page.getByRole('button',{name:'地点を再編集'}).click();
+    await expect(page.locator('.route-preferences')).toContainText('優先なし');
+    await removeStop(page,x,20);await removeStop(page,33,17);await click(page,33,17);
+    await click(page,46,20);
+    await expect(menu).toBeVisible();
+    await removeStop(page,46,20);
+    await expect(menu).toHaveCount(0);
+    await expect(info).toContainText('3/32');
+    await removeStop(page,33,17);await click(page,33,17);await click(page,46,20);
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(menu).toHaveCount(0);
+    await expect(canvas).toBeFocused();
+    await expect(page.locator('.route-preferences')).toContainText('軌道ルート優先');
+  });
+
+test('乗り換え前後で候補が変わっても駅列全体に一問だけ表示し、優先と解除をまとめて反映する',
+  /** 東から中央を経由し北へ向かう。後半は直通と支線の両方が候補になる。@param fixture ブラウザ @returns 完了 */
+  async({page})=>{
+    const {doc,options,branch,ids}=branchedRailJourney();
+    const short={...branch,id:crypto.randomUUID(),name:'北支線',legs:branch.legs.slice(1),
+      stops:[{stationId:ids[1],pass:false},branch.stops[2]]};
+    const buffer=await encodeFixture(JSON.stringify({...doc,railRoutes:saveRailRoutes([...options.railRoutes,short])}),{worldRoutes:[],modes:options.modes});
+    await page.goto('/');
+    await page.locator('#file').setInputFiles({name:'transfer.smepkg',mimeType:'application/x-smepkg',buffer});
+    await enterRegionFromWorld(page);
+    await page.getByRole('button',{name:'ルート探索',exact:true}).click();
+    const menu=page.getByRole('group',{name:'指定経由地での優先ルート'});
+    const pane=page.locator('.route-preferences');
+    await click(page,34,20);await click(page,33,17);await click(page,21,17);await click(page,21,5);
+    await expect(menu).toHaveCount(0);
+    await click(page,22,8);
+    await expect(menu).toHaveCount(1);
+    await expect(menu.locator('strong')).toHaveText('東駅 → 北駅');
+    await expect(menu.locator('wa-button')).toHaveText(['優先する','優先しない']);
+    await expect(menu).toContainText('軌道ルートを優先しますか？');
+    await expect(menu).not.toContainText(/普通列車|北支線|北直通/);
+    await menu.screenshot({path:pngPath('route-transfer-menu.png')});
+    await menu.getByRole('button',{name:'優先する',exact:true}).click();
+    await expect(menu).toHaveCount(0);
+    await expect(pane.locator('div')).toHaveCount(1);
+    await expect(pane).toContainText('東駅 → 北駅　軌道ルート優先');
+    await page.keyboard.press('Enter');
+    const info=page.locator('#selection-info');
+    await expect(info).toContainText('普通列車');
+    await expect(info).toContainText(/北直通|北支線/);
+    await page.getByRole('button',{name:'地点を再編集'}).click();
+    await pane.getByRole('button',{name:'東駅 → 北駅の優先を解除'}).click();
+    await expect(pane).toContainText('優先なし');
+    await page.keyboard.press('Escape');
+    await click(page,34,20);await click(page,33,17);await click(page,21,17);await click(page,21,5);await click(page,22,8);
+    await menu.getByRole('button',{name:'優先しない',exact:true}).click();
+    await expect(menu).toHaveCount(0);
+    await expect(pane).toContainText('優先なし');
+    await expect(page.locator('#map-canvas')).toBeFocused();
+    await expect(info).toContainText('5/32');
   });

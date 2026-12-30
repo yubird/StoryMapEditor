@@ -261,6 +261,7 @@ export class RegionPointerEditing {
           this.host.pointerPosition(event),
           Math.min(0.8, (6 * this.host.doc.division) / this.host.scale()),
           this.host.update,
+          event,
         );
       }
       return;

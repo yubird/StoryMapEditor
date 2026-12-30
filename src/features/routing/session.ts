@@ -108,6 +108,8 @@ interface RouteStop {
   line?: LineRoute;
   marker?: Cell;
   endpointOnly?: boolean;
+  /** 直前の点からこの点までの選択。未回答はundefined、優先なしはfalse。 */
+  incoming?: boolean;
 }
 
 /** モード別の探索を支える一時表示・経由地・時間表示の共通基盤。 */
@@ -124,7 +126,21 @@ export abstract class RouteSession {
   book?: RouteBook;
   priority: JourneyOptions['priority'] = 'distance';
   hovered?: RouteStop;
-  private points: RouteStop[] = [];
+  protected points: RouteStop[] = [];
+  /**
+   * 指定地点とともに保持した優先ルートを現在の地点番号へ変換する。
+   * @param なし
+   * @returns 優先する区間
+   */
+  get preferredRoutes(): import('./preferences.ts').JourneyPreference[] {
+    const preferences = [];
+    for (const [i, stop] of this.points.entries()) {
+      if (i && stop.incoming) {
+        preferences.push({ fromStopIndex: i - 1, toStopIndex: i, automatic: true as const });
+      }
+    }
+    return preferences;
+  }
   walk: RegionWalk | null = null;
   feedback?: RouteFeedback;
   /**
@@ -277,6 +293,7 @@ export abstract class RouteSession {
     this.worker?.terminate();
     this.worker = null;
     this.points = [];
+
     this.priority = 'distance';
     this.hovered = undefined;
     this.walk = null;
@@ -328,6 +345,9 @@ export abstract class RouteSession {
     }
     if (index > 0) {
       this.points.splice(index, 1);
+      if (this.points[index]) {
+        this.points[index].incoming = undefined;
+      }
       this.updateInput(changed);
     }
   }
@@ -444,6 +464,8 @@ export abstract class RouteSession {
         ? {
             priority: this.priority,
             stopStationIds: this.stopStationIds,
+            regionSpan: Math.max(doc.cols, doc.rows) * doc.division,
+            preferredRoutes: this.preferredRoutes,
             meters: routeMeters(1, doc),
             division: doc.division,
             modes: this.book?.modes ?? [],
@@ -510,7 +532,17 @@ export abstract class RouteSession {
         event.data,
         event.data
           ? ''
-          : session.stopStationIds.some(Boolean)
+          : session.stopStationIds.some(Boolean) &&
+              !session.stopStationIds.some(
+                /**
+                 * 連続駅では徒歩経由も可能。
+                 * @param id 駅ID
+                 * @param i 地点番号
+                 * @param ids 指定駅
+                 * @returns 連続する駅か
+                 */
+                (id, i, ids) => id && ids[i - 1],
+              )
             ? '指定駅に停車する経路がありません。'
             : session.book?.routes.length || doc?.railRoutes?.length
               ? '指定地点を結ぶ経路がありません。'
