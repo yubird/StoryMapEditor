@@ -83,7 +83,8 @@ import { paintTerrain, paintTerrainAt } from '../../features/brush/terrain-brush
 import { BrushLineTool, type LineBrushContext } from '../../features/brush/drawing-tool.ts';
 import { lineFootprint } from '../../features/brush/line.ts';
 import { isBrushReplay } from '../../features/brush/replay.ts';
-import { enclosedFill, fillBoundary, blankFillBoundary } from '../../features/brush/fill.ts';
+import { MapFill, paintFill } from '../../features/brush/map-fill.ts';
+import { FillArea, enclosedFill, fillBoundary } from '../../features/brush/fill.ts';
 import { cell } from '../../utils/grid.ts';
 import {
   WorkHistory,
@@ -190,6 +191,7 @@ export class WorldEditor {
   private panels: ExtensionPanels;
   private paletteEditor: PaletteEditor;
   private fixturePresetEditor = new FixturePresetEditor();
+  private mapFill?: MapFill;
   private brush: BrushLineTool;
   private penListener = this.refreshBrush.bind(this);
   private readonly history = new WorkHistory(false);
@@ -1416,6 +1418,7 @@ export class WorldEditor {
       oy: CANVAS_METRICS.rulerPx + VIEW_MARGIN - this.stage.scrollTop,
       color: this.tool === 'name-brush' ? '#479663' : paint ? PAINTS[this.tool as Paint].color : '#cf4e4e',
       aligned: false,
+      applyTerrain: this.applyPen.bind(this),
       apply: paint ? this.applyPen.bind(this) : undefined,
       fill: paint ? this.fillCells.bind(this) : undefined,
       fillNotice: this.notify.bind(this),
@@ -1428,9 +1431,13 @@ export class WorldEditor {
    * @param cells 塗るセル
    * @returns なし
    */
-  private applyPen(cells: CellKey[]): void {
+  private applyPen(cells: CellKey[] | FillArea): void {
     const before = cloneDrawing(this.state);
-    this.paintCells(cells);
+    if (cells instanceof FillArea) {
+      paintFill(this.state.drawing, cells, this.tool as Paint);
+    } else {
+      this.paintCells(cells);
+    }
     if (this.tool === 'name-brush') {
       this.update();
     } else {
@@ -1438,25 +1445,16 @@ export class WorldEditor {
     }
   }
   /**
-   * 共通の閉塞判定で内側を塗りつぶす。
+   * 地形の連続範囲または名称ブラシの閉じた内側を調べる。
    * @param at 内側の基準セル
    * @returns セル集合、未閉塞ならnull
    */
-  private fillCells(at: Cell): CellKey[] | null {
+  private fillCells(at: Cell): CellKey[] | FillArea | null {
     const doc = this.state.drawing;
-    const occupied = new Set<CellKey>();
-    for (const label of doc.labels) {
-      for (const value of label.cells) {
-        occupied.add(value);
-      }
+    if (this.tool === 'name-brush') {
+      return enclosedFill(at, doc.cols, doc.rows, fillBoundary(this.tool, doc, this.nameCells));
     }
-    const boundary =
-      this.tool === 'name-brush'
-        ? fillBoundary(this.tool, doc, this.nameCells)
-        : doc.paint[key(at.x, at.y)]
-          ? fillBoundary(this.tool, doc)
-          : blankFillBoundary(doc, occupied);
-    return enclosedFill(at, doc.cols, doc.rows, boundary);
+    return (this.mapFill ??= new MapFill(doc)).at(at, this.tool as Paint) ?? [];
   }
 
   /**
@@ -2768,6 +2766,7 @@ export class WorldEditor {
    */
   private update(): void {
     this.brush.invalidateFill();
+    this.mapFill = undefined;
     this.lines.bind({ routes: (this.state.drawing.routes ??= []), modes: this.travelModes });
     this.route.book = this.lines.book;
     if (this.suspended) {

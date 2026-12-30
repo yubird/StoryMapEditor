@@ -1,4 +1,8 @@
-import { blankFillBoundary, enclosedFill } from '../brush/fill.ts';
+/**
+ * @file 図面上の初期配置形状を求め、仮配置の範囲と配置可否を描く。
+ * @see [設置物](../../../docs/specs/L5/editor.placements.md)
+ */
+import { FillArea, blankFillBoundary, enclosedFill } from '../brush/fill.ts';
 import { facilityCells } from '../map/document.ts';
 import type { Floorplan } from '../floorplan/model.ts';
 import { objectCells } from './objects.ts';
@@ -111,6 +115,61 @@ export async function nameFacilityPlacement(dialog: InputDialog, item: Facility,
   return true;
 }
 
+/** 地域のShift配置は横区間から塗りと外周を作り、同じ範囲内で再利用する。 */
+const previews = new WeakMap<FillArea, { step: number; fill: Path2D; edge: Path2D }>();
+
+/**
+ * 地域の空白の外周だけに線を引く。上下の隣接行に続く部分は省く。
+ * @param area 配置する空白
+ * @param step 分割セルの幅
+ * @returns 塗りと外周
+ */
+function placementPaths(area: FillArea, step: number): { fill: Path2D; edge: Path2D } {
+  const cached = previews.get(area);
+  if (cached?.step === step) {
+    return cached;
+  }
+  const fill = new Path2D();
+  const edge = new Path2D();
+  const pad = CANVAS_METRICS.stroke.cellBleedPx / step;
+  area.eachRun(
+    /**
+     * 横区間を塗り、左右の端と上下の露出した辺を描く。
+     * @param left 左端
+     * @param right 右端
+     * @param y 行
+     * @returns なし
+     */
+    (left, right, y) => {
+      fill.rect(left, y, right - left + 1 + pad, 1 + pad);
+      edge.moveTo(left, y);
+      edge.lineTo(left, y + 1);
+      edge.moveTo(right + 1, y);
+      edge.lineTo(right + 1, y + 1);
+      for (const side of [0, 1]) {
+        const neighbor = y + side * 2 - 1;
+        let start = left;
+        for (let x = left; x <= right; x++) {
+          if (area.has(x, neighbor)) {
+            if (start < x) {
+              edge.moveTo(start, y + side);
+              edge.lineTo(x, y + side);
+            }
+            start = x + 1;
+          }
+        }
+        if (start <= right) {
+          edge.moveTo(start, y + side);
+          edge.lineTo(right + 1, y + side);
+        }
+      }
+    },
+  );
+  const paths = { step, fill, edge };
+  previews.set(area, paths);
+  return paths;
+}
+
 /**
  * 仮配置と同じセル位置を図面の表示範囲に描く。
  * @param ctx 描画先
@@ -124,16 +183,18 @@ export async function nameFacilityPlacement(dialog: InputDialog, item: Facility,
  */
 export function drawInitialPlacement(
   ctx: CanvasRenderingContext2D,
-  guide: PlacementGuide,
+  guide: PlacementGuide | FillArea,
   step: number,
   ox: number,
   oy: number,
   width: number,
   height: number,
 ): void {
-  const x = ox + guide.origin.x * step;
-  const y = oy + guide.origin.y * step;
-  const color = guide.issue ? '#d34c57' : '#25c485';
+  const placement = guide instanceof FillArea ? undefined : guide;
+  const paths = guide instanceof FillArea ? placementPaths(guide, step) : undefined;
+  const x = ox + (placement?.origin.x ?? 0) * step;
+  const y = oy + (placement?.origin.y ?? 0) * step;
+  const color = placement?.issue ? '#d34c57' : '#25c485';
   ctx.save();
   ctx.beginPath();
   ctx.rect(
@@ -148,9 +209,9 @@ export function drawInitialPlacement(
   ctx.scale(step, step);
   ctx.globalAlpha = 0.5;
   ctx.fillStyle = color;
-  ctx.fill(facilityFillPath(guide.cells, step));
+  ctx.fill(paths?.fill ?? facilityFillPath(placement!.cells, step));
   ctx.restore();
-  outline(ctx, guide.cells, step, x, y, color);
+  outline(ctx, placement?.cells ?? [], step, x, y, color, paths?.edge);
   ctx.restore();
 }
 

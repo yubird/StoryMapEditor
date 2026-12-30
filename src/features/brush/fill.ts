@@ -1,3 +1,7 @@
+/**
+ * @file 横方向の走査で連続した範囲を求め、図面ごとの境界条件を適用する。
+ * @see [塗りつぶし](../../../docs/specs/L5/editor.brush-fill-and-palettes.md)
+ */
 import { hasTrackCell } from '../track/geometry.ts';
 import type { TrackSurface } from '../track/model.ts';
 import type { Cell, CellKey, Paint, Track } from '../../models/map.ts';
@@ -17,15 +21,118 @@ export function enclosedFill(
   rows: number,
   boundary: (at: CellKey) => boolean,
 ): CellKey[] | null {
+  return (
+    scanFill(
+      start,
+      cols,
+      rows,
+      /**
+       * セルキーで境界を調べる。
+       * @param x 列
+       * @param y 行
+       * @returns 境界か
+       */
+      (x, y) => boundary(key(x, y)),
+      false,
+    )?.cells() ?? null
+  );
+}
+
+/** 予告中は横区間と訪問ビットだけを保持する。 */
+export class FillArea {
+  private readonly cols: number;
+  private readonly runs: number[] = [];
+  private readonly visited: Uint8Array;
+  /**
+   * 訪問領域を用意する。
+   * @param cols 分割列数
+   * @param rows 分割行数
+   * @returns 空の範囲
+   */
+  constructor(cols: number, rows: number) {
+    this.cols = cols;
+    this.visited = new Uint8Array(Math.ceil((cols * rows) / 8));
+  }
+  /**
+   * 走査済みの横区間に含まれるか調べる。
+   * @param x 範囲内の列
+   * @param y 範囲内の行
+   * @returns 訪問済みか
+   */
+  has(x: number, y: number): boolean {
+    const index = y * this.cols + x;
+    return !!(this.visited[index >> 3] & (1 << (index & 7)));
+  }
+  /**
+   * 連続区間を範囲に加える。
+   * @param left 左端
+   * @param right 右端
+   * @param y 行
+   * @returns なし
+   */
+  add(left: number, right: number, y: number): void {
+    this.runs.push(left, right, y);
+    for (let index = y * this.cols + left; index <= y * this.cols + right; index++) {
+      this.visited[index >> 3] |= 1 << (index & 7);
+    }
+  }
+  /**
+   * 横区間を左端・右端（両端を含む）・行の順で渡す。
+   * @param visit 区間ごとの処理
+   * @returns なし
+   */
+  eachRun(visit: (left: number, right: number, y: number) => void): void {
+    for (let i = 0; i < this.runs.length; i += 3) {
+      visit(this.runs[i], this.runs[i + 1], this.runs[i + 2]);
+    }
+  }
+  /**
+   * 走査順に形状用のセルへ変換する。
+   * @param なし
+   * @returns セル一覧
+   */
+  cells(): CellKey[] {
+    const cells: CellKey[] = [];
+    this.eachRun(
+      /**
+       * 配置用のキーに戻す。
+       * @param left 左端
+       * @param right 右端
+       * @param y 行
+       * @returns なし
+       */
+      (left, right, y) => {
+        for (let x = left; x <= right; x++) {
+          cells.push(key(x, y));
+        }
+      },
+    );
+    return cells;
+  }
+}
+
+/**
+ * 上下左右に連続する範囲を走査する。
+ * @param start 起点
+ * @param cols 分割列数
+ * @param rows 分割行数
+ * @param boundary 境界判定
+ * @param allowEdge 描画域の端を境界とするか
+ * @returns 連続範囲、範囲外や閉塞が必要なときの端への到達ならnull
+ */
+export function scanFill(
+  start: Cell,
+  cols: number,
+  rows: number,
+  boundary: (x: number, y: number) => boolean,
+  allowEdge: boolean,
+): FillArea | null {
   if (start.x < 0 || start.y < 0 || start.x >= cols || start.y >= rows) {
     return null;
   }
-  if (boundary(key(start.x, start.y))) {
-    return [];
-  }
-  const visited = new Uint8Array(Math.ceil((cols * rows) / 8));
+  const result = new FillArea(cols, rows);
   const stack: number[] = [start.y * cols + start.x];
-  const result: CellKey[] = [];
+
   /**
    * 訪問済みか境界か調べる。
    * @param x 列
@@ -33,8 +140,7 @@ export function enclosedFill(
    * @returns 走査を止めるか
    */
   function blocked(x: number, y: number): boolean {
-    const index = y * cols + x;
-    return !!(visited[index >> 3] & (1 << (index & 7))) || boundary(key(x, y));
+    return result.has(x, y) || boundary(x, y);
   }
   while (stack.length) {
     const index = stack.pop()!;
@@ -51,15 +157,14 @@ export function enclosedFill(
     while (right < cols - 1 && !blocked(right + 1, y)) {
       right++;
     }
-    if (!left || right === cols - 1 || !y || y === rows - 1) {
+    if (!allowEdge && (!left || right === cols - 1 || !y || y === rows - 1)) {
       return null;
     }
-    for (let x = left; x <= right; x++) {
-      const at = y * cols + x;
-      visited[at >> 3] |= 1 << (at & 7);
-      result.push(key(x, y));
-    }
+    result.add(left, right, y);
     for (const nextY of [y - 1, y + 1]) {
+      if (nextY < 0 || nextY >= rows) {
+        continue;
+      }
       let run = false;
       for (let x = left; x <= right; x++) {
         if (blocked(x, nextY)) {

@@ -15,8 +15,8 @@ async function brushWorkflow({ page }: { page: Page }): Promise<void> {
   await expect(slider).toBeHidden(); await page.getByRole('button', { name: '水域', exact: true }).click(); await clickCell(page, 5, 5);
   await slider.fill('2'); await clickCell(page, 8, 8);
   await slider.fill('1'); await clickCell(page, 12, 12);
-  await slider.fill('4'); await clickCell(page, 16, 16, ['Shift']);
-  await expect(page.locator('#toast')).toContainText('閉じた範囲');
+  await slider.fill('4'); await clickCell(page, 12, 12, ['Shift']);
+  expect((await saved(page)).paint['13,12']).toBeUndefined();
   expect((await saved(page)).paint['16,16']).toBeUndefined();
   await clickCell(page, 16, 16);
   const painted = await saved(page); expect(Object.keys(painted.paint)).toHaveLength(37);
@@ -36,7 +36,7 @@ async function brushWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '水域', exact: true }).click(); await slider.focus(); await slider.press('End'); await expect(slider).toHaveValue('8');
 }
 
-test('ブラシ1・2・4分割、Shiftで開放範囲を拒否、消去・名称範囲', brushWorkflow);
+test('ブラシ1・2・4分割、Shiftで同素材を維持、消去・名称範囲', brushWorkflow);
 
 /** 段差の範囲指定・下地・向き・消去・履歴と保存を検証する。@param fixture 画面 @returns 検証完了 */
 async function stairsWorkflow({ page }: { page: Page }): Promise<void> {

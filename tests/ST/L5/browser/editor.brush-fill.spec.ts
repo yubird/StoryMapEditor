@@ -1,5 +1,5 @@
 /**
- * @file 閉じた範囲の塗りつぶしで、予告・確定・取消と作図の再開が一致することを確認する。
+ * @file 地形と床材の塗りつぶしで、予告・確定・取消と作図の再開が一致することを確認する。
  * @see [ブラシの塗りつぶしと名前付きパレット](../../../../docs/specs/L5/editor.brush-fill-and-palettes.md)
  */
 import { savedProject, load } from '../../../helpers/editor-workspace.ts';
@@ -15,18 +15,29 @@ import { clickCell } from '../../../helpers/region-editor.ts';
 async function fills({ page }: { page: Page }): Promise<void> {
   for (const mode of ['map', 'terrain', 'floor'] as const) {
     const floor = mode !== 'map';
-    const doc = createDocument(), facility = addFacility(doc, 2, 2); facility.floorplan = createFloorplan(doc, facility, false); const view = floor ? facility.floorplan : doc;
+    const doc = createDocument(16, 16), facility = addFacility(doc, 2, 2); facility.floorplan = createFloorplan(doc, facility, false); const view = floor ? facility.floorplan : doc;
     for (let i = 20; i <= 28; i++) { view.paint[key(i, 20)] = 'forest'; view.paint[key(i, 28)] = 'forest'; view.paint[key(20, i)] = 'forest'; view.paint[key(28, i)] = 'forest'; } view.paint['24,24'] = 'water';
     if (mode === 'floor') { facility.floorplan.entrances = []; facility.floorplan.site = rectangle({ x: 0, y: 0 }, { x: 47, y: 47 }); for (const value of Object.keys(view.paint)) if (value !== '24,24') facility.floorplan.floors[value as `${number},${number}`] = 'wood'; view.paint = {}; }
     await load(page, doc); if (floor) { await selectFacility(page, facility); await enterFloorplan(page); }
     const forest = page.getByRole('button', { name: mode === 'floor' ? '板張り' : '森林', exact: true }); await forest.hover(); await page.mouse.down(); await expect(page.getByRole('menu', { name: 'ブラシの描き方' })).toBeVisible(); await page.mouse.up(); await page.getByRole('menuitemradio', { name: '塗りつぶし' }).click(); await resetStage(page);
-    await clickCell(page, mode === 'terrain' ? 23 : 24, mode === 'terrain' ? 23 : 24); const result = parseMapModel(JSON.stringify(await savedProject(page))), paint = mode === 'floor' ? result.facilities[0].floorplan!.floors : floor ? result.facilities[0].floorplan!.paint : result.paint; expect(Object.keys(paint)).toHaveLength(81); expect(paint['24,24']).toBe(mode === 'floor' ? 'wood' : mode === 'terrain' ? 'water' : 'forest'); expect(paint['23,23']).toBe(mode === 'floor' ? 'wood' : 'forest');
-    await clickCell(page, 40, 40); await expect(page.locator('#toast')).toContainText('閉じた範囲'); expect(parseMapModel(JSON.stringify(await savedProject(page)))).toEqual(result);
+    await clickCell(page, mode === 'terrain' ? 23 : 24, mode === 'terrain' ? 23 : 24); const result = parseMapModel(JSON.stringify(await savedProject(page))), paint = mode === 'floor' ? result.facilities[0].floorplan!.floors : floor ? result.facilities[0].floorplan!.paint : result.paint; expect(Object.keys(paint)).toHaveLength(floor ? 81 : 33); expect(paint['24,24']).toBe(mode === 'floor' ? 'wood' : mode === 'terrain' ? 'water' : 'forest'); expect(paint['23,23']).toBe(mode === 'floor' ? 'wood' : floor ? 'forest' : undefined);
+    await clickCell(page, 40, 40);
+    if (floor) {
+      await expect(page.locator('#toast')).toContainText('閉じた範囲');
+    } else {
+      const outer = parseMapModel(JSON.stringify(await savedProject(page))).paint;
+      expect(outer['0,0']).toBe('forest');
+      expect(outer['63,63']).toBe('forest');
+      expect(outer['8,8']).toBeUndefined();
+      expect(outer['23,23']).toBeUndefined();
+      await page.getByRole('button', { name: '戻す', exact: true }).click();
+    }
+    expect(parseMapModel(JSON.stringify(await savedProject(page)))).toEqual(result);
     await page.getByRole('button', { name: '戻す', exact: true }).click(); expect(parseMapModel(JSON.stringify(await savedProject(page)))).toEqual(doc);
     await page.getByRole('button', { name: 'やり直す', exact: true }).click(); expect(parseMapModel(JSON.stringify(await savedProject(page)))).toEqual(result);
   }
 }
-test('地域・間取りで同じブラシの閉塞内を塗りつぶし、開放拒否とUndo／Redo', fills);
+test('地域の地形の置換と端までの塗りつぶし、間取りの開放拒否とUndo／Redo', fills);
 
 test('通常とShiftの塗りつぶしはクリック前に内側だけを表示し、元の描き方を保持する', /** 描き方ごとの候補・適用範囲・Undoを確認する。@param fixture 画面 @returns 完了 */ async ({ page }) => {
   const doc = createDocument(16, 16);

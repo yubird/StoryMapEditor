@@ -8,7 +8,7 @@ import { addFacility, createDocument, facilityCells } from '../../../../src/feat
 import { createFloorplan } from '../../../../src/features/floorplan/document.ts';
 import { makeObject } from '../../../../src/features/placed-assets/objects.ts';
 import { applyPalette } from '../../../../src/features/palette/palette.ts';
-import { point, rectangle } from '../../../../src/utils/grid.ts';
+import { key, point, rectangle } from '../../../../src/utils/grid.ts';
 import { CANVAS_METRICS } from '../../../../src/features/canvas/metrics.ts';
 import type { CellKey, MapDocument } from '../../../../src/models/map.ts';
 import { load, openPlan, saved } from '../../../helpers/editor-workspace.ts';
@@ -219,7 +219,7 @@ test('Shift設置は地形・名称範囲・施設が囲む内側を初期形状
   for (const name of ['名称範囲', '施設', '駅']) {
     await load(page, doc);
     await page.getByRole('button', { name, exact: true }).click();
-    await clickCell(page, 16, 9, ['Shift']);
+    await clickCell(page, 9, 12, ['Shift']);
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await clickCell(page, 10, 14, ['Shift']);
     const dialog = page.getByRole('dialog');
@@ -228,6 +228,41 @@ test('Shift設置は地形・名称範囲・施設が囲む内側を初期形状
     const result = await saved(page);
     const cells = name === '名称範囲' ? result.labels.at(-1)!.cells : facilityCells(result.facilities.at(-1)!, result.division);
     expect(cells.sort()).toEqual([...interior].sort());
+  }
+});
+
+test('地域のShift設置は地図の角までを初期形状にして一度で戻せる', /** 端に接する空白を3種類の配置で選ぶ。@param fixture 画面 @returns 完了 */ async ({ page }) => {
+  const doc = createDocument(16, 16);
+  const corner = rectangle({ x: 0, y: 0 }, { x: 5, y: 3 });
+  for (let x = 0; x < 6; x++) doc.paint[key(x, 4)] = 'road';
+  for (let y = 0; y < 4; y++) doc.paint[key(6, y)] = 'forest';
+  for (const name of ['名称範囲', '施設', '駅']) {
+    await load(page, doc);
+    await page.getByRole('button', { name, exact: true }).click();
+    const canvas = page.locator('#map-canvas');
+    /** 通常の1基準セルの外と、境界を越えた空白の赤成分を読む。@param なし @returns 内外の色 */
+    async function colors(): Promise<number[]> {
+      return canvas.evaluate(/** 予告の着色を比較する。@param node 表示面 @returns 赤成分 */ node => {
+        const canvas = node as HTMLCanvasElement, ctx = canvas.getContext('2d')!, scale = canvas.width / canvas.clientWidth;
+        return [5, 8].map(/** セル中央を調べる。@param x 列 @returns 赤成分 */ x => ctx.getImageData((32 + (x + .5) * 8) * scale, 52 * scale, 1, 1).data[0]);
+      });
+    }
+    await canvas.hover({ position: { x: 52, y: 52 } });
+    await expect.poll(colors).toEqual([255, 255]);
+    await page.keyboard.down('Shift');
+    await expect.poll(/** 右端まで予告が届くのを待つ。@param なし @returns 内側の赤成分 */ async () => (await colors())[0]).toBeLessThan(200);
+    expect((await colors())[1]).toBe(255);
+    await page.mouse.down();
+    await page.mouse.up();
+    await page.keyboard.up('Shift');
+    const dialog = page.getByRole('dialog');
+    await dialog.getByLabel('名称', { exact: true }).fill('角');
+    await dialog.getByRole('button', { name: '確定', exact: true }).click();
+    const result = await saved(page);
+    const cells = name === '名称範囲' ? result.labels[0].cells : facilityCells(result.facilities[0], result.division);
+    expect(cells.sort()).toEqual([...corner].sort());
+    await page.getByRole('button', { name: '戻す', exact: true }).click();
+    expect(await saved(page)).toEqual(doc);
   }
 });
 

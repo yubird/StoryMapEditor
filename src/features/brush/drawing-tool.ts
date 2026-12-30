@@ -6,6 +6,7 @@ import { ToolChoiceMenu } from '../../components/tool-choice-menu.ts';
 import { outline } from '../canvas/render.ts';
 import { CANVAS_METRICS } from '../canvas/metrics.ts';
 import { brushPointer } from './replay.ts';
+import { FillArea } from './fill.ts';
 import { BrushPenTool } from './pen-tool.ts';
 import type { Cell, CellKey } from '../../models/map.ts';
 import { cell, rectangle } from '../../utils/grid.ts';
@@ -15,6 +16,8 @@ import { ShapeDraft } from './shape-draft.ts';
 import { labelButton, pressButton, themedButton } from '../../components/themed-button.ts';
 import { isThemedTextInput } from '../../components/themed-input.ts';
 import { focusToolCanvas, ToolTooltip } from '../../components/tool-tooltip.ts';
+
+type FillResult = CellKey[] | FillArea | null;
 
 export interface LineBrushContext {
   rectangle?: boolean;
@@ -29,7 +32,8 @@ export interface LineBrushContext {
   oy: number;
   color: string;
   aligned: boolean;
-  fill?: (at: Cell) => CellKey[] | null;
+  fill?: (at: Cell) => FillResult;
+  applyTerrain?: (area: FillArea) => void;
   fillNotice?: (message: string) => void;
   apply?: (cells: CellKey[]) => void;
 }
@@ -61,7 +65,7 @@ export class BrushLineTool {
   private pending: { key: string; start: Cell; end: Cell; shift: boolean } | null = null;
   private hover: PointerEvent | null = null;
   private shiftFill = false;
-  private fillPreview: { key: string; at: Cell; cells: CellKey[] | null } | null = null;
+  private fillPreview: { key: string; at: Cell; cells: FillResult } | null = null;
   private replay = false;
   private panPointer: number | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -427,7 +431,7 @@ export class BrushLineTool {
    * @param at 起点
    * @returns 予定セル、未閉塞ならnull
    */
-  private plannedFill(context: LineBrushContext, at: Cell): CellKey[] | null {
+  private plannedFill(context: LineBrushContext, at: Cell): FillResult {
     const cached = this.fillPreview;
     if (cached && cached.key === context.key && cached.at.x === at.x && cached.at.y === at.y) {
       return cached.cells;
@@ -738,6 +742,8 @@ export class BrushLineTool {
       const cells = this.plannedFill(context, at);
       if (!cells) {
         context.fillNotice?.('選択位置に閉じた範囲がありません。');
+      } else if (cells instanceof FillArea) {
+        context.applyTerrain?.(cells);
       } else if (cells.length) {
         context.apply?.(cells);
       }
@@ -1004,7 +1010,23 @@ export class BrushLineTool {
         at.y < context.rows
       ) {
         const cells = this.plannedFill(context, at);
-        if (cells?.length) {
+        if (cells instanceof FillArea) {
+          const { ox, oy, step } = context;
+          ctx.globalAlpha = 0.45;
+          ctx.fillStyle = '#25c485';
+          cells.eachRun(
+            /**
+             * 地形の予定範囲を行単位で描く。
+             * @param left 左端
+             * @param right 右端
+             * @param y 行
+             * @returns なし
+             */
+            (left, right, y) => {
+              ctx.fillRect(ox + left * step, oy + y * step, (right - left + 1) * step, step);
+            },
+          );
+        } else if (cells?.length) {
           this.drawCells(ctx, context, cells, context.rectangleIssue?.(cells) ? '#d34c57' : '#25c485', 0.45);
         }
       }
