@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../../../src/features/map/document.ts';
 import { createFloorplan } from '../../../src/features/floorplan/document.ts';
-import { parseMapModel } from '../../../src/features/persistence/files.ts';
+import { parseMapModel } from '../../../src/features/persistence/map-reader.ts';
 import { drawLabel } from '../../../src/features/canvas/render.ts';
 import { point } from '../../../src/utils/grid.ts';
 

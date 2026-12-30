@@ -6,7 +6,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {decodeFixture} from '../../helpers/package-codec.ts';
 import {roomGroupDocument} from '../../helpers/room-group.ts';
-import {parseMapModel} from '../../../src/features/persistence/files.ts';
+import {parseMapModel} from '../../../src/features/persistence/map-reader.ts';
 import {addFacility} from '../../../src/features/map/document.ts';
 import {landscape} from '../../../src/features/floorplan/environment.ts';
 import {addEntrance, defaultEntrance} from '../../../src/features/placed-assets/entrances.ts';

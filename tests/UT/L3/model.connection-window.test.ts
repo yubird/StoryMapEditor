@@ -10,7 +10,7 @@ import {installConnection,removeConnection,canPlaceConnection,validateLevels} fr
 import {layoutBounds,layoutCells} from '../../../src/features/floorplan/connection-layout.ts';
 import {fixturesBlockCells} from '../../../src/features/floorplan/fixture-collision.ts';
 import {validateLocalConstruction} from '../../../src/features/floorplan/local-validation.ts';
-import {parseMapModel} from '../../../src/features/persistence/files.ts';
+import {parseMapModel} from '../../../src/features/persistence/map-reader.ts';
 import {makeObject} from '../../../src/features/placed-assets/objects.ts';
 import {point,rectangle} from '../../../src/utils/grid.ts';
 import type {LevelConnection,PlanWall} from '../../../src/features/floorplan/model.ts';

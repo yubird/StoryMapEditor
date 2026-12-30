@@ -13,7 +13,7 @@ import { emptyFloor } from '../../../src/features/floorplan/floors.ts';
 import { canPlaceConnection, validateLevels } from '../../../src/features/floorplan/levels.ts';
 import { makeObject, objectPlacementError, objectCells, normalizeObject } from '../../../src/features/placed-assets/objects.ts';
 import { fitObjectName, objectDisplayName, fitCenteredObjectName } from '../../../src/features/placed-assets/object-name.ts';
-import { parseMapModel } from '../../../src/features/persistence/files.ts';
+import { parseMapModel } from '../../../src/features/persistence/map-reader.ts';
 import { History } from '../../../src/features/history/history.ts';
 import { point, position, rectangle } from '../../../src/utils/grid.ts';
 

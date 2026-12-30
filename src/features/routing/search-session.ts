@@ -1,8 +1,8 @@
 /**
- * @file 地域の探索条件を一時表示し、選択地点を保ったまま探索Workerを切り替える。
+ * @file 地域とワールドで探索を管理し、地域の探索条件とWorkerを切り替える。
  * @see [ルート探索](../../../docs/specs/L5/editor.route-search.md)
  */
-import { RouteSession } from '../routing/session.ts';
+import { RouteSession } from './session.ts';
 import WaRadio from '@awesome.me/webawesome/dist/components/radio/radio.js';
 import WaRadioGroup from '@awesome.me/webawesome/dist/components/radio-group/radio-group.js';
 import type { MapDocument } from '../../models/map.ts';
@@ -15,7 +15,7 @@ export class RegionRoute extends RouteSession {
    * @returns Worker
    */
   protected createWorker(): Worker {
-    return new Worker(new URL('./region-route.worker.ts', import.meta.url), { type: 'module' });
+    return new Worker(new URL('../map/region-route.worker.ts', import.meta.url), { type: 'module' });
   }
   /**
    * 右ペインで距離優先と時間優先を切り替える。

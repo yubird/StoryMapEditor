@@ -9,7 +9,7 @@ import { createFloorplan } from '../../../src/features/floorplan/document.ts';
 import { basementExitCells, installConnection, validateLevels } from '../../../src/features/floorplan/levels.ts';
 import { validateLocalConstruction } from '../../../src/features/floorplan/local-validation.ts';
 import { makeObject } from '../../../src/features/placed-assets/objects.ts';
-import { parseMapModel } from '../../../src/features/persistence/files.ts';
+import { parseMapModel } from '../../../src/features/persistence/map-reader.ts';
 import { bounds, point, rectangle } from '../../../src/utils/grid.ts';
 import type { LevelConnection, PlanWall } from '../../../src/features/floorplan/model.ts';
 

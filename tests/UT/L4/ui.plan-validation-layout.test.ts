@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../../../src/features/map/document.ts';
-import { validationLayout } from '../../../src/features/map/plan-validation-layout.ts';
+import { validationLayout } from '../../../src/features/map/floorplan-status-layout.ts';
 import type { Cell } from '../../../src/models/map.ts';
 import { key } from '../../../src/utils/grid.ts';
 

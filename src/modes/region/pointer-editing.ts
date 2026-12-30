@@ -1,12 +1,16 @@
+/**
+ * @file 地域上のポインター操作を編集内容に反映する。
+ * @see [地域モード](../../../docs/specs/L5/editor.region.md)
+ */
 import { cloneDrawing } from '../../models/tile-layer.ts';
 import { excluded } from '../../features/selection-filter/model.ts';
 import { refreshEntrances } from '../../features/placed-assets/entrances.ts';
 import { PlacementClipboard } from '../../app/placement-clipboard.ts';
 import { element } from '../../utils/element.ts';
 import { CANVAS_METRICS, handleHit } from '../../features/canvas/metrics.ts';
-import { selectLine, lineContainsCell } from '../../features/canvas/line-selection.ts';
+import { selectLine, lineContainsCell } from '../../features/canvas/row-column-selection.ts';
 import { isBrushReplay } from '../../features/brush/replay.ts';
-import { RegionRoute } from '../../features/map/route.ts';
+import { RegionRoute } from '../../features/routing/search-session.ts';
 import { stationLabelOverlaps } from '../../features/placed-assets/station-label.ts';
 import { editSnapshot, regionFacilitySnapshot } from '../../features/history/edit-snapshot.ts';
 import { paletteColor } from '../../features/palette/palette.ts';
@@ -31,13 +35,13 @@ import {
 import { bounds, columnName, key, point, position, rectangle } from '../../utils/grid.ts';
 import { connectedPaint, facilityCells } from '../../features/map/document.ts';
 import { nearestEntrance } from '../../features/placed-assets/entrances.ts';
-import { paintStairs, paintTerrainAt } from '../../features/brush/stairs.ts';
+import { paintStairs, paintTerrainAt } from '../../features/brush/terrain-brush.ts';
+import { eraseTrackPoint } from '../../features/brush/tracks.ts';
 import {
-  eraseTrackPoint,
   stationsError,
   createPlacementCheck,
   type PlacementCheck,
-} from '../../features/brush/tracks.ts';
+} from '../../features/placed-assets/facility-placement.ts';
 
 import type { RegionSelection } from './editor.ts';
 

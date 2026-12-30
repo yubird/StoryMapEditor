@@ -7,7 +7,7 @@ import { selectChoice } from '../../../helpers/dropdown.ts';
 import { pngPath } from '../../../helpers/evidence.ts';
 import { enterRegionFromWorld, canvasPoint } from '../../../helpers/canvas.ts';
 import { createDocument } from '../../../../src/features/map/document.ts';
-import { parseMapModel } from '../../../../src/features/persistence/files.ts';
+import { parseMapModel } from '../../../../src/features/persistence/map-reader.ts';
 import { encodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, _electron } from '@playwright/test';
 import { mkdtemp, writeFile } from 'node:fs/promises';

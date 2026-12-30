@@ -9,7 +9,7 @@ import { rangeAppearanceFields, rangeAppearanceValues } from '../../../src/featu
 import { createDocument, addFacility } from '../../../src/features/map/document.ts';
 import { makeObject } from '../../../src/features/placed-assets/objects.ts';
 import { createFloorplan } from '../../../src/features/floorplan/document.ts';
-import { parseMapModel } from '../../../src/features/persistence/files.ts';
+import { parseMapModel } from '../../../src/features/persistence/map-reader.ts';
 import { point } from '../../../src/utils/grid.ts';
 /** 新規の既定値と、旧範囲の既存表示を独立して扱う。@param なし @returns なし */
 function defaults(): void {

@@ -12,7 +12,7 @@ import { renderMap, type RenderArgs } from '../../../../src/features/mcp/render.
 import {checkImagePoint,effectiveZoomPercent,imageView,pixelDistanceMeters,pixelRect,imageSizes} from '../../../../src/features/mcp/image-frame.ts';
 import {clipSegment} from '../../../../src/features/mcp/pixel-path.ts';
 import {routeDetails} from '../../../../src/features/mcp/routes.ts';
-import {walking} from '../../../../src/features/routing/network.ts';
+import {walking} from '../../../../src/features/routing/travel-mode.ts';
 
 test('選択フィルターの全項目で適用モードと本体・名称指定の優先範囲を区別する',
   /** すべてオフの取得結果で、初回と再描画の優先関係を照合する。@param なし @returns なし */

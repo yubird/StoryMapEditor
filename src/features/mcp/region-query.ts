@@ -9,20 +9,13 @@ import { routeSpeeds } from './routes.ts';
 import { outsideRoads } from '../routing/station-walk.ts';
 import { facilityCells } from '../placed-assets/facility-cells.ts';
 import type { Ride, StationAction } from '../routing/rail-links.ts';
-import {
-  edgeLength,
-  levels,
-  nearLine,
-  nearRouteMarker,
-  routeKey,
-  travelMinutes,
-  type LineRoute,
-} from '../routing/network.ts';
+import { edgeLength, nearLine, nearRouteMarker, routeKey, travelMinutes, type LineRoute } from '../routing/network.ts';
+import { levels } from '../routing/travel-mode.ts';
 import { tunnelGeometry, tunnelPartsIn } from './tunnel-geometry.ts';
 import { PAINTS, type Bounds, type Cell, type CellKey, type MapDocument, type Paint } from '../../models/map.ts';
 import { cell, key } from '../../utils/grid.ts';
 import { trackPath } from '../track/geometry.ts';
-import { findRegionWalk, regionWalkStop, type RegionWalk } from '../map/route-path.ts';
+import { findRegionWalk, regionWalkStop, type RegionWalk } from '../map/region-route-search.ts';
 import { routeMeters, walkingEstimates } from '../routing/walking.ts';
 import type { RegionArgs, RegionRequest, Stop } from './region.ts';
 

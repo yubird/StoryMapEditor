@@ -14,7 +14,7 @@ import { projectJSON, type SavedLayers } from './serialization.ts';
 import { requirePackageObject, splitPackage, unpackFloor } from './package-schema.ts';
 import { createPackageZip } from './package-zip.ts';
 import { PackageStore } from './package-store.ts';
-import { parseMapModelValue, validateFixedDivision } from './files.ts';
+import { parseMapModelValue, validateFixedDivision } from './map-reader.ts';
 
 /**
  * 文書を保存用に正規化し、未表示の間取りも引き継ぐ。

@@ -4,7 +4,8 @@
  */
 import type { Cell, MapDrawing } from '../../models/map.ts';
 import { key } from '../../utils/grid.ts';
-import { lengthOf, levels, travelMinutes, routeKey, type LineRoute, type TravelMode } from '../routing/network.ts';
+import { lengthOf, travelMinutes, routeKey, type LineRoute } from '../routing/network.ts';
+import { levels, type TravelMode } from '../routing/travel-mode.ts';
 
 /**
  * 頂点をMCPの基準セル座標へ変換する。

@@ -207,7 +207,7 @@ macOSパッケージに含めるElectronの言語データは日本語と英語�
 | 実装 | `openSettings / installMcpSettings / validMcpPort` | 設定画面、担当判定、待受と保存の切替 | [settings.ts](../../../src/app/settings.ts)、[MCP設定](../../../src/desktop/mcp/settings.ts)、[ポート範囲](../../../src/desktop/mcp/port.ts) |
 | テスト | 設定メニューでMCPを許可してトークンをコピーし、再起動と失効を確認する | 設定保存、ポート境界と競合、発行時のコピー・再発行・失効 | [mcp.tools.e2e.ts](../../../tests/ST/L6/mcp/mcp.tools.e2e.ts) |
 | 実装 | `PRESET_LIMIT` / `validateUserPresetCount` | 標準を含む共通の登録上限を定め、追加分の件数を検証する | [presets.ts](../../../src/models/presets.ts) |
-| 実装 | `isPresetSpeed` / `adjacentSpeed` / `speedLimit` / `adjustSpeeds` | 速度帯の刻みと段階別の上下限を判定し、順序が崩れるときに隣の値を調整する | [network.ts](../../../src/features/routing/network.ts) |
+| 実装 | `isPresetSpeed` / `adjacentSpeed` / `speedLimit` / `adjustSpeeds` | 速度帯の刻みと段階別の上下限を判定し、順序が崩れるときに隣の値を調整する | [travel-mode.ts](../../../src/features/routing/travel-mode.ts) |
 | テスト | 戸・窓・光源・移動手段は標準込み各40件で追加だけを止め、削除確定後に再開する | 追加制限が解除されるタイミングを確認する | [ui.application-menu.spec.ts](../../../tests/ST/L4/browser/ui.application-menu.spec.ts) |
 | テスト | 移動手段の三段階の連動と速度幅の個別調整 | 速度順を守れる範囲で他の入力値を維持することを確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
 | テスト | 移動手段の速度は同値・逆転時だけ連動し、下限でも順序を保つ | 最小値付近の連動と独立した調整を確認する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |

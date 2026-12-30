@@ -12,7 +12,7 @@ import { createDocument, addFacility } from '../../../src/features/map/document.
 import { createFloorplan, makeFixture, fixtureOffsets } from '../../../src/features/floorplan/document.ts';
 import { detectRoom, selectRoomCells, registerRoomCells, roomMatches } from '../../../src/features/floorplan/rooms.ts';
 import { placeRoomGroup } from '../../../src/features/floorplan/room-group.ts';
-import { parseMapModel } from '../../../src/features/persistence/files.ts';
+import { parseMapModel } from '../../../src/features/persistence/map-reader.ts';
 import { point, position } from '../../../src/utils/grid.ts';
 
 /** 寝室と押入れ、独立した隣室を持つ間取りを作る。@param なし @returns 文書と各閉塞空間 */

@@ -1,11 +1,15 @@
+/**
+ * @file 地域の経路とレイヤーの照会をWorkerへ渡す。
+ * @see [get_region_route](../../../docs/specs/L6/mcp/mcp.get-region-route.md)
+ */
 import { workerDrawing } from '../../models/tile-layer.ts';
 import type { RouteBook } from '../routing/network.ts';
 import type { Bounds, Cell, CellKey, Facility, MapDocument, MapDrawing } from '../../models/map.ts';
 import { waitForQuery } from './worker-query.ts';
 import { key } from '../../utils/grid.ts';
 import { mapBlocks } from '../canvas/map-blocks.ts';
-import type { RegionWalk } from '../map/route-path.ts';
-import type { RegionRoute } from '../map/route.ts';
+import type { RegionWalk } from '../map/region-route-search.ts';
+import type { RegionRoute } from '../routing/search-session.ts';
 import type { TrackSurface } from '../track/model.ts';
 
 export type Stop =

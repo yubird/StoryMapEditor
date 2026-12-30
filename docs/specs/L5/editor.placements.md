@@ -49,6 +49,7 @@
 
 | 種別 | 処理名・ケース名 | 概要 | リンク |
 | --- | --- | --- | --- |
+| 実装 | `createPlacementCheck / placementError / stationOccupancyError` | 施設と駅の配置条件や重なりを検証する | [facility-placement.ts](../../../src/features/placed-assets/facility-placement.ts) |
 | 実装 | `copyTarget`・`canPaste`・`pastePlaced` | 対象、図面、縮尺を照合し、配置先を検査して複製する | [コピーとペースト](../../../src/app/placement-clipboard.ts) |
 | 実装 | `runCommand`・`cancelEditorStep` | 光源と他の設置物のペーストを振り分け、待機を解除する | [編集画面](../../../src/app/editor.ts) |
 | テスト | ペーストガイドの左上は刻みに揃い、通常操作で分割セルに揃い負の形状原点にも対応する | 貼り付け候補の原点と移動単位を照合する | [model.paste-preview.test.ts](../../../tests/UT/L3/model.paste-preview.test.ts) |
@@ -56,5 +57,5 @@
 | テスト | 施設のコピーとペーストは間取りを独立複製し、重複拒否とUndo | 施設と間取りの複製結果を確認する | [施設](../../../tests/ST/L5/browser/editor.objects.spec.ts) |
 | テスト | 家具・景観のコピーとペースト、独立ID・配置制約・取消・Undo／Redo | 配置失敗と取消、確定後の履歴を確認する | [家具・景観](../../../tests/ST/L5/browser/editor.objects.spec.ts) |
 | テスト | 間取りの壁際と家具の上で設置面が変わり、壁灯の不適合な貼り付けを拒否する | 設置面と壁灯の制約を確認する | [光源](../../../tests/ST/L5/browser/editor.lights.spec.ts) |
-| 実装 | `confirmShape`・`closeShape` | 確定できない下書きを保持し、終了時に図面へフォーカスを戻す | [形状変更](../../../src/features/brush/line-tool.ts) |
+| 実装 | `confirmShape`・`closeShape` | 確定できない下書きを保持し、終了時に図面へフォーカスを戻す | [形状変更](../../../src/features/brush/drawing-tool.ts) |
 | テスト | 形状パレットの直線・ペン曲線・塗りつぶしとEscapeは同じ下書きに作用する | 名称範囲を使い、共通パレットの入力途中と待機中の取消を確認する | [共通パレットの画面試験](../../../tests/ST/L5/browser/editor.shape-brush.spec.ts) |

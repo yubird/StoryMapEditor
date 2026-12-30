@@ -1,14 +1,19 @@
+/**
+ * @file 間取りを作成し、壁や建具と行列の変更を反映する。
+ * @see [地域・間取りの基本編集](../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
 import { cloneDrawing } from '../../models/tile-layer.ts';
 import { editDrawingGrid, extendDrawingGrid } from '../canvas/drawing-grid.ts';
 import { shiftTunnels, tunnelIntersectsRange } from '../tunnel/grid.ts';
-import { shiftTrackLines, trackOccupiesAxis } from '../track/geometry.ts';
-import { configureFixture } from './materials.ts';
+import { trackOccupiesAxis } from '../track/geometry.ts';
+import { shiftTrackLines } from '../track/connection-edit.ts';
+import { configureFixture } from './fixture-materials.ts';
 import { PLAN_INITIAL_SIZE, PLAN_MIN_SIZE, PLAN_MAX_SIZE, PLAN_SITE_MARGIN } from './limits.ts';
 import { objectCells } from '../placed-assets/objects.ts';
 import { allFloors } from './floors.ts';
 import { inheritPlanEntrances } from './entrances.ts';
 import { facilityCells } from '../map/document.ts';
-import { defaultMaterial, FIXTURE_MATERIALS } from './materials.ts';
+import { defaultMaterial, FIXTURE_MATERIALS } from './fixture-materials.ts';
 import type { Cell, CellKey, Division, Edge, Facility, MapDocument } from '../../models/map.ts';
 import { bounds, cell, key, point, position } from '../../utils/grid.ts';
 import { roadPassable } from '../brush/tracks.ts';

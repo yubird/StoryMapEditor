@@ -1,6 +1,10 @@
+/**
+ * @file 敷地を間取りに引き継げるか外接寸法で判定する。
+ * @see [地域・間取りの基本編集](../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
 import { shapeBounds } from '../placed-assets/shape-bounds.ts';
 import type { Facility, MapDocument } from '../../models/map.ts';
-import { SITE_LIMIT_MESSAGE, SITE_MAX_METERS } from '../../modes/floorplan/config.ts';
+import { SITE_LIMIT_MESSAGE, SITE_MAX_METERS } from './limits.ts';
 
 export { SITE_LIMIT_MESSAGE, SITE_MAX_METERS };
 /**

@@ -384,7 +384,7 @@ test('地域を拡張して空白の行列を詰めても軌道ルートの描�
   /** 保存前の履歴と駅間の距離を含めて検証する。@param なし @returns 完了 */
   async()=>{
     const {addEdge,deleteLine}=await import('../../../src/features/map/document.ts');
-    const {deleteMapLines}=await import('../../../src/features/map/line-edit.ts');
+    const {deleteMapLines}=await import('../../../src/features/map/row-column-edit.ts');
     const doc=straight();
     const original=draftOf(new RailNetwork(doc),'AC').route;
     doc.railRoutes=[original];

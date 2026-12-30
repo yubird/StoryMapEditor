@@ -19,7 +19,7 @@ import { test, expect, _electron } from '@playwright/test';
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { packageFloorplanIds, packageMapDocument, loadPackageFloorplan } from '../../../../src/features/persistence/package-file.ts';
 import { joinPackage } from '../../../../src/features/persistence/package-schema.ts';
-import { parseMapModel } from '../../../../src/features/persistence/files.ts';
+import { parseMapModel } from '../../../../src/features/persistence/map-reader.ts';
 import { packageFixture } from '../../../helpers/package.ts';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';

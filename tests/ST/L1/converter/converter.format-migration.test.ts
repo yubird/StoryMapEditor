@@ -14,7 +14,7 @@ import { objectBounds } from '../../../../src/features/placed-assets/objects.ts'
 import { encodeV130 } from '../../../helpers/converter-work.ts';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
 import { createPackageZip, PackageZip } from '../../../../src/features/persistence/package-zip.ts';
-import { WORLD_SCALES } from '../../../../src/modes/world/config.ts';
+import { WORLD_SCALES } from '../../../../src/features/world/limits.ts';
 import { worldState } from '../../../../src/features/world/editing.ts';
 import { worldPoint } from '../../../../src/features/world/position.ts';
 

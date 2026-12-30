@@ -9,7 +9,7 @@ import { labelInput, numberStepperIcons, WaInput, WaNumberInput } from '../../co
 import { mountDropdown } from '../../components/themed-dropdown.ts';
 import { themedSwitch } from '../../components/themed-switch.ts';
 import { WORLD_MAX, WORLD_MIN, WORLD_STANDARD_MAX, worldCreationError, type WorldDocument } from './model.ts';
-import { WORLD_INITIAL_SIZE, WORLD_SCALES } from '../../modes/world/config.ts';
+import { WORLD_INITIAL_SIZE, WORLD_SCALES } from './limits.ts';
 import { WORLD_TRAVEL, travelTime } from './travel.ts';
 
 /**

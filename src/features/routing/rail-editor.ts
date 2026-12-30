@@ -7,7 +7,7 @@ import type { Field, InputDialog } from '../../components/dialog.ts';
 import { themedButton } from '../../components/themed-button.ts';
 import type { Cell, Facility, MapDocument } from '../../models/map.ts';
 import { shapeAt } from '../canvas/shape-index.ts';
-import { walking, type TravelMode } from './network.ts';
+import { walking, type TravelMode } from './travel-mode.ts';
 import { RailDraft, type RailRoute } from './rail-draft.ts';
 import { RailNetwork, railMeters } from './rail-path.ts';
 import { drawRouteStroke, ROUTE_COLOR } from './render.ts';

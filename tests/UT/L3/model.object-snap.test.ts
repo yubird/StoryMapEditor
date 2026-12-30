@@ -12,7 +12,7 @@ import { duplicatePlaced } from '../../../src/features/placed-assets/duplicate.t
 import { objectBounds, recenterObject } from '../../../src/features/placed-assets/objects.ts';
 import { resizeObjectAtWalls, objectOverlapsWall } from '../../../src/features/placed-assets/object-wall-snap.ts';
 import { CANVAS_METRICS } from '../../../src/features/canvas/metrics.ts';
-import { parseMapModel } from '../../../src/features/persistence/files.ts';
+import { parseMapModel } from '../../../src/features/persistence/map-reader.ts';
 import { point, position, rectangle } from '../../../src/utils/grid.ts';
 import type { Division } from '../../../src/models/map.ts';
 

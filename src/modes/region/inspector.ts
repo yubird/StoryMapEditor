@@ -1,6 +1,10 @@
+/**
+ * @file 地域の選択状態に応じて設定欄を表示する。
+ * @see [地域モード](../../../docs/specs/L5/editor.region.md)
+ */
 import { inspectorSelection } from '../../components/inspector-details.ts';
 import { formatShapeMeasurements } from '../../features/canvas/area.ts';
-import { lineSelectionText } from '../../features/canvas/line-selection.ts';
+import { lineSelectionText } from '../../features/canvas/row-column-selection.ts';
 import { PAINTS } from '../../models/map.ts';
 import { columnName, position } from '../../utils/grid.ts';
 

@@ -9,7 +9,7 @@
 import { saveRailRoutes, readRailRoutes, type SavedRailRoute } from '../../features/routing/rail-persistence.ts';
 import { draftJSON } from '../../features/persistence/serialization.ts';
 import { cloneDrawing, pixelView, tileLayer } from '../../models/tile-layer.ts';
-import { walking } from '../../features/routing/network.ts';
+import { walking } from '../../features/routing/travel-mode.ts';
 import { validateRegionHeights } from '../../features/floorplan/persistence.ts';
 import type { TravelReference } from '../../features/history/work-history.ts';
 import { createDocument } from '../../features/map/document.ts';
@@ -27,7 +27,7 @@ import {
 import { packageFloorplanIds } from '../../features/persistence/package-file.ts';
 import { defaultPalettes, replacePalette } from '../../features/palette/palette.ts';
 import { InputDialog } from '../../components/dialog.ts';
-import { BrushLineTool } from '../../features/brush/line-tool.ts';
+import { BrushLineTool } from '../../features/brush/drawing-tool.ts';
 import { WorkHistory, type HistoryDirection, type WorkEdit } from '../../features/history/work-history.ts';
 import { restore } from '../../features/history/history.ts';
 import type { PlannedRegion } from '../../features/world/terrain/plan.ts';

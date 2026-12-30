@@ -967,7 +967,7 @@ async function railRegion(page:Page,count:number):Promise<void>{
   await page.goto('/');
   if(!count)await openFixture(page,doc);
   else{
-    const modes:import('../../../../src/features/routing/network.ts').TravelMode[]=[];
+    const modes:import('../../../../src/features/routing/travel-mode.ts').TravelMode[]=[];
     for(const name of ['電車','気動車'].slice(0,count))modes.push({id:crypto.randomUUID(),name,railEligible:true,instant:false,speeds:[20,40,60]});
     const buffer=await encodeFixture(JSON.stringify(doc),{worldRoutes:[],modes});
     await page.locator('#file').setInputFiles({name:'rail.smepkg',mimeType:'application/x-smepkg',buffer});

@@ -68,17 +68,18 @@
 | テスト | 既存の並行線や複数候補から最短経路を選び、到達不能の場合だけ削除候補にする | 短絡と到達不能を区別する | [model.rail-routes.test.ts](../../../tests/UT/L3/model.rail-routes.test.ts) |
 | テスト | 線路の再接続は分割セルの半幅までを含み、斜線を固定して枝の先だけを補正する | 距離の境界と接続先の位置を確認する | [model.track-segments.test.ts](../../../tests/UT/L3/model.track-segments.test.ts) |
 | テスト | 再接続で単なる交差と複数候補を除外し、T字を残して直線だけを統合する | 曖昧な接続先と直線統合の扱いを確認する | [model.track-segments.test.ts](../../../tests/UT/L3/model.track-segments.test.ts) |
+| 実装 | `eraseTrackPoint / roadPassable` | 線路のポイントを消去し、道の通行可否を判定する | [tracks.ts](../../../src/features/brush/tracks.ts) |
 | 実装 | `regionReconnection` | 未接続端の補正と直線統合を下書きで検証する | [reconnect.ts](../../../src/features/track/reconnect.ts) |
 | 実装 | `buildTrackGraph` | 線路の両端と分岐を共有する接続点を作る | [graph.ts](../../../src/features/track/graph.ts) |
 | 実装 | `TrackMenu` | 地域の線路の作図と消去を切り替える | [track-edit.ts](../../../src/app/track-edit.ts) |
 | 実装 | `ToolPairMenu` | 線路とルート設定で長押しやキー操作を処理し、親ボタンへ反映する | [tool-choice-menu.ts](../../../src/components/tool-choice-menu.ts) |
-| 実装 | `RailTools.previewErase / eraseTrack` | クリックで消す線分を強調し、下書きから除く | [rail-tools.ts](../../../src/app/rail-tools.ts) |
+| 実装 | `RailTools.previewErase / eraseTrack` | クリックで消す線分を強調し、下書きから除く | [track-tunnel-tools.ts](../../../src/app/track-tunnel-tools.ts) |
 | 実装 | `TrackEdit.confirm` | 地域の線路の下書きを検証し、駅の変更と共通の処理でルートの削除を確認する | [track-edit.ts](../../../src/app/track-edit.ts) |
 | 実装 | `reviseRailRoutes` | 停車駅ごとに経路と通過駅を再計算し、到達できないルートを抽出する | [rail-revision.ts](../../../src/features/routing/rail-revision.ts) |
 | 実装 | `drawTrackConnections` | 駅・施設、分岐、未接続端を共有接続点から描き分ける | [render.ts](../../../src/features/track/render.ts) |
-| 実装 | syncStationConnections | 線路と駅の接続を更新する | [geometry.ts](../../../src/features/track/geometry.ts) |
+| 実装 | syncStationConnections | 線路と駅の接続を更新する | [connection-edit.ts](../../../src/features/track/connection-edit.ts) |
 | 実装 | `TrackEditor` | 線分の入力、一括確定・取消と選択・編集を処理する | [editor.ts](../../../src/features/track/editor.ts) |
-| 実装 | `RailTools.trackDown / applyTrackCandidates` | 地域と間取りで線路の入力を受け、確定した線分を適用する | [rail-tools.ts](../../../src/app/rail-tools.ts) |
+| 実装 | `RailTools.trackDown / applyTrackCandidates` | 地域と間取りで線路の入力を受け、確定した線分を適用する | [track-tunnel-tools.ts](../../../src/app/track-tunnel-tools.ts) |
 | 実装 | `trackSegmentError / stationTrackError` | 駅や施設への侵入や不正な重複などを検証する | [geometry.ts](../../../src/features/track/geometry.ts) |
 | テスト | 共有端点と分岐をたどり、同じ位置にある別の未接続線に移らない | 線路の共有接続点と交差だけの点を駅間探索で区別する | [model.rail-routes.test.ts](../../../tests/UT/L3/model.rail-routes.test.ts) |
 | テスト | 近道の通過駅を再取得し、削除した駅に0分停車していたルートだけを警告する | 再編集、通過駅の変更、停車駅削除の扱いを照合する | [model.rail-routes.test.ts](../../../tests/UT/L3/model.rail-routes.test.ts) |

@@ -6,7 +6,7 @@ import { saveRailRoutes } from '../routing/rail-persistence.ts';
 import type { Floorplan } from '../floorplan/model.ts';
 import { cloneDrawing, pixelView, tileLayer } from '../../models/tile-layer.ts';
 import { allFloors } from '../floorplan/floors.ts';
-import { furnitureNames } from '../placed-assets/name-history.ts';
+import { furnitureNames } from '../placed-assets/furniture-name-history.ts';
 import { normalizeRoomLabels } from '../floorplan/room-label.ts';
 import { paletteJSON } from '../palette/palette.ts';
 import type { MapDocument } from '../../models/map.ts';

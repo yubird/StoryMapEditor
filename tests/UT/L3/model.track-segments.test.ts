@@ -2,7 +2,8 @@
  * @file 線路の編集・保存で分岐と駅の接続や配置条件を保つことを確認する。
  * @see [地域・間取りの線路編集](../../../docs/specs/L5/editor.track-lines.md)
  */
-import { placementError, createPlacementCheck, roadPassable, stationError, stationsError } from '../../../src/features/brush/tracks.ts';
+import { roadPassable } from '../../../src/features/brush/tracks.ts';
+import { placementError, createPlacementCheck, stationError, stationsError } from '../../../src/features/placed-assets/facility-placement.ts';
 import { blankFillBoundary } from '../../../src/features/brush/fill.ts';
 import { duplicatePlaced } from '../../../src/features/placed-assets/duplicate.ts';
 import { createFloorplan } from '../../../src/features/floorplan/document.ts';
@@ -13,13 +14,14 @@ import assert from 'node:assert/strict';
 import { createDocument, addFacility, addEdge, deleteLine, recenterFacility } from '../../../src/features/map/document.ts';
 import { point } from '../../../src/utils/grid.ts';
 import { regionReconnection, repairTrackEnds, canReconnectTrackEnd } from '../../../src/features/track/reconnect.ts';
-import { trackEndpoint, trackPath, hitTrack, cleanTrackConnections, connectTracks, syncStationConnections, trackSegmentError, snapTrackEndpoint, eraseTrackCell } from '../../../src/features/track/geometry.ts';
+import { trackEndpoint, trackPath, hitTrack, trackSegmentError, snapTrackEndpoint } from '../../../src/features/track/geometry.ts';
+import { cleanTrackConnections, connectTracks, syncStationConnections, eraseTrackCell } from '../../../src/features/track/connection-edit.ts';
 import { parseTrackLines, validateTrackLines } from '../../../src/features/track/persistence.ts';
 import { encodePackage, packageMapDocument, loadPackageFloorplan } from '../../../src/features/persistence/package-file.ts';
 import { PackageStore } from '../../../src/features/persistence/package-store.ts';
 import { type TrackSegment } from '../../../src/features/track/model.ts';
 import { readPackageModel } from '../../helpers/package.ts';
-import { parseMapModel } from '../../../src/features/persistence/files.ts';
+import { parseMapModel } from '../../../src/features/persistence/map-reader.ts';
 
 /** 分割セル座標から試験線を作る。@param id ID @param ax 始点列 @param ay 始点行 @param bx 終点列 @param by 終点行 @returns 線路 */
 function line(id: string, ax: number, ay: number, bx: number, by: number): TrackSegment { return { id, start: point(ax, ay, 4), end: point(bx, by, 4) }; }

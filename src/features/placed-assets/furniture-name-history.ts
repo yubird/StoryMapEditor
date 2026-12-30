@@ -1,3 +1,7 @@
+/**
+ * @file 配置済みの家具名を集約し、名称候補の履歴を整える。
+ * @see [家具の配置](../../../docs/specs/L5/editor.placed-objects.md)
+ */
 import type { MapDocument } from '../../models/map.ts';
 import { allFloors } from '../floorplan/floors.ts';
 /**

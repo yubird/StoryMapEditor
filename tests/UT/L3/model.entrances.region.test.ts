@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addEdge, addFacility, createDocument, deleteLine, recenterFacility } from '../../../src/features/map/document.ts';
 import { addEntrance, entranceOnBoundary, nearestEntrance } from '../../../src/features/placed-assets/entrances.ts';
-import { parseMapModel } from '../../../src/features/persistence/files.ts';
+import { parseMapModel } from '../../../src/features/persistence/map-reader.ts';
 
 /** 出入り口の初期位置・辺・上限・形状追従と座標維持を検証する。@param なし @returns なし */
 function entrances(): void {

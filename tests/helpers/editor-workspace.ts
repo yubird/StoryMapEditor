@@ -6,7 +6,7 @@ import { setSwitch } from './switch.ts';
 import { enterFloorplan, enterRegionFromWorld } from './canvas.ts';
 import { readPackageModel } from './package.ts';
 import { projectJSON } from '../../src/features/persistence/serialization.ts';
-import { parseMapModel } from '../../src/features/persistence/files.ts';
+import { parseMapModel } from '../../src/features/persistence/map-reader.ts';
 import { CANVAS_METRICS } from '../../src/features/canvas/metrics.ts';
 import { decodeFixture, encodeFixture } from './package-codec.ts';
 import { type Page } from '@playwright/test';

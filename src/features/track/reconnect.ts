@@ -4,7 +4,8 @@
  */
 import type { Cell, MapDocument } from '../../models/map.ts';
 import { key } from '../../utils/grid.ts';
-import { connectTracks, trackCenter, trackSegmentError } from './geometry.ts';
+import { trackCenter, trackSegmentError } from './geometry.ts';
+import { connectTracks } from './connection-edit.ts';
 import { buildTrackGraph } from './graph.ts';
 import { closestTrackPoint, type TrackLine } from './line-geometry.ts';
 import type { TrackSegment, TrackSurface } from './model.ts';

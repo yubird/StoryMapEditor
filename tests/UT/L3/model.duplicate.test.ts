@@ -9,7 +9,7 @@ import { makeObject } from '../../../src/features/placed-assets/objects.ts';
 import { createDocument, addFacility } from '../../../src/features/map/document.ts';
 import { makeTestFixture } from '../../helpers/package-codec.ts';
 import { createFloorplan } from '../../../src/features/floorplan/document.ts';
-import { parseMapModel } from '../../../src/features/persistence/files.ts';
+import { parseMapModel } from '../../../src/features/persistence/map-reader.ts';
 import { point, position } from '../../../src/utils/grid.ts';
 
 /** ブラシ形状・色・文字方向と名称相対位置を保った独立コピーを確認する。@param なし @returns なし */

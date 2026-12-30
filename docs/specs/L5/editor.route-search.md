@@ -115,7 +115,7 @@
 | 実装 | `RailDraft` | 停車駅列を編集し、既存路線との停車駅列全体の重複を検証する | [rail-draft.ts](../../../src/features/routing/rail-draft.ts) |
 | 実装 | `pop` | 到着費用の見積もりが最小の候補を取り出す | [frontier.ts](../../../src/features/routing/frontier.ts) |
 | 実装 | `queryRegion` | 経由地を指定した地域の照会で地形から道を抽出する | [region-query.ts](../../../src/features/mcp/region-query.ts) |
-| 実装 | `RegionRoute` | Workerによる行程の探索と画面への反映を管理する | [route.ts](../../../src/features/map/route.ts) |
+| 実装 | `RegionRoute` | Workerによる行程の探索と画面への反映を管理する | [search-session.ts](../../../src/features/routing/search-session.ts) |
 | 実装 | `journeyBounds` | 道路の連結、乗降条件、経由順を使って目的地までの費用の下限を求める | [journey-bounds.ts](../../../src/features/routing/journey-bounds.ts) |
 | 実装 | `findJourney` | 経由順を保って距離、標準所要時間、乗り換え回数を比較し、経由地に応じて移動手段を優先する | [journey.ts](../../../src/features/routing/journey.ts) |
 | 実装 | `routeMarkers` / `nearRouteMarker` | 通常ルートの端点と共有頂点を抽出して指定位置と照合する | [network.ts](../../../src/features/routing/network.ts) |
@@ -144,7 +144,7 @@
 | テスト | 経由駅の連続追加で徒歩区間が乗車に変わり、右クリック解除で元の行程に戻る | 途中下車できる駅間で制約の追加・解除を照合する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
 | テスト | 右ペインで探索条件を切り替え、経由駅に停車する行程を維持する | 旧応答の破棄、経由駅の維持と個別解除、探索解除時の初期化を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
 | テスト | 地域の通常ルートは端点と分岐に丸を表示し経由地にできる | 共有点の強調、線上の発着と経由地点の制限を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
-| 実装 | `findRegionWalk` | 道路・坑口・トンネル・設定ルートを通る最短行程を実距離で求める | [route-path.ts](../../../src/features/map/route-path.ts) |
+| 実装 | `findRegionWalk` | 道路・坑口・トンネル・設定ルートを通る最短行程を実距離で求める | [region-route-search.ts](../../../src/features/map/region-route-search.ts) |
 | テスト | 通常ルートは駅の横断・駅内終点を許し、指定した共有頂点だけを駅の移動と変形に追従させる | 駅を移動・変形・削除した場合の接続と一般施設の横断禁止を確認する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
 | テスト | 駅の出入り口を指定した通常ルートだけが移動に追従し、出入り口の削除とUndo・Redoで接続を切り替える | 始点・終点の指定、共有頂点の移動と削除、番号変更と保存履歴を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
 | テスト | 駅を横断する通常ルートは制御点で出入り口を指定したときだけ接続する | 横断する線への制御点追加と、同位置に作り直した出入り口への再接続を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
@@ -183,7 +183,7 @@
 | テスト | 速度比率の範囲と刻み、移動速度の小数を保つ | 比率の範囲・刻みと適用後の速度の精度を確認する | [model.route-search.test.ts](../../../tests/UT/L3/model.route-search.test.ts) |
 | 実装 | `editSnapshot` | 履歴用に頂点と割り当てを複製する | [edit-snapshot.ts](../../../src/features/history/edit-snapshot.ts) |
 | 実装 | `shiftDocument` | 地域の行列変更に合わせて頂点をずらす | [document.ts](../../../src/features/map/document.ts) |
-| 実装 | `mapLinesOccupied` / `deleteMapLines` | 削除範囲を通る線を検出し、残る線の座標を調整する | [line-edit.ts](../../../src/features/map/line-edit.ts) |
+| 実装 | `mapLinesOccupied` / `deleteMapLines` | 削除範囲を通る線を検出し、残る線の座標を調整する | [row-column-edit.ts](../../../src/features/map/row-column-edit.ts) |
 | 実装 | `renderRegion` | 地域のルートと編集状態を描く | [viewport.ts](../../../src/modes/region/viewport.ts) |
 | 実装 | `endpointAt` / `speedPreview` | セル中央への補正後に共有点を照合し、移動手段設定では速度と比率欄の状態を更新する | [line-editor.ts](../../../src/features/routing/line-editor.ts) |
 | 実装 | `InputDialog` / `updateNote` | 設定中のフォームを速度表示の更新処理に渡す | [dialog.ts](../../../src/components/dialog.ts) |

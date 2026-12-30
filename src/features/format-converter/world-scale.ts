@@ -3,7 +3,7 @@
  * @see [関連仕様](../../../docs/specs/L3/converter/converter.world-scale.md)
  */
 import { TILED_WORK_FORMAT } from '../persistence/package-format.ts';
-import { WORLD_SCALES } from '../../modes/world/config.ts';
+import { WORLD_SCALES } from '../world/limits.ts';
 import { WORLD_MAX, WORLD_STANDARD_MAX, type WorldDocument } from '../world/model.ts';
 import { worldPoint, type WorldPosition } from '../world/position.ts';
 import { PAINTS } from '../../models/map.ts';

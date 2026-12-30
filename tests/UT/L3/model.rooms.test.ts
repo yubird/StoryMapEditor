@@ -11,7 +11,7 @@ import { createDocument, addFacility } from '../../../src/features/map/document.
 import { createFloorplan, makeFixture } from '../../../src/features/floorplan/document.ts';
 import { detectRoom, registerRoom, roomMatches, roomContents, validateRoomPlacement } from '../../../src/features/floorplan/rooms.ts';
 import { mergeRoomWalls } from '../../../src/features/floorplan/room-merge.ts';
-import { parseMapModel } from '../../../src/features/persistence/files.ts';
+import { parseMapModel } from '../../../src/features/persistence/map-reader.ts';
 import { key, point, position } from '../../../src/utils/grid.ts';
 import type { Floorplan, PlanWall } from '../../../src/features/floorplan/model.ts';
 /** サブガイド座標の壁を作る。@param id ID @param ax 始点X @param ay 始点Y @param bx 終点X @param by 終点Y @returns 壁 */

@@ -11,7 +11,7 @@ import {enclosure, structureDocument} from '../../helpers/structure.ts';
 import {reconcileBuildingHeights,buildingLabelCenter,buildingAt,confirmedBuildingSelection,detectBuilding,updateBuilding,validateBuildingOverlap,reviewEditedBuildings,type PlanBuilding} from '../../../src/features/floorplan/buildings.ts';
 import {selectStructure,structureLevels} from '../../../src/features/floorplan/structure-selection.ts';
 import {deleteBuildingLevel,placeStructure,deleteStructure} from '../../../src/features/floorplan/structure-edit.ts';
-import {parseMapModel} from '../../../src/features/persistence/files.ts';
+import {parseMapModel} from '../../../src/features/persistence/map-reader.ts';
 import {installConnection} from '../../../src/features/floorplan/levels.ts';
 import {floorAt} from '../../../src/features/floorplan/floors.ts';
 import {addPlanEdge,deletePlanLines,makeFixture} from '../../../src/features/floorplan/document.ts';

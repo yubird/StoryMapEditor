@@ -108,7 +108,7 @@
 - [右下ハンドルでの伸縮](../../../src/features/placed-assets/object-wall-snap.ts)では、横と縦それぞれで左・上を基準にする。右・下だけが接している軸は接している辺を固定する。[移動と共通の外周](../../../src/features/placed-assets/object-edges.ts)から半分割セル以内で長さのある接触を優先し、候補がなければ従来の分割刻みに合わせる。動かしていない軸の寸法は維持する。
 - [実寸の保存](../../../formats/smepkg/v14.1/package.md#矩形の家具景観)には対応07で導入した `rectTrim` を使う。整数寸法に戻したら省略する。部屋の鏡面コピーでは実寸の端を反転し、余白を右・下に保つ。家具単体の回転操作はない。通常移動、壁のみの移動・撤去で自動伸縮しない。
 - [形状変更](../../../src/modes/floorplan/editor.ts)でセル集合を変更した場合だけ、端の補正を外して下書きどおりに検証する（Q16）。重なれば確定を拒否し、取消・Undoで元の実寸を保持する。[壁編集の局所検証](../../../src/features/floorplan/local-validation.ts)では接合部を含め、壁・塀が新たに占める領域と家具・景観の重なりを拒否する。
-- [描画](../../../src/features/placed-assets/object-render.ts)、貼付ガイド、選択枠、名称、寸法・面積表示、PNG、[MCPの場所と周辺検索](../../../src/features/mcp/place-geometry.ts)に実寸を反映。操作中に端数がある場合はcmで表示する。[操作ガイド](../../../src/assets/help/index.html#tools-rooms)も更新した。
+- [描画](../../../src/features/placed-assets/object-render.ts)、貼付ガイド、選択枠、名称、寸法・面積表示、PNG、[MCPの場所と周辺検索](../../../src/features/mcp/place-query.ts)に実寸を反映。操作中に端数がある場合はcmで表示する。[操作ガイド](../../../src/assets/help/index.html#tools-rooms)も更新した。
 
 ## 建具の実装前調査
 

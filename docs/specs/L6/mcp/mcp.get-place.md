@@ -141,7 +141,8 @@
 - [建具照会の単体試験](../../../../tests/UT/L6/mcp/mcp.get-fixtures.test.ts)で10件の順序、開口と開放段、雨戸の有無と参考値を検証する。
 
 - [`routeDetails`・`routePath`](../../../../src/features/mcp/routes.ts)
-- [`geometry / intersects / queryPlaces`](../../../../src/features/mcp/place-geometry.ts) で場所の実寸・面積と検索範囲との重なりを求める。
+- [`geometry / intersects`](../../../../src/features/mcp/place-geometry.ts) で場所の実寸・面積と検索範囲との重なりを求める。
+- [`queryPlaces`](../../../../src/features/mcp/place-query.ts) で照会結果を組み立てる。
 - [`roomStructure`](../../../../src/features/mcp/room-structure.ts)
 - [`pointVerticalContext`](../../../../src/features/mcp/vertical-context.ts)
 - [編集状態からの要求振り分け](../../../../src/app/editor.ts)・[製品版テスト「ローカルMCPで起動中の編集状態を取得し、再起動後に再接続する」](../../../../tests/ST/L6/mcp/mcp.tools.e2e.ts)

@@ -7,7 +7,8 @@ import { editDrawingGrid, extendDrawingGrid } from '../canvas/drawing-grid.ts';
 import { shiftComments } from '../comments/grid.ts';
 import { shiftRoutes, routeInRange } from '../routing/geometry.ts';
 import { shiftTunnels, tunnelIntersectsRange } from '../tunnel/grid.ts';
-import { shiftTrackLines, trackOccupiesAxis } from '../track/geometry.ts';
+import { trackOccupiesAxis } from '../track/geometry.ts';
+import { shiftTrackLines } from '../track/connection-edit.ts';
 import { DEFAULT_FONT_SIZE } from '../labels/defaults.ts';
 import { defaultPalettes } from '../palette/palette.ts';
 import { MAP_CELL_METERS, MAP_MIN_SIZE, MAP_MAX_SIZE, MAP_INITIAL_SIZE } from './limits.ts';
@@ -15,7 +16,7 @@ import type { Landscape } from '../brush/environment.ts';
 import type { Cell, CellKey, Division, Edge, Facility, GridPoint, MapDocument } from '../../models/map.ts';
 import { bounds, cell, center, columnName, key, point, position, rectangle } from '../../utils/grid.ts';
 import { defaultEntrance, refreshEntrances } from '../placed-assets/entrances.ts';
-import { createPlacementCheck } from '../brush/tracks.ts';
+import { createPlacementCheck } from '../placed-assets/facility-placement.ts';
 
 /**
  * 空の地域マップを作成する。

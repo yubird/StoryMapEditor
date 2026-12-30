@@ -12,7 +12,7 @@ import { unpackFloor } from '../../../src/features/persistence/package-schema.ts
 import { preparePalette } from '../../../src/features/palette/palette.ts';
 import { structureDocument } from '../../helpers/structure.ts';
 import { point } from '../../../src/utils/grid.ts';
-import { connectWalls } from '../../../src/features/floorplan/connect.ts';
+import { connectWalls } from '../../../src/features/floorplan/wall-join.ts';
 import { selectStructure } from '../../../src/features/floorplan/structure-selection.ts';
 import { fixtureCeilingAt, reconcileBuildingHeights, fixtureHeightIssues, reviewEditedBuildings, updateBuilding } from '../../../src/features/floorplan/buildings.ts';
 import { parseFloorplan, validateRegionHeights } from '../../../src/features/floorplan/persistence.ts';

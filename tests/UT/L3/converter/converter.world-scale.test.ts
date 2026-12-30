@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { convertPosition, preview, type Summary } from '../../../../src/features/format-converter/world-scale.ts';
-import { WORLD_SCALES } from '../../../../src/modes/world/config.ts';
+import { WORLD_SCALES } from '../../../../src/features/world/limits.ts';
 
 const input: Summary = { name: '検証', version: 13, subsetVersion: 0, north: 'top', cols: 64, rows: 64, cellKilometers: 2, wideWorldApproved: false };
 

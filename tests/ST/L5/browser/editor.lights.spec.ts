@@ -8,7 +8,7 @@ import { deleteUpperFloor } from '../../../../src/features/floorplan/levels.ts';
 import { standard } from '../../../../src/features/lights/model.ts';
 import { point } from '../../../../src/utils/grid.ts';
 import { WorkPackage } from '../../../../src/features/persistence/work-package.ts';
-import { parseMapModel } from '../../../../src/features/persistence/files.ts';
+import { parseMapModel } from '../../../../src/features/persistence/map-reader.ts';
 import { commentFixture } from '../../../helpers/comment-fixture.ts';
 import { decodeFixture, TEST_REGION_ID } from '../../../helpers/package-codec.ts';
 import { load, downloadWork } from '../../../helpers/editor-workspace.ts';

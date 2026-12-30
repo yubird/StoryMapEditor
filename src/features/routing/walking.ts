@@ -1,4 +1,8 @@
-import { walking } from './network.ts';
+/**
+ * @file セル数から実距離と徒歩の所要時間を求める。
+ * @see [ワールド・地域のルート設定と探索](../../../docs/specs/L5/editor.route-search.md)
+ */
+import { walking } from './travel-mode.ts';
 
 /**
  * 指定のセル距離を図面の実寸に直す。

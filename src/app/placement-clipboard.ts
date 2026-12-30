@@ -28,7 +28,7 @@ import { FloorplanEditor } from '../modes/floorplan/editor.ts';
 import { type Cell, type Division, type Facility, type MapDocument, type Tool } from '../models/map.ts';
 import { position } from '../utils/grid.ts';
 import { facilityCells } from '../features/map/document.ts';
-import { placementError } from '../features/brush/tracks.ts';
+import { placementError } from '../features/placed-assets/facility-placement.ts';
 
 import type { RegionSelection } from '../modes/region/editor.ts';
 

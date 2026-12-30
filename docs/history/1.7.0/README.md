@@ -29,7 +29,7 @@
 
 ## 事前計測と目標
 
-[公式サンプル v13.1](../../../formats/smepkg/v13.1/StoryMapEditor-Sample-13.1.smepkg)をNode.js v26.15.1で開き、道路キー配列からのSet生成と [findRegionWalk](../../../src/features/map/route-path.ts) を計測した。地点は調査用に選んだ分割セル座標（x, y）。読み込み、道路抽出、Worker起動・通信、描画を除く。約564mは4回、他は各1回の参考値。
+[公式サンプル v13.1](../../../formats/smepkg/v13.1/StoryMapEditor-Sample-13.1.smepkg)をNode.js v26.15.1で開き、道路キー配列からのSet生成と [findRegionWalk](../../../src/features/map/region-route-search.ts) を計測した。地点は調査用に選んだ分割セル座標（x, y）。読み込み、道路抽出、Worker起動・通信、描画を除く。約564mは4回、他は各1回の参考値。
 
 | 地域・条件 | 出発 → 到着 | 行程 | 1.6.0の実測 | 改善目標 |
 | --- | --- | ---: | ---: | --- |

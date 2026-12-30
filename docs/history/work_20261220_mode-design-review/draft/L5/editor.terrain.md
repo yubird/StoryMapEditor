@@ -58,7 +58,7 @@
 
 | 種別 | 処理名・ケース名 | 概要 | リンク |
 | --- | --- | --- | --- |
-| 実装 | `paintTerrain`・`supportsStairs`・`paintStairs` | 下地の変更、段差の可否と向きを扱う | [下地と段差](../../../../../src/features/brush/stairs.ts) |
+| 実装 | `paintTerrain`・`supportsStairs`・`paintStairs` | 下地の変更、段差の可否と向きを扱う | [下地と段差](../../../../../src/features/brush/terrain-brush.ts) |
 | 実装 | `eraseEnvironment` | 地形と道路2種の消去対象を区別する | [消去判定](../../../../../src/features/brush/environment.ts) |
 | テスト | 段差の四角形指定・方向・下地・消去・保存・履歴 | 地域で異なる素材をまたぐ範囲と段差の向きを確認する | [地域の段差](../../../../../tests/ST/L5/browser/editor.brush-navigation.region.spec.ts) |
 | テスト | 間取りの段差の下地・保存・行列変更 | その他の道を水域に変えたときの段差の除去を確認する | [間取りの段差](../../../../../tests/UT/L3/model.terrain-steps.test.ts) |

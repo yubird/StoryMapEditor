@@ -1,4 +1,8 @@
-import { walking } from '../routing/network.ts';
+/**
+ * @file ワールドの移動速度と距離から所要時間を求める。
+ * @see [ワールドと地域の操作](../../../docs/specs/L5/editor.world.md)
+ */
+import { walking } from '../routing/travel-mode.ts';
 /** ワールド作成時に示す移動手段と参考速度（km/h）。 */
 export const WORLD_TRAVEL = [
   { name: walking.name, speed: walking.speeds[1] },

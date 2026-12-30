@@ -162,8 +162,8 @@ Step 1 の調査記録。対象は StoryMapEditor の3図面。現行文書と�
 | 連続地形として名称範囲に変換できる素材 | ○ | ― | ― | ○ |
 | 消しゴムで下地を消す対象名 | 地形 | 街道 | その他の道 | 地形 |
 
-1. [地域の入力](../../../src/modes/region/pointer-editing.ts)と[間取りの入力](../../../src/modes/floorplan/brush.ts)から [paintEnvironment](../../../src/features/brush/environment.ts) を経て [paintTerrain](../../../src/features/brush/stairs.ts) へ進む。道路を塗るとそのセルの地形値を置き換える。線路は別の線分なので下地を残せる。
-2. [supportsStairs と paintStairs](../../../src/features/brush/stairs.ts) は道路2種と石垣の上だけに段差の向きを記録する。街道から石垣への塗り替えでは段差を保ち、水域への塗り替えや下地の消去では段差も消える。段差だけの消去では下地を保つ。[selectTerrain](../../../src/features/brush/terrain-selection.ts) の対象判定、[eraseEnvironment](../../../src/features/brush/environment.ts) の消去区分は別々に決まる。
+1. [地域の入力](../../../src/modes/region/pointer-editing.ts)と[間取りの入力](../../../src/modes/floorplan/brush.ts)から [paintEnvironment](../../../src/features/brush/environment.ts) を経て [paintTerrain](../../../src/features/brush/terrain-brush.ts) へ進む。道路を塗るとそのセルの地形値を置き換える。線路は別の線分なので下地を残せる。
+2. [supportsStairs と paintStairs](../../../src/features/brush/terrain-brush.ts) は道路2種と石垣の上だけに段差の向きを記録する。街道から石垣への塗り替えでは段差を保ち、水域への塗り替えや下地の消去では段差も消える。段差だけの消去では下地を保つ。[selectTerrain](../../../src/features/brush/terrain-selection.ts) の対象判定、[eraseEnvironment](../../../src/features/brush/environment.ts) の消去区分は別々に決まる。
 3. 地域の [paintBlock](../../../src/features/canvas/render.ts) と [Worker](../../../src/features/canvas/raster.worker.ts) は地形と段差を同じブロック画像に描く。間取りの [drawPlanTerrain](../../../src/features/floorplan/render-cache.ts) は地形・道路と床材を別々に描き、その後に [drawStairs](../../../src/features/canvas/terrain-paint.ts) を呼ぶ。地域で一緒に画像化しても、[フィルター適用時](../../../src/features/canvas/render.ts)は素材と段差の濃さを別々に決める。
 
 **検証範囲**。対応表は現行の描画域仕様とモデル・描画コードの照合結果。追加で地形・道路8素材について下地判定、連続地形の対象、消去3区分、塗り替え64通りを関数単位で確認した。[地域文書](../../../tests/UT/L3/model.region-document.test.ts)・[間取りの周辺環境](../../../tests/UT/L3/model.plan-environment.test.ts)・[間取りの段差](../../../tests/UT/L3/model.terrain-steps.test.ts)の既存UTは計21件成功。画面での重なりやクリック順は実機未検証。
@@ -199,5 +199,5 @@ Step 1 の調査記録。対象は StoryMapEditor の3図面。現行文書と�
 | --- | --- | --- |
 | 配置グループと設定の表示 | [mountToolPalette / updateToolPalette / canUsePaletteTool](../../../src/components/tool-groups.ts) | [地域・間取りの画面試験](../../../tests/ST/L4/browser/ui.mode-navigation.camera.spec.ts)は施設と駅の所属や水域選択時の設定欄を確認。全状態の保証には使わない |
 | 地形と床材の区別 | [間取りのブラシ](../../../src/modes/floorplan/brush.ts)・[素材の定義](../../../src/models/map.ts) | [sharedBrushes](../../../tests/UT/L3/model.plan-environment.test.ts) は塗りデータの共有や土と土間の区別を確認。ボタン表示の根拠とは分ける |
-| 図面別の描き方 | [BrushLineTool](../../../src/features/brush/line-tool.ts)・[ワールドの brushContext](../../../src/modes/world/editor.ts) | [ワールドの共通ブラシ](../../../tests/ST/L5/browser/editor.world.spec.ts)・[地域と間取りのサイズ](../../../tests/ST/L5/browser/editor.brush-size.spec.ts)・[塗りつぶしと Shift](../../../tests/ST/L5/browser/editor.brush-fill.spec.ts)・[ペン曲線](../../../tests/ST/L5/browser/editor.pen-brush.spec.ts) |
+| 図面別の描き方 | [BrushLineTool](../../../src/features/brush/drawing-tool.ts)・[ワールドの brushContext](../../../src/modes/world/editor.ts) | [ワールドの共通ブラシ](../../../tests/ST/L5/browser/editor.world.spec.ts)・[地域と間取りのサイズ](../../../tests/ST/L5/browser/editor.brush-size.spec.ts)・[塗りつぶしと Shift](../../../tests/ST/L5/browser/editor.brush-fill.spec.ts)・[ペン曲線](../../../tests/ST/L5/browser/editor.pen-brush.spec.ts) |
 | 閲覧時に残る操作 | [ワールド](../../../src/modes/world/editor.ts)・[地域と間取り](../../../src/app/editor.ts) | [閲覧時の選択と解除](https://github.com/yubird/StoryMapEditor/blob/4d403e7595fee3c8c849eb2c74304c17a460e5d9/tests/ST/L4/browser/ui.read-only.spec.ts)。新規配置や保存の抑止は別に調べる |

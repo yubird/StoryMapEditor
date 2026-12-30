@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../../../src/features/map/document.ts';
-import { createPlacementCheck, placementError, stationsError } from '../../../src/features/brush/tracks.ts';
+import { createPlacementCheck, placementError, stationsError } from '../../../src/features/placed-assets/facility-placement.ts';
 import { point, rectangle } from '../../../src/utils/grid.ts';
 /** 有効な編集開始状態で、移動・拡縮候補の可否を従来検証と比較する。@param なし @returns なし */
 function equivalent(): void {

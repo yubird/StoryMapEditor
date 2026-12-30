@@ -55,5 +55,5 @@
 
 - [`addRailPlaces`](../../../../src/features/mcp/rail-places.ts)・[路線の検索と範囲照合](../../../../tests/UT/L6/mcp/mcp.rail-places.test.ts)
 - [`addRoutes`](../../../../src/features/mcp/places.ts)
-- [`queryPlaces`](../../../../src/features/mcp/place-geometry.ts)
+- [`queryPlaces`](../../../../src/features/mcp/place-query.ts)
 - [編集状態からの要求振り分け](../../../../src/app/editor.ts)・[製品版テスト「ローカルMCPで起動中の編集状態を取得し、再起動後に再接続する」](../../../../tests/ST/L6/mcp/mcp.tools.e2e.ts)

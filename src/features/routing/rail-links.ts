@@ -3,7 +3,8 @@
  * @see [ルート設定と探索](../../../docs/specs/L5/editor.route-search.md)
  */
 import type { Cell, CellKey, Facility, MapDocument } from '../../models/map.ts';
-import { coordinate, routeKey, type LineRoute, type Links, type TravelMode, type WalkNode } from './network.ts';
+import { coordinate, routeKey, type LineRoute, type Links, type WalkNode } from './network.ts';
+import type { TravelMode } from './travel-mode.ts';
 import type { RailRoute, RailStop } from './rail-draft.ts';
 import { outsideRoads, StationWalk } from './station-walk.ts';
 

@@ -1,3 +1,7 @@
+/**
+ * @file 床材を移動・伸縮した後の配置と選択範囲を求める。
+ * @see [間取りの編集](../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
 import type { Cell, CellKey } from '../../models/map.ts';
 import { bounds, cell, key, rectangle } from '../../utils/grid.ts';
 import type { FloorMaterial, Floorplan } from './model.ts';

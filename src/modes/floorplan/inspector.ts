@@ -8,7 +8,7 @@ import { mountDropdown } from '../../components/themed-dropdown.ts';
 import { themedButton } from '../../components/themed-button.ts';
 import { inspectorSelection } from '../../components/inspector-details.ts';
 import { type PlanBuilding } from '../../features/floorplan/buildings.ts';
-import { lineSelectionText } from '../../features/canvas/line-selection.ts';
+import { lineSelectionText } from '../../features/canvas/row-column-selection.ts';
 import { PAINTS } from '../../models/map.ts';
 import { formatShapeMeasurements } from '../../features/canvas/area.ts';
 import { OBJECT_NAMES } from '../../features/placed-assets/objects.ts';

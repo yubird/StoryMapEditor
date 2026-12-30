@@ -12,7 +12,7 @@ import {pillarPlacementError,pillarCells,pillarAt,rectangularPillar,validatePill
 import {detectRoom,registerRoom,roomMatches} from '../../../src/features/floorplan/rooms.ts';
 import {placeRoomGroup} from '../../../src/features/floorplan/room-group.ts';
 import {canPlaceConnection,validateLevels} from '../../../src/features/floorplan/levels.ts';
-import {parseMapModel} from '../../../src/features/persistence/files.ts';
+import {parseMapModel} from '../../../src/features/persistence/map-reader.ts';
 import {makeObject,objectPlacementError} from '../../../src/features/placed-assets/objects.ts';
 import {snapObject} from '../../../src/features/placed-assets/object-snap.ts';
 import {duplicatePlaced} from '../../../src/features/placed-assets/duplicate.ts';

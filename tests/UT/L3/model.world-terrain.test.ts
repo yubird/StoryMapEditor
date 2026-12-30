@@ -10,7 +10,7 @@ import { generateOutline } from '../../../src/features/world/terrain/outline.ts'
 import { TerrainPlan, measureTrial } from '../../../src/features/world/terrain/plan.ts';
 import { LANDFORMS, MATERIAL, type TerrainSettings } from '../../../src/features/world/terrain/presets.ts';
 import { drainage, elevation, moisture } from '../../../src/features/world/terrain/relief.ts';
-import { WORLD_SCALES } from '../../../src/modes/world/config.ts';
+import { WORLD_SCALES } from '../../../src/features/world/limits.ts';
 
 const world: WorldDocument = {
   name: '試験',

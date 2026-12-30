@@ -107,7 +107,7 @@ L2は専用の作業領域、L6は外部連携を扱う必要が生じたとき�
 
 | 対象 | 本体の主なチェックと初版の修復候補 |
 | --- | --- |
-| [地域](../../../src/features/persistence/files.ts) | 段差の下地、施設・駅の配置、線路、ルートなど。まず[施設の境界から外れた出入り口](../../../src/features/placed-assets/entrances.ts)の該当箇所と、[移動手段が存在しない地域ルート](../../../src/features/routing/persistence.ts)の該当経路を候補にする。施設や間取りは残す。 |
+| [地域](../../../src/features/persistence/map-reader.ts) | 段差の下地、施設・駅の配置、線路、ルートなど。まず[施設の境界から外れた出入り口](../../../src/features/placed-assets/entrances.ts)の該当箇所と、[移動手段が存在しない地域ルート](../../../src/features/routing/persistence.ts)の該当経路を候補にする。施設や間取りは残す。 |
 | [間取り](../../../src/features/floorplan/persistence.ts) | 壁・建具、柱、階段・梯子、階層、建物、照明など。まず[家具・景観の配置判定](../../../src/features/placed-assets/objects.ts)を各階で使い、敷地外、床のない場所の家具、屋外条件に合わない景観、重なりなどを調べる。 |
 | 修復対象外 | 未対応形式、ZIP・圧縮データやJSONの破損、必須情報の欠落、ID重複などで対象を特定できない場合は中止する。施設・階の一括削除、他の要素の連鎖削除、欠損の推測補完はしない。 |
 
@@ -237,7 +237,7 @@ L2は専用の作業領域、L6は外部連携を扱う必要が生じたとき�
 
 | 確認番号 | 分類 | 確認内容 | 確認結果 |
 | --- | --- | --- | --- |
-| AI1 | 実装前調査 | 新規・拡張の上限と縮尺 | [定数](../../../src/modes/world/config.ts)、[作成時の計算](../../../src/features/world/creation.ts)、[検証](../../../src/features/world/model.ts)、[拡張](../../../src/features/world/editing.ts)を照合。既存4縮尺で両上限と超過、現行の1km拒否を確認。上表は上限維持の試算。 |
+| AI1 | 実装前調査 | 新規・拡張の上限と縮尺 | [定数](../../../src/features/world/limits.ts)、[作成時の計算](../../../src/features/world/creation.ts)、[検証](../../../src/features/world/model.ts)、[拡張](../../../src/features/world/editing.ts)を照合。既存4縮尺で両上限と超過、現行の1km拒否を確認。上表は上限維持の試算。 |
 | AI2 | 実装前調査 | 現行の保存と検証 | [保存処理](../../../src/features/persistence/work-package.ts)と[地域検証Worker](../../../src/features/world/region-validation.worker.ts)は共に `WorkPackage.open` で12.0を検証。新規保存・読み込みにも縮尺制約がある。Q2・Q4参照。 |
 | AI3 | 実装前調査 | 寸法・接続点への影響 | [v12.0の公式サンプル](../../../formats/smepkg/v12.0/StoryMapEditor-Sample-12.0.smepkg)は2km・470×290から940×580セルで通常範囲。初回調査時のルートは0本。後にAI12で9本を追加。[展開例](../../../formats/smepkg/v12.0/sample_smepkg/world.json)で接続3頂点が2倍で整数座標になると確認。Q3参照。 |
 | AI4 | 実装後検証 | [モデル](../../../tests/UT/L3/model.world.test.ts)と[作成・拡張画面](../../../tests/ST/L5/browser/editor.world.spec.ts)で全縮尺、各軸63・64・2,048・2,049・4,096・4,097、承認取消と保存後の承認、距離・時間・PNG・MCPを確認 | 全5縮尺の縦横の境界値、広域承認と保存、1km新規作成・再読込、交点のルート接続・移動・履歴、5セルの計測で5km、8セルの経路で8km・徒歩標準約2時間を確認。MCP向けの座標と距離も単体で照合。PNGは既存の出力試験を実行。 |

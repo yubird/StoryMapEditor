@@ -3,7 +3,7 @@
  * @see [保存・読み込みと互換処理](../../../../docs/specs/L1/io.package-file.md)
  */
 import { enterRegionFromWorld } from '../../../helpers/canvas.ts';
-import { parseMapModel } from '../../../../src/features/persistence/files.ts';
+import { parseMapModel } from '../../../../src/features/persistence/map-reader.ts';
 import { sortFixtureMasks, decodeFixture } from '../../../helpers/package-codec.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';

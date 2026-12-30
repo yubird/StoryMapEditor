@@ -70,7 +70,7 @@ Shift＋クリックで同じ種類の戸同士または窓同士を複数選択
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `canMountHandle / validateConfiguration` | 開口・素材と取っ手の設置可否を検証する | [model.ts](../../../src/features/fixture-presets/model.ts) |
-| 実装 | `configureFixture` / `validateFixtureSettings` | 建具の種類に合わせた素材や開口設定を反映し、寸法と属性を検証する | [materials.ts](../../../src/features/floorplan/materials.ts) |
+| 実装 | `configureFixture` / `validateFixtureSettings` | 建具の種類に合わせた素材や開口設定を反映し、寸法と属性を検証する | [fixture-materials.ts](../../../src/features/floorplan/fixture-materials.ts) |
 | 実装 | `applyPreset / parseFixtureSettings` | プリセットの反映と配置済み建具の検証を行う | [fixture.ts](../../../src/features/fixture-presets/fixture.ts) |
 | 実装 | `materialImage / handleImage` | [素材部品](../../../src/assets/fixture-materials/parts.svg)・[取っ手](../../../src/assets/fixture-materials/handles.svg)から正面図の画像を作る | [material-renderer.ts](../../../src/features/fixture-presets/material-renderer.ts) |
 | 実装 | `singlePanel / bambooScreen / komai / muso` | 框組み板、竹組み、小舞、無双板を描く | [material-wood.ts](../../../src/features/fixture-presets/material-wood.ts) |

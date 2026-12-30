@@ -1,7 +1,11 @@
+/**
+ * @file 選択した建具の設定を表示して編集を受け付ける。
+ * @see [戸・窓の配置と設定](../../../docs/specs/L5/editor.fixtures.md)
+ */
 import { mountDropdown } from '../../components/themed-dropdown.ts';
 import { themedSwitch } from '../../components/themed-switch.ts';
 import type { PlanFixture } from './model.ts';
-import { configureFixture, FIXTURE_MATERIALS, materialIds, type FixtureMaterialId } from './materials.ts';
+import { configureFixture, FIXTURE_MATERIALS, materialIds, type FixtureMaterialId } from './fixture-materials.ts';
 
 /**
  * 設置後の建具の種類・寸法を右ペインへ表示する。

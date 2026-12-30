@@ -88,7 +88,7 @@ export async function floorBytesForSave(
 
 /** 地域と未展開の間取りを別々に取得するパッケージ。 */
 export class PackageStore {
-  travelModes?: readonly import('../routing/network.ts').TravelMode[];
+  travelModes?: readonly import('../routing/travel-mode.ts').TravelMode[];
   readonly region: unknown;
   readonly palettes: unknown;
   readonly manifest: unknown;
@@ -199,7 +199,7 @@ export class PackageStore {
     palettes: unknown,
     plans: readonly string[],
     furnitureNames: Record<string, unknown>,
-    travelModes: readonly import('../routing/network.ts').TravelMode[],
+    travelModes: readonly import('../routing/travel-mode.ts').TravelMode[],
     format: PackageFormat,
     tiles?: WorkTileArchive,
     grids?: ReadonlyMap<string, DrawingGrid>,

@@ -1,12 +1,17 @@
+/**
+ * @file 経路の探索条件、選択地点と結果の状態を管理する。
+ * @see [ワールド・地域のルート設定と探索](../../../docs/specs/L5/editor.route-search.md)
+ */
 import { railSurface, type JourneyOptions } from './rail-links.ts';
 import { shapeAt } from '../canvas/shape-index.ts';
 import { tileLayer } from '../../models/tile-layer.ts';
 import type { RouteFeedback } from './feedback.ts';
 import { formatRouteDistance, formatRouteTime } from './format.ts';
-import { nearLine, nearRouteMarker, routeKey, levels, travelMinutes, walking, type RouteBook } from './network.ts';
+import { nearLine, nearRouteMarker, routeKey, travelMinutes, type RouteBook } from './network.ts';
+import { levels, walking } from './travel-mode.ts';
 import { cell } from '../../utils/grid.ts';
 import { CANVAS_METRICS } from '../canvas/metrics.ts';
-import { regionWalkStop, type RegionWalk } from '../map/route-path.ts';
+import { regionWalkStop, type RegionWalk } from '../map/region-route-search.ts';
 import { routeMeters, walkingEstimates } from './walking.ts';
 import type { Cell, CellKey, MapDrawing, MapDocument } from '../../models/map.ts';
 /**

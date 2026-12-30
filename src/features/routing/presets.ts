@@ -19,7 +19,7 @@ import {
   walking,
   levels,
   type TravelMode as Preset,
-} from './network.ts';
+} from './travel-mode.ts';
 
 /**
  * 移動手段設定の下書きを既存の拡張パネルに表示する。

@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { RoadGrid } from '../../../src/features/map/road-visibility.ts';
-import { findRegionWalk, tunnelRouteStop } from '../../../src/features/map/route-path.ts';
+import { findRegionWalk, tunnelRouteStop } from '../../../src/features/map/region-route-search.ts';
 import {createEndpointTunnel,setTunnelPath} from '../../../src/features/tunnel/endpoints.ts';
 import {routeIssue} from '../../../src/features/routing/geometry.ts';
 import {createDocument} from '../../../src/features/map/document.ts';
@@ -52,7 +52,8 @@ test('坑口を介して地上と地下を結び、内部で終了・折り返�
   assert.equal(findRegionWalk(both,['0,0','10,0'],[tunnel])!.distance,10);
 });
 
-import {adjacentSpeed,isPresetSpeed,adjustSpeeds,isSpeedRatio,routeSpeed,travelMinutes,walking} from '../../../src/features/routing/network.ts';
+import { isSpeedRatio, routeSpeed, travelMinutes } from '../../../src/features/routing/network.ts';
+import { adjacentSpeed, isPresetSpeed, adjustSpeeds, walking } from '../../../src/features/routing/travel-mode.ts';
 test('別ルートとの交差と接触だけを許し、自己交差と線分重複を拒否する', /** 始点から終点までを1本として複数区間を検証する。@param なし @returns なし */ () => {
   const doc = createDocument(16,16);
   const a = {id:'a',travelModeId:'walk',speedPercent:100,points:[{x:1,y:4},{x:8,y:4}]};

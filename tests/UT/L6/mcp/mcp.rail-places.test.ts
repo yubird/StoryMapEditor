@@ -6,7 +6,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {branchedRailJourney} from '../../../helpers/rail-journey.ts';
 import {diagramPlaces,type PlaceArgs} from '../../../../src/features/mcp/places.ts';
-import {queryPlaces} from '../../../../src/features/mcp/place-geometry.ts';
+import {queryPlaces} from '../../../../src/features/mcp/place-query.ts';
 import {railMeters} from '../../../../src/features/routing/rail-path.ts';
 import {addFacility} from '../../../../src/features/map/document.ts';
 

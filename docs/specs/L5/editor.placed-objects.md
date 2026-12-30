@@ -26,7 +26,7 @@
 
 名称候補は現在のマップ文書内の `objectNames` に保存し、同じマップの全施設・全階で共有する。家具と景観は別一覧で、名称欄の補完候補に表示する。
 
-確定した家具名は、保存を挟まず次の配置の候補に反映する。名称欄ではクリックまたは矢印キーとEnterで候補を選ぶ。[候補欄](../../../src/components/input-suggestions.ts)・[家具名の管理](../../../src/features/placed-assets/name-history.ts)
+確定した家具名は、保存を挟まず次の配置の候補に反映する。名称欄ではクリックまたは矢印キーとEnterで候補を選ぶ。[候補欄](../../../src/components/input-suggestions.ts)・[家具名の管理](../../../src/features/placed-assets/furniture-name-history.ts)
 
 家具の編集・削除時は現在置かれている家具名へ一覧を合わせる。同名の家具がどこかに残れば候補も残り、最後の一つを削除すると候補から消える。保存時にも全施設・全階の使用中の家具名を重複なく集計し直し、削除済みの名前を整理する。Undoでは家具と名称候補を復元する。景観名の一覧には、この家具向けの使用名への絞り込みを適用しない。
 
@@ -36,7 +36,7 @@
 
 地域マップの駅は出入り口がない状態で新規配置し、必要に応じてメインの出入り口を追加できる。間取りの駅は出入り口情報を持たない。駅と出入り口の表示は[地域マップ](../L4/ui.drawing-area.md#地域マップ)と[間取り](../L4/ui.drawing-area.md#間取り)を参照する。旧データの出入り口の扱いは[モデル復元時の規則](../L1/io.package-file.md#パッケージ内の項目とモデル復元)を参照する。敷地自体の出入り口は別の扱いとする。
 
-主な実装：`src/features/placed-assets/paste-preview.ts`、`name-history.ts`、`src/modes/floorplan/editor.ts`、`src/features/persistence/serialization.ts`。
+主な実装：`src/features/placed-assets/paste-preview.ts`、`furniture-name-history.ts`、`src/modes/floorplan/editor.ts`、`src/features/persistence/serialization.ts`。
 
 ## 光源
 
@@ -75,11 +75,11 @@
 | 実装 | `FloorplanEditor` | 家具・景観・間取り駅の選択、形状変更と配置を処理する | [editor.ts](../../../src/modes/floorplan/editor.ts) |
 | 実装 | `nameFacilityPlacement / drawInitialPlacement` | 施設・駅の仮配置で名称と文字設定を受け取り、配置候補を半透明で描く | [initial-placement.ts](../../../src/features/placed-assets/initial-placement.ts) |
 | 実装 | `objectPasteCandidate / objectPasteIssue` | ペーストの候補位置を調整し、配置できるか検証する | [paste-preview.ts](../../../src/features/placed-assets/paste-preview.ts) |
-| 実装 | `furnitureNames / normalizeFurnitureNames` | 配置済みの家具名を集約し、候補から不要な名称を除く | [name-history.ts](../../../src/features/placed-assets/name-history.ts) |
+| 実装 | `furnitureNames / normalizeFurnitureNames` | 配置済みの家具名を集約し、候補から不要な名称を除く | [furniture-name-history.ts](../../../src/features/placed-assets/furniture-name-history.ts) |
 | 実装 | `objectEdges / snapTargets` | 壁・塀・柱や同種の設置物の実際に接する辺を抽出する | [object-edges.ts](../../../src/features/placed-assets/object-edges.ts) |
 | 実装 | `snapObject` | 縦横の補正後の接触、端揃え、移動量と配置条件で位置を決める | [object-snap.ts](../../../src/features/placed-assets/object-snap.ts) |
 | 実装 | `resizeObjectAtWalls` | 接している辺を基準に面と分割刻みの候補から伸縮後の寸法を選ぶ | [object-wall-snap.ts](../../../src/features/placed-assets/object-wall-snap.ts) |
-| 実装 | `formatCellCount / showResizeSize` | 端数を含む伸縮中の寸法を表示する | [resize-size.ts](../../../src/features/canvas/resize-size.ts) |
+| 実装 | `formatCellCount / showResizeSize` | 端数を含む伸縮中の寸法を表示する | [resize-indicator.ts](../../../src/features/canvas/resize-indicator.ts) |
 | 実装 | `duplicatePlaced` | 複製先の分割数に合わせて矩形の実寸を引き継ぐ | [duplicate.ts](../../../src/features/placed-assets/duplicate.ts) |
 | 実装 | `formatShapeMeasurements` | 選択した家具・景観の実寸から面積と外接寸法を表示する | [area.ts](../../../src/features/canvas/area.ts) |
 | 実装 | `drawObjects` | 補正後の形で塗りと輪郭を描く | [object-render.ts](../../../src/features/placed-assets/object-render.ts) |

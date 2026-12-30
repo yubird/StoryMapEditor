@@ -19,7 +19,7 @@ import {
   type PlacementGuide,
 } from '../../features/placed-assets/initial-placement.ts';
 import { fixtureInspector } from '../../features/floorplan/fixture-inspector.ts';
-import { paintTerrain } from '../../features/brush/stairs.ts';
+import { paintTerrain } from '../../features/brush/terrain-brush.ts';
 import { themedButton } from '../../components/themed-button.ts';
 import { nameSettingsFields } from '../../features/labels/settings-fields.ts';
 import { FloorplanRoomEditing } from './room-editing.ts';
@@ -66,9 +66,14 @@ import {
   resizeObjectAtWalls,
 } from '../../features/placed-assets/object-wall-snap.ts';
 import { roomLabelPosition, roomLabelLines } from '../../features/floorplan/room-label.ts';
-import { editFloor } from '../../features/floorplan/floor-edit.ts';
+import { editFloor } from '../../features/floorplan/floor-material-edit.ts';
 import { floorplanFill } from '../../features/brush/fill.ts';
-import { selectLine, lineRange, lineContainsCell, type LineSelection } from '../../features/canvas/line-selection.ts';
+import {
+  selectLine,
+  lineRange,
+  lineContainsCell,
+  type LineSelection,
+} from '../../features/canvas/row-column-selection.ts';
 import { isBrushReplay } from '../../features/brush/replay.ts';
 import { selectTerrain, type TerrainSelection } from '../../features/brush/terrain-selection.ts';
 import { stationLabelAt, stationLabelOverlaps } from '../../features/placed-assets/station-label.ts';
@@ -122,16 +127,20 @@ import type { LevelConnection } from '../../features/floorplan/model.ts';
 import { inheritPlanEntrances, refreshPlanEntrances, movePlanEntrance } from '../../features/floorplan/entrances.ts';
 import { FixtureConfirmation } from '../../features/fixture-presets/confirmation.ts';
 import type { EraseTarget } from '../../components/eraser-controls.ts';
-import { paintStairs } from '../../features/brush/stairs.ts';
+import { paintStairs } from '../../features/brush/terrain-brush.ts';
 import { type EnvironmentTool } from '../../features/brush/environment.ts';
-import { stationsError, createPlacementCheck, type PlacementCheck } from '../../features/brush/tracks.ts';
+import {
+  stationsError,
+  createPlacementCheck,
+  type PlacementCheck,
+} from '../../features/placed-assets/facility-placement.ts';
 import { initialFacility, facilityCells } from '../../features/map/document.ts';
 import { landscape } from '../../features/floorplan/environment.ts';
 import { detectRoom, roomAt, roomMatches } from '../../features/floorplan/rooms.ts';
-import { connectWalls } from '../../features/floorplan/connect.ts';
-import { validateFixtureSettings } from '../../features/floorplan/materials.ts';
+import { connectWalls } from '../../features/floorplan/wall-join.ts';
+import { validateFixtureSettings } from '../../features/floorplan/fixture-materials.ts';
 import { crossesWall, parallelTooClose, translateWall } from '../../features/floorplan/walls.ts';
-import { cutWall, eraseWallSegment } from '../../features/floorplan/erase.ts';
+import { cutWall, eraseWallSegment } from '../../features/floorplan/wall-erase.ts';
 import { lineInsideSite, strandsConstruction } from '../../features/floorplan/site.ts';
 import { InputDialog } from '../../components/dialog.ts';
 import type { Cell, CellKey, NameRange, Edge, Facility, MapDocument } from '../../models/map.ts';

@@ -5,7 +5,7 @@
 import { selectChoice } from '../../../helpers/dropdown.ts';
 import { test, expect, type Page } from '@playwright/test';
 import { addFacility } from '../../../../src/features/map/document.ts';
-import { parseMapModel } from '../../../../src/features/persistence/files.ts';
+import { parseMapModel } from '../../../../src/features/persistence/map-reader.ts';
 import { packageFixture } from '../../../helpers/package.ts';
 import { decodeFixture, encodeFixture } from '../../../helpers/package-codec.ts';
 import { enterFloorplan, requestFloorplan, returnToMap, enterRegionFromWorld, selectFacility, canvasPoint } from '../../../helpers/canvas.ts';

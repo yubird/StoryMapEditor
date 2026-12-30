@@ -8,7 +8,7 @@ import {createDocument,addFacility} from '../../../src/features/map/document.ts'
 import {createFloorplan} from '../../../src/features/floorplan/document.ts';
 import {emptyFloor} from '../../../src/features/floorplan/floors.ts';
 import {makeObject,objectCells} from '../../../src/features/placed-assets/objects.ts';
-import {normalizeFurnitureNames} from '../../../src/features/placed-assets/name-history.ts';
+import {normalizeFurnitureNames} from '../../../src/features/placed-assets/furniture-name-history.ts';
 import { encodePackage } from '../../../src/features/persistence/package-file.ts';
 import { readPackageModel } from '../../helpers/package.ts';
 /** 全施設・地下・上層の同名家具と削除、保存時の古い履歴整理を検証する。@param なし @returns 完了 */

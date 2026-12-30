@@ -1,7 +1,11 @@
+/**
+ * @file 地形と線路を含む周辺環境の塗りと消去を扱う。
+ * @see [ブラシ系共通仕様](../../../docs/specs/L5/editor.brush.md)
+ */
 import { key } from '../../utils/grid.ts';
 import { invalidateMapCell } from '../canvas/map-blocks.ts';
 import { PAINTS, type CellKey, type MapDocument, type Paint } from '../../models/map.ts';
-import { paintTerrain } from './stairs.ts';
+import { paintTerrain } from './terrain-brush.ts';
 
 export type EnvironmentTool = Paint | 'erase' | 'track' | 'track-double' | 'track-point' | 'track-erase';
 export type Landscape = Pick<

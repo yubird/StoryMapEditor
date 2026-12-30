@@ -4,11 +4,11 @@
  */
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {lineRange,selectLine} from '../../../src/features/canvas/line-selection.ts';
-import {deleteMapLines,mapLinesOccupied} from '../../../src/features/map/line-edit.ts';
+import {lineRange,selectLine} from '../../../src/features/canvas/row-column-selection.ts';
+import {deleteMapLines,mapLinesOccupied} from '../../../src/features/map/row-column-edit.ts';
 import {createDocument,addFacility} from '../../../src/features/map/document.ts';
 import {createFloorplan,deletePlanLines} from '../../../src/features/floorplan/document.ts';
-import {parseMapModel} from '../../../src/features/persistence/files.ts';
+import {parseMapModel} from '../../../src/features/persistence/map-reader.ts';
 import {point} from '../../../src/utils/grid.ts';
 
 /** 逆方向のShift選択、基点維持、軸変更、右クリックを確認する。引数なし。@returns なし。 */

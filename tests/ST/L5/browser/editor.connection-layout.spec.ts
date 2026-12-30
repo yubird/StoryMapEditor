@@ -9,7 +9,7 @@ import { selectChoice } from '../../../helpers/dropdown.ts';
 import { setSwitch } from '../../../helpers/switch.ts';
 import { makeTestFixture as makeFixture } from '../../../helpers/package-codec.ts';
 import { installConnection } from '../../../../src/features/floorplan/levels.ts';
-import { parseMapModel } from '../../../../src/features/persistence/files.ts';
+import { parseMapModel } from '../../../../src/features/persistence/map-reader.ts';
 import {test,expect,type Page} from '@playwright/test';
 import {createDocument,addFacility} from '../../../../src/features/map/document.ts';
 import {createFloorplan} from '../../../../src/features/floorplan/document.ts';

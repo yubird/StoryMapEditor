@@ -1,3 +1,7 @@
+/**
+ * @file 消去範囲に合わせて壁・塀を切り分ける。
+ * @see [間取りの編集](../../../docs/specs/L5/editor.floorplan-editing.md)
+ */
 import { cloneDrawing } from '../../models/tile-layer.ts';
 import { point, position } from '../../utils/grid.ts';
 import { fixtureOffsets, wallLength } from './document.ts';

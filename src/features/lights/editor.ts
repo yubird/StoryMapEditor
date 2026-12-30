@@ -1,7 +1,11 @@
+/**
+ * @file 光源の一覧と設定の編集を管理する。
+ * @see [アプリの画面とメニュー](../../../docs/specs/L4/ui.application-menu.md)
+ */
 import type { Cell, CellKey, MapDocument } from '../../models/map.ts';
 import { layoutLevelCells } from '../floorplan/connection-layout.ts';
 import { connectionLevels, floorAt } from '../floorplan/floors.ts';
-import { supportsStairs } from '../brush/stairs.ts';
+import { supportsStairs } from '../brush/terrain-brush.ts';
 import { key } from '../../utils/grid.ts';
 import type { Floorplan, LevelConnection, PlanFixture, PlanWall } from '../floorplan/model.ts';
 import { pickLightPreset } from './picker.ts';

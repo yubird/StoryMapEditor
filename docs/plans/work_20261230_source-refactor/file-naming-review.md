@@ -4,7 +4,7 @@
 
 **先に見直すなら、間取りの壁・建具と地形ブラシの4件（R01〜R04）。** 壁の結合や消去を探すときに対象が名前から分からず、通常の地形を塗る処理は `stairs.ts` にある。いずれもファイルの責務を変えずに改善できる。
 
-このコミットで既存ファイルの改名・移動はなかった。`src/` では [preset-list.ts](../../../src/components/preset-list.ts) と [path-geometry.ts](../../../src/features/mcp/path-geometry.ts) を追加し、旧処理の `features/floorplan/room-placement.ts` を削除した。以下はコミット後の調査結果で、候補の改名・移動・分割は未実施。
+このコミットで既存ファイルの改名・移動はなかった。`src/` では [preset-list.ts](../../../src/components/preset-list.ts) と [path-geometry.ts](../../../src/features/mcp/path-geometry.ts) を追加し、旧処理の `features/floorplan/room-placement.ts` を削除した。以下はコミット後の調査結果で、ファイル名と参照数は調査時点の記録で、実装リンクは整理後の配置を示す。
 
 | 判定 | ファイル数 | 判断の基準 |
 | --- | ---: | --- |
@@ -25,24 +25,24 @@
 
 R01〜R04 を先行候補とする。用語を合わせる R07・R08 と、表示を分担する R10・R11 は各組で同時に扱う。
 
-| 番号 | 現在のファイル | 改名案 | 判断の根拠 | 参照元 | 関連試験 |
+| 番号 | 調査時のファイル | 改名案 | 判断の根拠 | 参照元 | 関連試験 |
 | --- | --- | --- | --- | ---: | --- |
-| R01 | [`features/floorplan/connect.ts`](../../../src/features/floorplan/connect.ts) | `wall-join.ts` | `connectWalls` は同種で端点が一直線上に接する壁・塀を結合する。階段やはしごの `connection-*` と区別できる。 | 1 / 2 / 0 | [壁の結合](../../../tests/UT/L3/model.floorplan-editing.test.ts) |
-| R02 | [`features/floorplan/erase.ts`](../../../src/features/floorplan/erase.ts) | `wall-erase.ts` | `eraseWallSegment`、`cutWall`、`eraseWallsInCells` の対象は壁・塀。床材や家具の消去を探すときに紛らわしい。 | 2 / 2 / 0 | [切断・消去](../../../tests/UT/L3/model.erase-and-roads.floorplan.test.ts) |
-| R03 | [`features/floorplan/materials.ts`](../../../src/features/floorplan/materials.ts) | `fixture-materials.ts` | `FIXTURE_MATERIALS` と `configureFixture` が扱うのは建具の素材・設定。床材や壁材と区別できる。 | 5 / 1 / 1 | [建具設定](../../../tests/UT/L3/model.fixture-settings.test.ts) |
-| R04 | [`features/brush/stairs.ts`](../../../src/features/brush/stairs.ts) | `terrain-brush.ts` | `paintTerrain` と `paintTerrainAt` は通常の地形も更新する。階段を置ける地形かどうかも判定する。描画側の `canvas/terrain-paint.ts` とも区別できる。 | 8 / 3 / 1 | [地形と階段](../../../tests/UT/L3/model.terrain-steps.test.ts) |
-| R05 | [`features/floorplan/floor-edit.ts`](../../../src/features/floorplan/floor-edit.ts) | `floor-material-edit.ts` | `editFloor` は選択した床材を移動・伸縮する。階そのものの編集と読み違えやすい。 | 1 / 0 / 0 | [間取り編集](../../../tests/ST/L5/browser/editor.floorplan-editing.spec.ts) |
-| R06 | [`features/placed-assets/name-history.ts`](../../../src/features/placed-assets/name-history.ts) | `furniture-name-history.ts` | `furnitureNames` と `normalizeFurnitureNames` が扱うのは家具名の履歴。施設名や操作履歴とは用途が異なる。 | 3 / 2 / 1 | [名称履歴](../../../tests/UT/L3/model.name-history.test.ts) |
-| R07 | [`features/canvas/line-selection.ts`](../../../src/features/canvas/line-selection.ts) | `row-column-selection.ts` | `LineSelection` の軸・位置・起点で行や列の選択範囲を管理する。線の描画や路線選択との混同を防ぐ。 | 8 / 1 / 0 | [行列選択](../../../tests/UT/L3/model.line-selection.test.ts) |
-| R08 | [`features/map/line-edit.ts`](../../../src/features/map/line-edit.ts) | `row-column-edit.ts` | `mapLinesOccupied`、`deleteMapLines` は地域の行・列を扱う。行列選択側と用語をそろえる。 | 1 / 4 / 1 | [行列選択](../../../tests/UT/L3/model.line-selection.test.ts) |
-| R09 | [`features/canvas/resize-size.ts`](../../../src/features/canvas/resize-size.ts) | `resize-indicator.ts` | `showResizeSize` はリサイズ中の寸法表示を担当する。寸法計算を探すときの誤読を減らせる。 | 2 / 1 / 1 | [寸法表示](../../../tests/UT/L3/model.resize-size.test.ts) |
-| R10 | [`features/map/plan-validation.ts`](../../../src/features/map/plan-validation.ts) | `floorplan-status-overlay.ts` | `renderPlanValidation` は検証結果を施設上に描画する。検証処理を探す人が表示側と判別できる。 | 1 / 1 / 0 | [検証表示](../../../tests/ST/L4/browser/ui.floorplan-entry.validation.spec.ts) |
-| R11 | [`features/map/plan-validation-layout.ts`](../../../src/features/map/plan-validation-layout.ts) | `floorplan-status-layout.ts` | `validationLayout` は表示位置や引き出し線を決める。描画側と同時に名前をそろえる。 | 1 / 1 / 1 | [検証表示](../../../tests/ST/L4/browser/ui.floorplan-entry.validation.spec.ts) |
-| R12 | [`features/map/route-path.ts`](../../../src/features/map/route-path.ts) | `region-route-search.ts` | `findRegionWalk` は道路・トンネル・鉄道の情報を組み合わせて地域の経路を探索する。`routing/journey.ts` の `findJourney` との役割の違いを示せる。 | 8 / 1 / 1 | [経路探索](../../../tests/UT/L3/model.route-search.test.ts) |
-| R13 | [`features/world/terrain/planning.ts`](../../../src/features/world/terrain/planning.ts) | `plan-editor.ts` | `TerrainPlanning` は地域や試行経路のポインター操作とパネルを扱う。データを持つ `plan.ts` と区別できる。 | 1 / 0 / 1 | [地形計画](../../../tests/ST/L5/browser/editor.world-terrain.spec.ts) |
-| R14 | [`features/fixture-presets/serialization.ts`](../../../src/features/fixture-presets/serialization.ts) | `floorplan-serialization.ts` | `serializeFixtureFloorplan` は間取りの各階にある建具を保存用に変換する。プリセット定義の `serializePresets` は `persistence.ts` にある。 | 1 / 1 / 1 | [建具の保存](../../../tests/UT/L1/io.work-fixtures.test.ts) |
-| R15 | [`features/brush/line-tool.ts`](../../../src/features/brush/line-tool.ts) | `drawing-tool.ts` | `BrushLineTool` は直線のほか、塗りつぶしや図形の操作も管理する。直線処理の `line.ts` と分けて探せる。 | 6 / 0 / 5 | [図形ブラシ](../../../tests/ST/L5/browser/editor.shape-brush.spec.ts) |
-| R16 | [`app/rail-tools.ts`](../../../src/app/rail-tools.ts) | `track-tunnel-tools.ts` | `RailTools` は `trackDown` と `tunnelDown` の両方を扱い、入力途中の操作も取り消す。トンネル側からも探せる。 | 2 / 0 / 2 | [トンネル](../../../tests/ST/L5/browser/editor.tunnel.spec.ts) |
+| R01 | [`features/floorplan/connect.ts`](../../../src/features/floorplan/wall-join.ts) | `wall-join.ts` | `connectWalls` は同種で端点が一直線上に接する壁・塀を結合する。階段やはしごの `connection-*` と区別できる。 | 1 / 2 / 0 | [壁の結合](../../../tests/UT/L3/model.floorplan-editing.test.ts) |
+| R02 | [`features/floorplan/erase.ts`](../../../src/features/floorplan/wall-erase.ts) | `wall-erase.ts` | `eraseWallSegment`、`cutWall`、`eraseWallsInCells` の対象は壁・塀。床材や家具の消去を探すときに紛らわしい。 | 2 / 2 / 0 | [切断・消去](../../../tests/UT/L3/model.erase-and-roads.floorplan.test.ts) |
+| R03 | [`features/floorplan/materials.ts`](../../../src/features/floorplan/fixture-materials.ts) | `fixture-materials.ts` | `FIXTURE_MATERIALS` と `configureFixture` が扱うのは建具の素材・設定。床材や壁材と区別できる。 | 5 / 1 / 1 | [建具設定](../../../tests/UT/L3/model.fixture-settings.test.ts) |
+| R04 | [`features/brush/stairs.ts`](../../../src/features/brush/terrain-brush.ts) | `terrain-brush.ts` | `paintTerrain` と `paintTerrainAt` は通常の地形も更新する。階段を置ける地形かどうかも判定する。描画側の `canvas/terrain-paint.ts` とも区別できる。 | 8 / 3 / 1 | [地形と階段](../../../tests/UT/L3/model.terrain-steps.test.ts) |
+| R05 | [`features/floorplan/floor-edit.ts`](../../../src/features/floorplan/floor-material-edit.ts) | `floor-material-edit.ts` | `editFloor` は選択した床材を移動・伸縮する。階そのものの編集と読み違えやすい。 | 1 / 0 / 0 | [間取り編集](../../../tests/ST/L5/browser/editor.floorplan-editing.spec.ts) |
+| R06 | [`features/placed-assets/name-history.ts`](../../../src/features/placed-assets/furniture-name-history.ts) | `furniture-name-history.ts` | `furnitureNames` と `normalizeFurnitureNames` が扱うのは家具名の履歴。施設名や操作履歴とは用途が異なる。 | 3 / 2 / 1 | [名称履歴](../../../tests/UT/L3/model.name-history.test.ts) |
+| R07 | [`features/canvas/line-selection.ts`](../../../src/features/canvas/row-column-selection.ts) | `row-column-selection.ts` | `LineSelection` の軸・位置・起点で行や列の選択範囲を管理する。線の描画や路線選択との混同を防ぐ。 | 8 / 1 / 0 | [行列選択](../../../tests/UT/L3/model.line-selection.test.ts) |
+| R08 | [`features/map/line-edit.ts`](../../../src/features/map/row-column-edit.ts) | `row-column-edit.ts` | `mapLinesOccupied`、`deleteMapLines` は地域の行・列を扱う。行列選択側と用語をそろえる。 | 1 / 4 / 1 | [行列選択](../../../tests/UT/L3/model.line-selection.test.ts) |
+| R09 | [`features/canvas/resize-size.ts`](../../../src/features/canvas/resize-indicator.ts) | `resize-indicator.ts` | `showResizeSize` はリサイズ中の寸法表示を担当する。寸法計算を探すときの誤読を減らせる。 | 2 / 1 / 1 | [寸法表示](../../../tests/UT/L3/model.resize-size.test.ts) |
+| R10 | [`features/map/plan-validation.ts`](../../../src/features/map/floorplan-status-overlay.ts) | `floorplan-status-overlay.ts` | `renderPlanValidation` は検証結果を施設上に描画する。検証処理を探す人が表示側と判別できる。 | 1 / 1 / 0 | [検証表示](../../../tests/ST/L4/browser/ui.floorplan-entry.validation.spec.ts) |
+| R11 | [`features/map/plan-validation-layout.ts`](../../../src/features/map/floorplan-status-layout.ts) | `floorplan-status-layout.ts` | `validationLayout` は表示位置や引き出し線を決める。描画側と同時に名前をそろえる。 | 1 / 1 / 1 | [検証表示](../../../tests/ST/L4/browser/ui.floorplan-entry.validation.spec.ts) |
+| R12 | [`features/map/route-path.ts`](../../../src/features/map/region-route-search.ts) | `region-route-search.ts` | `findRegionWalk` は道路・トンネル・鉄道の情報を組み合わせて地域の経路を探索する。`routing/journey.ts` の `findJourney` との役割の違いを示せる。 | 8 / 1 / 1 | [経路探索](../../../tests/UT/L3/model.route-search.test.ts) |
+| R13 | [`features/world/terrain/planning.ts`](../../../src/features/world/terrain/plan-editor.ts) | `plan-editor.ts` | `TerrainPlanning` は地域や試行経路のポインター操作とパネルを扱う。データを持つ `plan.ts` と区別できる。 | 1 / 0 / 1 | [地形計画](../../../tests/ST/L5/browser/editor.world-terrain.spec.ts) |
+| R14 | [`features/fixture-presets/serialization.ts`](../../../src/features/fixture-presets/floorplan-serialization.ts) | `floorplan-serialization.ts` | `serializeFixtureFloorplan` は間取りの各階にある建具を保存用に変換する。プリセット定義の `serializePresets` は `persistence.ts` にある。 | 1 / 1 / 1 | [建具の保存](../../../tests/UT/L1/io.work-fixtures.test.ts) |
+| R15 | [`features/brush/line-tool.ts`](../../../src/features/brush/drawing-tool.ts) | `drawing-tool.ts` | `BrushLineTool` は直線のほか、塗りつぶしや図形の操作も管理する。直線処理の `line.ts` と分けて探せる。 | 6 / 0 / 5 | [図形ブラシ](../../../tests/ST/L5/browser/editor.shape-brush.spec.ts) |
+| R16 | [`app/rail-tools.ts`](../../../src/app/track-tunnel-tools.ts) | `track-tunnel-tools.ts` | `RailTools` は `trackDown` と `tunnelDown` の両方を扱い、入力途中の操作も取り消す。トンネル側からも探せる。 | 2 / 0 / 2 | [トンネル](../../../tests/ST/L5/browser/editor.tunnel.spec.ts) |
 
 R15・R16 はファイル名と `BrushLineTool`・`RailTools` の関係も確認する。変更時は[直線ブラシ](../../../tests/ST/L5/browser/editor.brush-line.spec.ts)と[線路編集](../../../tests/ST/L5/browser/editor.track-lines.spec.ts)も試験に含める。
 
@@ -50,12 +50,12 @@ R15・R16 はファイル名と `BrushLineTool`・`RailTools` の関係も確認
 
 M01・M02 の移動先は既存の再エクスポート用ファイル。そこに定義を移す案で、参照元の数は移動元だけを数えた。
 
-| 番号 | 現在のファイル | 移動・集約先 | 判断の根拠 | 参照元 | 関連試験 |
+| 番号 | 調査時のファイル | 移動・集約先 | 判断の根拠 | 参照元 | 関連試験 |
 | --- | --- | --- | --- | ---: | --- |
-| M01 | [`modes/region/config.ts`](../../../src/modes/region/config.ts) | [`features/map/limits.ts`](../../../src/features/map/limits.ts) | `MAP_*` の定義を既存の再エクスポート先に集約する。ワールド側の地域入力も同じ定義を使う。 | 4 / 0 / 1 | [地域サイズ](../../../tests/UT/L3/model.wide-region.test.ts) |
-| M02 | [`modes/floorplan/config.ts`](../../../src/modes/floorplan/config.ts) | [`features/floorplan/limits.ts`](../../../src/features/floorplan/limits.ts) | `PLAN_*` を既存の再エクスポート先に集約する。`SITE_MAX_METERS` などの敷地制限も `site-limits.ts` からの参照を確認する。 | 2 / 0 / 1 | [間取り編集](../../../tests/UT/L3/model.floorplan-editing.test.ts) |
-| M03 | [`modes/world/config.ts`](../../../src/modes/world/config.ts) | `features/world/limits.ts` | `WORLD_SCALES` を本体と変換アプリが参照する。画面モードに依存せず両方から読める位置に定数を置く。 | 4 / 3 / 1 | [縮尺変換](../../../tests/UT/L3/converter/converter.world-scale.test.ts) |
-| M04 | [`features/map/route.ts`](../../../src/features/map/route.ts) | `features/routing/search-session.ts` | `RegionRoute` は地域とワールドで使われる `RouteSession` の具象クラス。基底クラスと同じ場所に置く。地域用Workerの相対パスに注意。 | 7 / 0 / 1 | [経路操作](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
+| M01 | [`modes/region/config.ts`](../../../src/features/map/limits.ts) | [`features/map/limits.ts`](../../../src/features/map/limits.ts) | `MAP_*` の定義を既存の再エクスポート先に集約する。ワールド側の地域入力も同じ定義を使う。 | 4 / 0 / 1 | [地域サイズ](../../../tests/UT/L3/model.wide-region.test.ts) |
+| M02 | [`modes/floorplan/config.ts`](../../../src/features/floorplan/limits.ts) | [`features/floorplan/limits.ts`](../../../src/features/floorplan/limits.ts) | `PLAN_*` を既存の再エクスポート先に集約する。`SITE_MAX_METERS` などの敷地制限も `site-limits.ts` からの参照を確認する。 | 2 / 0 / 1 | [間取り編集](../../../tests/UT/L3/model.floorplan-editing.test.ts) |
+| M03 | [`modes/world/config.ts`](../../../src/features/world/limits.ts) | `features/world/limits.ts` | `WORLD_SCALES` を本体と変換アプリが参照する。画面モードに依存せず両方から読める位置に定数を置く。 | 4 / 3 / 1 | [縮尺変換](../../../tests/UT/L3/converter/converter.world-scale.test.ts) |
+| M04 | [`features/map/route.ts`](../../../src/features/routing/search-session.ts) | `features/routing/search-session.ts` | `RegionRoute` は地域とワールドで使われる `RouteSession` の具象クラス。基底クラスと同じ場所に置く。地域用Workerの相対パスに注意。 | 7 / 0 / 1 | [経路操作](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
 
 M04 は [ワールド編集](../../../src/modes/world/editor.ts)でも生成される。移動時には `new URL` の相対パスを `../map/region-route.worker.ts` に直し、[Worker起動](../../../tests/ST/L6/release/desktop/release.workers.e2e.ts)も確認する。
 
@@ -63,7 +63,7 @@ M04 は [ワールド編集](../../../src/modes/world/editor.ts)でも生成さ�
 
 配置判定と地点検索は、分ける関数の範囲が明確。保存処理・経路網・線路編集は影響先が多いため、関連機能の変更に合わせて個別に扱う。
 
-| 番号 | 現在のファイル | 切り出し先の案 | 判断の根拠 | 参照元 | 関連試験 |
+| 番号 | 調査時のファイル | 切り出し先の案 | 判断の根拠 | 参照元 | 関連試験 |
 | --- | --- | --- | --- | ---: | --- |
 | S01 | [`features/brush/tracks.ts`](../../../src/features/brush/tracks.ts) | `features/placed-assets/facility-placement.ts` | `stationError`、`placementError`、`createPlacementCheck` などの駅・施設配置判定を切り出す。`eraseTrackPoint` の線路消去とは変更理由が異なる。 | 10 / 3 / 0 | [配置判定](../../../tests/UT/L3/model.placement-check.test.ts) |
 | S02 | [`features/persistence/files.ts`](../../../src/features/persistence/files.ts) | `features/persistence/map-reader.ts` | `parseMapModel`、`parseMapModelValue` と区画検証を分ける。`ProjectSave`、`download` は出力側に残し、読み込みが画面のダウンロード処理に依存しないようにする。 | 6 / 42 / 1 | [保存往復](../../../tests/UT/L1/io.package-file.test.ts) |
