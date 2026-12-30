@@ -144,11 +144,9 @@ test('パッケージ版でワールドを作成して表示する', /** 出力�
     const canvas = page.getByLabel('ワールド表示キャンバス'); await canvas.click({ position: { x: 96, y: 96 } });
     await page.getByRole('button', { name: '選択', exact: true }).click(); await canvas.click({ position: { x: 96, y: 96 } });
     await expect(page.locator('.world-selection')).toHaveText('森林');
-    await waitForNativeMenu(application, 'undo');
-    await application.evaluate(invokeMenu, 'undo');
-    await waitForNativeMenu(application, 'redo');
+    await replayNativeHistory(application, page, 'undo');
     await canvas.click({ position: { x: 96, y: 96 } }); await expect(page.locator('.world-selection')).toHaveText('選択されていません');
-    await application.evaluate(invokeMenu, 'redo');
+    await replayNativeHistory(application, page, 'redo');
     await expect.poll(/** 最後のRedoが反映されたか調べる。@param なし @returns Redoの可否 */ async () => (await application.evaluate(menuStatus)).redo).toBe(false);
     await canvas.click({ position: { x: 96, y: 96 } }); await expect(page.locator('.world-selection')).toHaveText('森林');
     await page.getByRole('button', { name: '森林', exact: true }).click(); await expect(page.locator('.world-brush-controls')).toBeVisible();
