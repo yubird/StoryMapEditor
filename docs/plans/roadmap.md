@@ -4,6 +4,7 @@
 
 | 進行中の計画・概要 | 計画・進捗 | 対応する現行仕様 |
 | --- | --- | --- |
+| 1.12.0 塗りつぶしの改善（[#45](https://github.com/yubird/StoryMapEditor/issues/45)）とルート探索の操作変更（[#46](https://github.com/yubird/StoryMapEditor/issues/46)） | [計画と先行調査](1.12.0/README.md) | [塗りつぶし](../specs/L5/editor.brush-fill-and-palettes.md#塗りつぶし)・[ルート探索](../specs/L5/editor.route-search.md) |
 
 リリースはパッチも含めて版ごとに、独立した計画は作業ごとに着手時に登録する。`main` にマージしたら完了欄に移す。[計画と作業フォルダの運用](../specs/application-version.md#文書の役割と保存形式との区別)
 
