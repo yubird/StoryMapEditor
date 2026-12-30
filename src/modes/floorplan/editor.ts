@@ -4780,11 +4780,11 @@ export class FloorplanEditor {
       return;
     }
     if (this.tool === 'name-place' && cells) {
-      return { origin: { x: 0, y: 0 }, cells };
+      return { origin: { x: 0, y: 0 }, cells, enclosed };
     }
     if (this.tool === 'station') {
       const item = this.stationCandidate(plan, at, cells);
-      return placedGuide(item, plan, this.stationIssue(plan, item));
+      return { ...placedGuide(item, plan, this.stationIssue(plan, item)), enclosed };
     }
     if (this.tool === 'furniture' || this.tool === 'landscape') {
       const item = this.objectCandidate(plan, at, this.tool);

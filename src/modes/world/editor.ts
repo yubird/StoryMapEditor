@@ -1576,7 +1576,7 @@ export class WorldEditor {
     if (cells.length) {
       drawInitialPlacement(
         this.ctx,
-        { origin: { x: 0, y: 0 }, cells },
+        { origin: { x: 0, y: 0 }, cells, enclosed: this.placementShift },
         this.scale,
         x,
         y,

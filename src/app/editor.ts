@@ -7174,7 +7174,8 @@ export class Editor {
           guide = { origin: { x: 0, y: 0 }, cells };
         } else if (this.tool === 'facility' || this.tool === 'station') {
           const item = this.regionFacilityCandidate(at, this.tool, cells);
-          guide = placedGuide(item, view, createPlacementCheck(this.doc, item)(item));
+          const issue = createPlacementCheck(this.doc, item)(item);
+          guide = area instanceof FillArea && !issue ? area : placedGuide(item, view, issue);
         }
       }
     }

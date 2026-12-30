@@ -3,6 +3,7 @@
  * @see [設置物](../../../docs/specs/L5/editor.placements.md)
  */
 import { FillArea, blankFillBoundary, enclosedFill } from '../brush/fill.ts';
+import { drawFillPreview, FILL_PREVIEW_INK } from '../brush/fill-preview.ts';
 import { facilityCells } from '../map/document.ts';
 import type { Floorplan } from '../floorplan/model.ts';
 import { objectCells } from './objects.ts';
@@ -20,6 +21,7 @@ export interface PlacementGuide {
   origin: Cell;
   cells: CellKey[];
   issue?: string | null;
+  enclosed?: boolean;
 }
 
 /**
@@ -115,33 +117,29 @@ export async function nameFacilityPlacement(dialog: InputDialog, item: Facility,
   return true;
 }
 
-/** 地域のShift配置は横区間から塗りと外周を作り、同じ範囲内で再利用する。 */
-const previews = new WeakMap<FillArea, { step: number; fill: Path2D; edge: Path2D }>();
+/** 地域のShift配置は横区間から外周を作り、同じ範囲内で再利用する。 */
+const edges = new WeakMap<FillArea, Path2D>();
 
 /**
  * 地域の空白の外周だけに線を引く。上下の隣接行に続く部分は省く。
  * @param area 配置する空白
- * @param step 分割セルの幅
- * @returns 塗りと外周
+ * @returns 分割セル座標の外周
  */
-function placementPaths(area: FillArea, step: number): { fill: Path2D; edge: Path2D } {
-  const cached = previews.get(area);
-  if (cached?.step === step) {
+function placementEdge(area: FillArea): Path2D {
+  const cached = edges.get(area);
+  if (cached) {
     return cached;
   }
-  const fill = new Path2D();
   const edge = new Path2D();
-  const pad = CANVAS_METRICS.stroke.cellBleedPx / step;
   area.eachRun(
     /**
-     * 横区間を塗り、左右の端と上下の露出した辺を描く。
+     * 横区間の左右の端と上下の露出した辺を描く。
      * @param left 左端
      * @param right 右端
      * @param y 行
      * @returns なし
      */
     (left, right, y) => {
-      fill.rect(left, y, right - left + 1 + pad, 1 + pad);
       edge.moveTo(left, y);
       edge.lineTo(left, y + 1);
       edge.moveTo(right + 1, y);
@@ -165,9 +163,8 @@ function placementPaths(area: FillArea, step: number): { fill: Path2D; edge: Pat
       }
     },
   );
-  const paths = { step, fill, edge };
-  previews.set(area, paths);
-  return paths;
+  edges.set(area, edge);
+  return edge;
 }
 
 /**
@@ -191,10 +188,8 @@ export function drawInitialPlacement(
   height: number,
 ): void {
   const placement = guide instanceof FillArea ? undefined : guide;
-  const paths = guide instanceof FillArea ? placementPaths(guide, step) : undefined;
   const x = ox + (placement?.origin.x ?? 0) * step;
   const y = oy + (placement?.origin.y ?? 0) * step;
-  const color = placement?.issue ? '#d34c57' : '#25c485';
   ctx.save();
   ctx.beginPath();
   ctx.rect(
@@ -204,14 +199,23 @@ export function drawInitialPlacement(
     height - CANVAS_METRICS.rulerPx,
   );
   ctx.clip();
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(step, step);
-  ctx.globalAlpha = 0.5;
-  ctx.fillStyle = color;
-  ctx.fill(paths?.fill ?? facilityFillPath(placement!.cells, step));
-  ctx.restore();
-  outline(ctx, placement?.cells ?? [], step, x, y, color, paths?.edge);
+  if (guide instanceof FillArea) {
+    drawFillPreview(ctx, guide, step, x, y);
+    outline(ctx, [], step, x, y, FILL_PREVIEW_INK, placementEdge(guide));
+  } else if (guide.enclosed && !guide.issue) {
+    drawFillPreview(ctx, guide.cells, step, x, y);
+    outline(ctx, guide.cells, step, x, y, FILL_PREVIEW_INK);
+  } else {
+    const color = guide.issue ? '#d34c57' : '#25c485';
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(step, step);
+    ctx.globalAlpha = 0.5;
+    ctx.fillStyle = color;
+    ctx.fill(facilityFillPath(guide.cells, step));
+    ctx.restore();
+    outline(ctx, guide.cells, step, x, y, color);
+  }
   ctx.restore();
 }
 

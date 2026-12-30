@@ -7,6 +7,7 @@ import { outline } from '../canvas/render.ts';
 import { CANVAS_METRICS } from '../canvas/metrics.ts';
 import { brushPointer } from './replay.ts';
 import { FillArea } from './fill.ts';
+import { drawFillPreview } from './fill-preview.ts';
 import { BrushPenTool } from './pen-tool.ts';
 import type { Cell, CellKey } from '../../models/map.ts';
 import { cell, rectangle } from '../../utils/grid.ts';
@@ -955,7 +956,7 @@ export class BrushLineTool {
   }
 
   /**
-   * 予定の塗り範囲と下書きを半透明で描く。
+   * 塗りつぶし予告と、半透明の下書きや作図範囲を描く。
    * @param ctx 描画先
    * @returns なし
    */
@@ -1010,24 +1011,12 @@ export class BrushLineTool {
         at.y < context.rows
       ) {
         const cells = this.plannedFill(context, at);
-        if (cells instanceof FillArea) {
-          const { ox, oy, step } = context;
-          ctx.globalAlpha = 0.45;
-          ctx.fillStyle = '#25c485';
-          cells.eachRun(
-            /**
-             * 地形の予定範囲を行単位で描く。
-             * @param left 左端
-             * @param right 右端
-             * @param y 行
-             * @returns なし
-             */
-            (left, right, y) => {
-              ctx.fillRect(ox + left * step, oy + y * step, (right - left + 1) * step, step);
-            },
-          );
-        } else if (cells?.length) {
-          this.drawCells(ctx, context, cells, context.rectangleIssue?.(cells) ? '#d34c57' : '#25c485', 0.45);
+        if (cells instanceof FillArea || cells?.length) {
+          if (!(cells instanceof FillArea) && context.rectangleIssue?.(cells)) {
+            this.drawCells(ctx, context, cells, '#d34c57', 0.45);
+          } else {
+            drawFillPreview(ctx, cells, context.step, context.ox, context.oy);
+          }
         }
       }
       ctx.restore();
