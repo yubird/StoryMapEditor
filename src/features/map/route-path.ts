@@ -246,11 +246,11 @@ export function findRegionWalk(
     stops.filter(
       /**
        * 地下・道路の指定を残す。
-       * @param at 位置
+       * @param _at 位置（判定には順番だけを使う）
        * @param i 順番
        * @returns 採否
        */
-      (at, i) => !stopRouteIds[i] && !options?.stopStationIds[i],
+      (_at, i) => !stopRouteIds[i] && !options?.stopStationIds[i],
     ),
     tunnels,
   );
@@ -529,44 +529,4 @@ function appendRoadConnection(painted: CellKey[], from: CellKey, to: CellKey, ro
   for (let i = segment.length - 1; i >= 0; i--) {
     painted.push(segment[i]);
   }
-}
-
-/**
- * 道路だけの計測頂点を指定順に返す。
- * @param roads 道路
- * @param stops 出発・経由・到着点
- * @returns 計測線の頂点、到達不可ならnull
- */
-export function findRegionRoute(roads: Set<CellKey>, stops: CellKey[]): CellKey[] | null {
-  const walk = findRegionWalk(roads, stops);
-  return (
-    walk &&
-    (walk.edges.length
-      ? [
-          walk.edges[0].from,
-          ...walk.edges.map(
-            /**
-             * 区間終点を得る。
-             * @param edge 区間
-             * @returns 終点
-             */
-            edge => edge.to,
-          ),
-        ]
-      : [])
-  );
-}
-/**
- * 計測頂点間の実距離を合計する。
- * @param path 計測頂点
- * @returns 分割セル単位の距離
- */
-export function regionRouteLength(path: readonly CellKey[]): number {
-  let total = 0;
-  for (let i = 1; i < path.length; i++) {
-    const a = cell(path[i - 1]);
-    const b = cell(path[i]);
-    total += Math.hypot(b.x - a.x, b.y - a.y);
-  }
-  return total;
 }

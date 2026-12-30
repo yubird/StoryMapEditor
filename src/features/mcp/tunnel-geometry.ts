@@ -1,5 +1,9 @@
-import type { Bounds, Cell } from '../../models/map.ts';
-import { trackInCell } from '../track/geometry.ts';
+/**
+ * @file トンネルの坑口と地下経路を照会範囲に照らして判定する。
+ * @see [地域のレイヤー照会](../../../docs/specs/L6/mcp/mcp.inspect-region-layers.md)
+ */
+import type { Bounds } from '../../models/map.ts';
+import { pathIntersectsArea, unitPosition } from './path-geometry.ts';
 import { tunnelPath, type EndpointTunnel } from '../tunnel/endpoints.ts';
 
 /**
@@ -29,28 +33,14 @@ export type TunnelGeometry = ReturnType<typeof tunnelGeometry>;
  */
 export function tunnelPartsIn(geometry: TunnelGeometry, area: Bounds): string[] {
   const parts: string[] = [];
-  /**
-   * 矩形を単位セルに正規化する。
-   * @param p 基準セル座標
-   * @returns 単位矩形での位置
-   */
-  function unit(p: Cell): Cell {
-    return { x: (p.x - area.x) / area.width, y: (p.y - area.y) / area.height };
-  }
   for (const part of ['start', 'end'] as const) {
-    const p = unit(geometry[part]);
+    const p = unitPosition(geometry[part], area);
     if (p.x >= 0 && p.x <= 1 && p.y >= 0 && p.y <= 1) {
       parts.push(part);
     }
   }
-  const path = geometry.path;
-  if (path) {
-    for (let i = 1; i < path.length; i++) {
-      if (trackInCell(unit(path[i - 1]), unit(path[i]), { x: 0, y: 0 })) {
-        parts.push('path');
-        break;
-      }
-    }
+  if (geometry.path && pathIntersectsArea(geometry.path, area)) {
+    parts.push('path');
   }
   return parts;
 }

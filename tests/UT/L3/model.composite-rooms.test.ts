@@ -1,6 +1,7 @@
 /**
  * @file 複数の閉じた空間を一室にまとめたときに部屋の構成と名称位置を保てることを確認する。
  * @see [地域・間取りの基本編集](../../../docs/specs/L5/editor.floorplan-editing.md)
+ * @see [部屋群の配置判定](../../../docs/specs/L3/model.move-room.md)
  */
 import { roomLabelPosition, normalizeRoomLabels } from '../../../src/features/floorplan/room-label.ts';
 import { encodePackage } from '../../../src/features/persistence/package-file.ts';
@@ -10,7 +11,7 @@ import assert from 'node:assert/strict';
 import { createDocument, addFacility } from '../../../src/features/map/document.ts';
 import { createFloorplan, makeFixture, fixtureOffsets } from '../../../src/features/floorplan/document.ts';
 import { detectRoom, selectRoomCells, registerRoomCells, roomMatches } from '../../../src/features/floorplan/rooms.ts';
-import { placeRegisteredRoom } from '../../../src/features/floorplan/room-placement.ts';
+import { placeRoomGroup } from '../../../src/features/floorplan/room-group.ts';
 import { parseMapModel } from '../../../src/features/persistence/files.ts';
 import { point, position } from '../../../src/utils/grid.ts';
 
@@ -41,7 +42,7 @@ function composite():void{
   /** 内部の仕切り壁を照合する。@param portion 壁区間 @returns 内部壁か */
   function partition(portion:{wallId:string;shared:boolean}):boolean{return portion.wallId==='partition'&&!portion.shared;}
   for(const copy of [false,true]){
-    const result=placeRegisteredRoom(plan,room.id,{x:0,y:16},copy,true,false),placed=result.plan.rooms.at(-1)!;
+    const result=placeRoomGroup(plan, [room.id], {x:0,y:16}, null, copy, true, false),placed=result.plan.rooms.at(-1)!;
     assert.equal(roomMatches(result.plan,placed),true);assert.equal(placed.cells.length,144);assert.equal(placed.subtitle,room.subtitle);assert.equal(placed.writing,'vertical');assert.equal(placed.fontSize,36);assert.deepEqual(position(placed.label!,4),{x:10.25,y:26.75});
     assert.equal(result.plan.fixtures.length,copy?2:1);
     const fixture=result.plan.fixtures.at(-1)!;assert.deepEqual(fixtureOffsets(fixture,4),fixtureOffsets(plan.fixtures[0],4));

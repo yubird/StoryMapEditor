@@ -5,7 +5,7 @@
 import type { Bounds, CellKey } from '../../models/map.ts';
 import type { Floorplan, PlanWall } from './model.ts';
 import { allFloors, floorAt } from './floors.ts';
-import { position, key, bounds } from '../../utils/grid.ts';
+import { position, key, bounds, boundsIntersect } from '../../utils/grid.ts';
 import { planWallGeometry } from './render-cache.ts';
 import { wallBounds as wallFootprint } from '../placed-assets/object-edges.ts';
 import { CANVAS_METRICS } from '../canvas/metrics.ts';
@@ -82,15 +82,6 @@ export interface LocalValidationResult {
   rooms: Set<string>;
 }
 const indexes = new WeakMap<Floorplan, SpatialIndex>();
-/**
- * 外形同士が境界を含め接するか確認する。
- * @param a 外形
- * @param b 外形
- * @returns 交わるか
- */
-function intersects(a: Bounds, b: Bounds): boolean {
-  return a.x <= b.x + b.width && a.x + a.width >= b.x && a.y <= b.y + b.height && a.y + a.height >= b.y;
-}
 /**
  * 壁中心線の外形を取得する。
  * @param wall 壁
@@ -251,7 +242,7 @@ function query(plan: Floorplan, areas: Bounds[]): Set<Entry> {
   for (const area of areas) {
     for (const block of blocksFor(area, plan.division)) {
       for (const entry of index.blocks.get(block) ?? []) {
-        if (intersects(entry.box, area)) {
+        if (boundsIntersect(entry.box, area)) {
           found.add(entry);
         }
       }
@@ -334,7 +325,7 @@ export function validateLocalConstruction(
            * @param area 変更範囲
            * @returns 交わるか
            */
-          area => intersects(area, bounds(values)),
+          area => boundsIntersect(area, bounds(values)),
         );
       if (!touches) {
         continue;

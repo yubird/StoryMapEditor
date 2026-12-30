@@ -51,7 +51,7 @@ test('移動時間を縮尺と速度から計算する', /** 代表的な所要�
 
 import { connectWorldMarkers, extendWorld, hasNearbyWorldPoint, needsWideApproval, worldState, worldStroke } from '../../../src/features/world/editing.ts';
 import { History } from '../../../src/features/history/history.ts';
-import { point } from '../../../src/utils/grid.ts';
+import { center, point } from '../../../src/utils/grid.ts';
 
 /** 小さなワールドを作る。@param cols 列数 @returns 編集状態 */
 function fixture(cols = 256) { return worldState({ name: '作品', cols, rows: 256, cellKilometers: 4, north: 'top', wideWorldApproved: false }); }
@@ -103,7 +103,7 @@ import { landmarkAt, parseLandmarks } from '../../../src/features/world/landmark
 import { hitRegionPoint, parseWorldRegions, regionAt } from '../../../src/features/world/regions.ts';
 import { encodeNewWork, WorkPackage } from '../../../src/features/persistence/work-package.ts';
 import { selectionLabel } from '../../../src/components/selection-label.ts';
-import { applyNameRangeCells, nameRangeCenter, transformNameRange, updateNameRangeCells } from '../../../src/features/labels/editor.ts';
+import { applyNameRangeCells, transformNameRange, updateNameRangeCells } from '../../../src/features/labels/editor.ts';
 
 test('選択対象の名称と任意の補足を共通形式で表示する', /** 名称と補足の有無を確認する。@param なし @returns なし */ () => {
   assert.equal(selectionLabel('目印', '関所', '北門'), '目印：関所（北門）');
@@ -115,9 +115,12 @@ test('選択対象の名称と任意の補足を共通形式で表示する', /*
 test('名称範囲の共通操作はモードごとの座標を維持する', /** セル追加・全消去拒否・中心と表示位置を検証する。@param なし @returns なし */ () => {
   const cells = new Set<`${number},${number}`>(['2,2', '3,2']); updateNameRangeCells(cells, ['4,2'], false); updateNameRangeCells(cells, ['3,2'], true);
   const label = { id: 'label', name: '範囲', cells: ['2,2'] as `${number},${number}`[], fontSize: 20, label: point(2, 2, 1) };
-  assert.equal(applyNameRangeCells(label, new Set(), 1, 'world'), false); assert.deepEqual(label.cells, ['2,2']);
-  assert.equal(applyNameRangeCells(label, cells, 1, 'world'), true); assert.equal(label.label.SX, 0); assert.equal(label.label.SY, 0);
-  assert.equal(nameRangeCenter(['2,2'], 4, 'map').SX, 2.5);
+  assert.equal(applyNameRangeCells(label, new Set(), 1), false); assert.deepEqual(label.cells, ['2,2']);
+  assert.equal(applyNameRangeCells(label, cells, 1), true); assert.equal(label.label.SX, 0); assert.equal(label.label.SY, 0);
+  assert.deepEqual(center(['2,2'], 4), point(2.5, 2.5, 4));
+  const regionLabel = { ...label, label: point(2.5, 2.5, 4) };
+  assert.equal(applyNameRangeCells(regionLabel, new Set(['1,1', '2,2']), 4), true);
+  assert.deepEqual(regionLabel.label, point(1.5, 1.5, 4));
   assert.deepEqual(transformNameRange(label, 'label', { x: 4, y: 2 }, { x: 2, y: 2 }, { cols: 16, rows: 16, division: 1 }, 'world').label, point(label.label.X + 2, label.label.Y, 1));
 });
 import { createPackageZip } from '../../../src/features/persistence/package-zip.ts';

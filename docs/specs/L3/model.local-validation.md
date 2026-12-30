@@ -35,6 +35,8 @@
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
 | 実装 | `validateLocalConstruction` | 変更範囲を索引から求め、局所の配置制約を検証する | [local-validation.ts](../../../src/features/floorplan/local-validation.ts) |
+| 実装 | `boundsIntersect` | 辺と角の接触を含め、検証範囲と候補の外接矩形が交わるか調べる | [grid.ts](../../../src/utils/grid.ts) |
+| テスト | 局所検証の外接矩形は辺・角・幅のない壁を含め、離れた範囲を除く | 境界での接触と離隔を両方向から調べる | [model.local-validation.test.ts](../../../tests/UT/L3/model.local-validation.test.ts) |
 | テスト | 局所検証はマクロブロック境界をまたぐ家具衝突を拒否する | ブロック境界を跨ぐ家具の衝突も検出する | [model.local-validation.test.ts](../../../tests/UT/L3/model.local-validation.test.ts) |
 | テスト | 移動元と移動先だけを調べ、中間と無関係な階を走査しない | 移動の途中と無関係な階を検証対象から外すことを確認する | [model.local-validation.test.ts](../../../tests/UT/L3/model.local-validation.test.ts) |
 | テスト | 梯子親壁の移動では接続する階だけへ検証を広げる | 親壁の変更時に接続先の階も検証することを確認する | [model.local-validation.test.ts](../../../tests/UT/L3/model.local-validation.test.ts) |

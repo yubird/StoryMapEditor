@@ -16,7 +16,7 @@ export type PackageDocuments = Record<string, unknown>;
  */
 export function savedFurnitureNames(value: unknown): string[] {
   const names = new Set<string>();
-  visit(object(value));
+  visit(requirePackageObject(value));
   return [...names];
   /**
    * 一つの階とその子階を走査する。
@@ -28,7 +28,7 @@ export function savedFurnitureNames(value: unknown): string[] {
       throw new Error('間取りの設置物が不正です。');
     }
     for (const value of floor.objects) {
-      const item = object(value);
+      const item = requirePackageObject(value);
       if (item.kind === 'furniture') {
         if (typeof item.name !== 'string' || !item.name.trim() || item.name.length > 300) {
           throw new Error('家具名が不正です。');
@@ -37,11 +37,11 @@ export function savedFurnitureNames(value: unknown): string[] {
       }
     }
     if (floor.basement) {
-      visit(object(floor.basement));
+      visit(requirePackageObject(floor.basement));
     }
     if (Array.isArray(floor.upperFloors)) {
       for (const upper of floor.upperFloors) {
-        visit(object(upper));
+        visit(requirePackageObject(upper));
       }
     }
   }
@@ -52,7 +52,7 @@ export function savedFurnitureNames(value: unknown): string[] {
  * @param value 確認する値
  * @returns オブジェクト
  */
-function object(value: unknown): Record<string, unknown> {
+export function requirePackageObject(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error('パッケージ内の JSON 形式が不正です。');
   }
@@ -64,7 +64,7 @@ function object(value: unknown): Record<string, unknown> {
  * @param plan 間取りの階
  * @returns 変換済みの階
  */
-export function packFloor(plan: Record<string, unknown>): Record<string, unknown> {
+function packFloor(plan: Record<string, unknown>): Record<string, unknown> {
   const { tracks: _tracks, ...data } = plan;
   const result: Record<string, unknown> = { ...data, trackLines: plan.trackLines ?? [], floorId: floorId(plan.level) };
   if (!Array.isArray(plan.objects)) {
@@ -82,7 +82,7 @@ export function packFloor(plan: Record<string, unknown>): Record<string, unknown
     );
   }
   if (plan.basement !== undefined) {
-    result.basement = packFloor(object(plan.basement));
+    result.basement = packFloor(requirePackageObject(plan.basement));
   }
   if (plan.upperFloors !== undefined) {
     if (!Array.isArray(plan.upperFloors)) {
@@ -116,7 +116,7 @@ function floorId(value: unknown): number {
  * @returns 保存用の階
  */
 function packFloorValue(value: unknown): Record<string, unknown> {
-  return packFloor(object(value));
+  return packFloor(requirePackageObject(value));
 }
 /**
  * 設置物を外観付きの形式に変換する。
@@ -124,7 +124,7 @@ function packFloorValue(value: unknown): Record<string, unknown> {
  * @returns 保存用設置物
  */
 function packObject(value: unknown): Record<string, unknown> {
-  const item = object(value);
+  const item = requirePackageObject(value);
   const { paletteId, ...rest } = item;
   if (typeof paletteId !== 'string') {
     throw new Error('設置物のパレット参照がありません。');
@@ -175,7 +175,7 @@ export function splitPackage(
   const regionFacilities: Record<string, unknown>[] = [];
   const furnitureNames: Record<string, string[]> = {};
   for (const value of facilities) {
-    const facility = object(value);
+    const facility = requirePackageObject(value);
     const { floorplan, floorplanId, floorplanFurnitureNames, ...rest } = facility;
     if (floorplan === undefined && floorplanId === undefined) {
       regionFacilities.push(rest);
@@ -201,7 +201,7 @@ export function splitPackage(
           ? floorplanFurnitureNames
           : [];
     if (floorplan !== undefined) {
-      files[path] = { id, facilityId: facility.id, floorplan: packFloor(object(floorplan)) };
+      files[path] = { id, facilityId: facility.id, floorplan: packFloor(requirePackageObject(floorplan)) };
     }
   }
   files['manifest.json'] = {
@@ -249,9 +249,9 @@ export function splitPackage(
  * @returns 内部モデル用の設置物
  */
 function unpackObject(value: unknown): Record<string, unknown> {
-  const item = object(value);
+  const item = requirePackageObject(value);
   const { appearance, ...rest } = item;
-  const visual = object(appearance);
+  const visual = requirePackageObject(appearance);
   if (visual.type !== 'cellShape' || typeof visual.paletteId !== 'string' || Object.keys(visual).length !== 2) {
     throw new Error('未対応の設置物の外観です。');
   }
@@ -263,7 +263,7 @@ function unpackObject(value: unknown): Record<string, unknown> {
  * @returns 内部モデル用の階
  */
 export function unpackFloor(value: unknown): Record<string, unknown> {
-  const plan = object(value);
+  const plan = requirePackageObject(value);
   const { floorId: savedFloorId, ...result } = plan;
   if ('tracks' in plan) {
     throw new Error('旧方式の線路データには対応していません。');
@@ -297,11 +297,11 @@ export function unpackFloor(value: unknown): Record<string, unknown> {
  * @returns 検証前の内部文書
  */
 export function joinPackage(files: PackageDocuments): Record<string, unknown> {
-  const manifest = object(files['manifest.json']);
-  const info = object(manifest.fileInfo);
-  const format = object(info.format);
+  const manifest = requirePackageObject(files['manifest.json']);
+  const info = requirePackageObject(manifest.fileInfo);
+  const format = requirePackageObject(info.format);
   requirePackageFormat(format);
-  object(manifest.furnitureNames);
+  requirePackageObject(manifest.furnitureNames);
   if (
     manifest.region !== 'region.json' ||
     manifest.palettes !== 'palettes.json' ||
@@ -309,9 +309,9 @@ export function joinPackage(files: PackageDocuments): Record<string, unknown> {
   ) {
     throw new Error('対応していないパッケージ形式です。');
   }
-  const region = object(files['region.json']);
-  const map = object(region.mapInfo);
-  const drawing = object(region.drawingData);
+  const region = requirePackageObject(files['region.json']);
+  const map = requirePackageObject(region.mapInfo);
+  const drawing = requirePackageObject(region.drawingData);
   if ('tracks' in drawing) {
     throw new Error('旧方式の線路データには対応していません。');
   }
@@ -329,7 +329,7 @@ export function joinPackage(files: PackageDocuments): Record<string, unknown> {
       throw new Error('間取りの参照が不正です。');
     }
     const path = `floorplans/${value}.json`;
-    const saved = object(files[path]);
+    const saved = requirePackageObject(files[path]);
     if (saved.id !== value || typeof saved.facilityId !== 'string' || !saved.facilityId) {
       throw new Error('間取り ID が一致しません。');
     }
@@ -338,7 +338,7 @@ export function joinPackage(files: PackageDocuments): Record<string, unknown> {
   }
   const facilities: Record<string, unknown>[] = [];
   for (const value of drawing.facilities) {
-    const facility = object(value);
+    const facility = requirePackageObject(value);
     const { floorplanId, ...rest } = facility;
     if (floorplanId !== undefined) {
       if (

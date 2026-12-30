@@ -31,3 +31,9 @@ test('未知のバージョン・外観・間取り参照を拒否する', /** �
   const badFloor = structuredClone(files) as any; badFloor[`floorplans/${id}.json`].floorplan.floorId = 2;
   throws(/** 階番号の検証を呼ぶ。@param なし @returns 文書 */ () => joinPackage(badFloor), /階 ID/);
 });
+
+test('パッケージの目録に配列・null・基本値を受け付けない', /** JSONの種類を識別して拒否する。@param なし @returns なし */ () => {
+  for (const manifest of [[], null, 1, true, '地域']) {
+    throws(/** 不正な目録を読む。@param なし @returns 復元結果 */ () => joinPackage({ 'manifest.json': manifest }), /パッケージ内の JSON 形式が不正です/);
+  }
+});

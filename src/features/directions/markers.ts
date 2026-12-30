@@ -1,7 +1,11 @@
+/**
+ * @file 行き先の配置条件と位置・警告の更新を扱う。
+ * @see [行き先](../../../docs/specs/L5/editor.text-settings.md)
+ */
 import { CANVAS_METRICS, directionMetrics, gridPixels } from '../canvas/metrics.ts';
 import { shapeAt } from '../canvas/shape-index.ts';
 import type { Cell, CellKey, DirectionMarker, MapDocument } from '../../models/map.ts';
-import { cell, key, point, position } from '../../utils/grid.ts';
+import { cell, key, point, position, snapHalfCell } from '../../utils/grid.ts';
 
 /** 通常倍率の丸と輪郭を含む設置半径（基準セル単位）。 */
 export const DIRECTION_PLACEMENT_RADIUS = CANVAS_METRICS.direction.placementRadiusBasePx / CANVAS_METRICS.baseCellPx;
@@ -68,14 +72,6 @@ export function canPlaceDirection(doc: MapDocument, at: Cell): boolean {
   return false;
 }
 /**
- * 分割セルの半刻みで、中心・辺中央・交差点へ吸着する。
- * @param at 分割セル単位のポインタ位置
- * @returns 最も近い設置位置
- */
-export function snapDirection(at: Cell): Cell {
-  return { x: Math.round(at.x * 2) / 2, y: Math.round(at.y * 2) / 2 };
-}
-/**
  * 行き先を半刻みの位置へ置き、有効な移動先で警告を解除する。
  * @param doc 地域マップ
  * @param marker 行き先
@@ -83,7 +79,7 @@ export function snapDirection(at: Cell): Cell {
  * @returns 移動できたか
  */
 export function moveDirection(doc: MapDocument, marker: DirectionMarker, at: Cell): boolean {
-  const snapped = snapDirection(at);
+  const snapped = snapHalfCell(at);
   if (!canPlaceDirection(doc, snapped)) {
     return false;
   }

@@ -1518,7 +1518,7 @@ export class WorldEditor {
       throw new Error('形状編集の対象が切り替わりました。');
     }
     const before = cloneDrawing(this.state);
-    applyNameRangeCells(label, new Set(cells), 1, 'world');
+    applyNameRangeCells(label, new Set(cells), 1);
     this.commit(before);
   }
 

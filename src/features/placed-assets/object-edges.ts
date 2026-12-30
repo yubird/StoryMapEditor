@@ -4,10 +4,10 @@
  */
 import type { Bounds, CellKey } from '../../models/map.ts';
 import type { Floorplan } from '../floorplan/model.ts';
-import { cell, key, position } from '../../utils/grid.ts';
+import { cell, key, position, boundsIntersect } from '../../utils/grid.ts';
 import { shapeMembership } from '../canvas/shape-index.ts';
 import { pillarBounds } from '../floorplan/pillars.ts';
-import { intersects, planWallGeometry, type WallGeometry } from '../floorplan/render-cache.ts';
+import { planWallGeometry, type WallGeometry } from '../floorplan/render-cache.ts';
 import { objectBounds, type PlanObject } from './objects.ts';
 
 /**
@@ -147,18 +147,18 @@ export function snapTargets(plan: Floorplan, item: PlanObject, area: Bounds, hal
   for (const segment of plan.walls) {
     const g = geometry.get(segment)!;
     const box = wallBounds(g, half);
-    if (intersects(area, box)) {
+    if (boundsIntersect(area, box)) {
       walls.push(...rectangleEdges(box, g.start.x === g.end.x ? 'x' : 'y'));
     }
   }
   for (const pillar of plan.pillars ?? []) {
     const box = pillarBounds(pillar, n);
-    if (intersects(area, box)) {
+    if (boundsIntersect(area, box)) {
       pillars.push(...rectangleEdges(box));
     }
   }
   for (const other of plan.objects) {
-    if (other.id !== item.id && other.kind === item.kind && intersects(area, objectBounds(other, n))) {
+    if (other.id !== item.id && other.kind === item.kind && boundsIntersect(area, objectBounds(other, n))) {
       objects.push(...objectEdges(other, n));
     }
   }

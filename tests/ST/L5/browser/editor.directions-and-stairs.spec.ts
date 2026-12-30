@@ -153,7 +153,7 @@ async function snapWorkflow({ page }: { page: Page }): Promise<void> {
   await page.locator('#redo').click(); expect((await saved(page)).directions[0].position).toEqual(intersection);
   await expect(page.locator('#division')).toHaveCount(0);
   const savedWork = await downloadWork(page);
-  const result = await readSavedModel(savedWork);
+  expect((await readSavedModel(savedWork)).directions[0].position).toEqual(intersection);
   await page.goto('/');
   await openSavedWork(page, savedWork, 'directions-and-stairs.smepkg');
   await enterRegionFromWorld(page);

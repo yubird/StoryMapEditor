@@ -162,6 +162,7 @@ macOSパッケージに含めるElectronの言語データは日本語と英語�
 | テスト | 地域の選択フィルターは施設の背面編集・Undo・一括切り替え・作図ロックに対応する | 草を含む全項目とアイコン、確定前後の選択・編集可否 | [ui.application-menu.selection-filter.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.selection-filter.e2e.ts) |
 | テスト | 選択フィルターはワールド・地域・間取りで共有し、作品を開くと初期化する | モード移動と作品の切り替え | [ui.application-menu.selection-filter.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.selection-filter.e2e.ts) |
 | テスト | コメント一覧から移動するとコメントだけをオンに戻し、他の確定値と下書きを保つ | 一覧からの移動と設定の同期 | [ui.application-menu.selection-filter.e2e.ts](../../../tests/ST/L4/desktop/ui.application-menu.selection-filter.e2e.ts) |
+| 実装 | `presetList` / `presetNameInput` | 光源と移動手段の一覧、選択の維持、名称の入力と空白の検査を扱う | [preset-list.ts](../../../src/components/preset-list.ts) |
 | 実装 | `travelPanel` / `openTravelModes` | 使用箇所を集計し、警告後に一覧の変更と割り当てを一括確定する | [editor.ts](../../../src/modes/world/editor.ts)・[presets.ts](../../../src/features/routing/presets.ts) |
 | テスト | ワールドで移動手段とルートを作成し、曲げて経由探索する | 削除の警告、取消と確定、比率維持、Undo／Redoを確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |
 | テスト | 移動手段の削除はワールドと未表示地域の使用本数を分けて該当ルートだけを置換する | 使用箇所ごとの本数と、対象外のルートを維持した保存・復元を確認する | [editor.route-search.spec.ts](../../../tests/ST/L5/browser/editor.route-search.spec.ts) |

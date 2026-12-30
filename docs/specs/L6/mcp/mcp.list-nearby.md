@@ -85,6 +85,6 @@ diagram＋id、diagram＋area、viewport 単独のいずれか。size は id 指
 
 ## 関連実装・テスト
 
-- [`intersects`](../../../../src/features/mcp/place-geometry.ts)・[`routeInArea`](../../../../src/features/mcp/routes.ts)
+- [`intersects`](../../../../src/features/mcp/place-geometry.ts)・[`pathIntersectsArea`](../../../../src/features/mcp/path-geometry.ts)
 - [`queryPlaces`](../../../../src/features/mcp/place-geometry.ts)
 - [編集状態からの要求振り分け](../../../../src/app/editor.ts)・[製品版テスト「ローカルMCPで起動中の編集状態を取得し、再起動後に再接続する」](../../../../tests/ST/L6/mcp/mcp.tools.e2e.ts)

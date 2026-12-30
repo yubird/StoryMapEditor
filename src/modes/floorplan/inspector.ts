@@ -2,6 +2,7 @@
  * @file 間取りで選択した対象の詳細を表示する。
  * @see [家具・景観・駅と光源](../../../docs/specs/L5/editor.placed-objects.md)
  */
+import { element } from '../../utils/element.ts';
 import { ceilingHeight } from '../../features/fixture-presets/model.ts';
 import { mountDropdown } from '../../components/themed-dropdown.ts';
 import { themedButton } from '../../components/themed-button.ts';
@@ -49,15 +50,6 @@ interface InspectorState {
   buildingControls(actions: HTMLElement): void;
   roomControls(actions: HTMLElement): void;
   changeConnectionWidth(event: Event): void;
-}
-
-/**
- * 画面要素を取得する。
- * @param selector セレクタ
- * @returns 要素
- */
-function element<T extends HTMLElement>(selector: string): T {
-  return document.querySelector<T>(selector)!;
 }
 
 /**

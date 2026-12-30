@@ -5,13 +5,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { addEdge, addFacility, createDocument, deleteLine } from '../../../src/features/map/document.ts';
-import { canPlaceDirection, directionAt, directionCell, moveDirection, refreshDirectionWarnings, snapDirection, directionFootprint } from '../../../src/features/directions/markers.ts';
+import { canPlaceDirection, directionAt, directionCell, moveDirection, refreshDirectionWarnings, directionFootprint } from '../../../src/features/directions/markers.ts';
 import { paintTerrain } from '../../../src/features/brush/stairs.ts';
 import { parseMapModel } from '../../../src/features/persistence/files.ts';
 import { History } from '../../../src/features/history/history.ts';
 import { encodePackage } from '../../../src/features/persistence/package-file.ts';
 import { readPackageModel } from '../../helpers/package.ts';
-import { key, point, position, rectangle } from '../../../src/utils/grid.ts';
+import { key, point, position, rectangle, snapHalfCell } from '../../../src/utils/grid.ts';
 import { type DirectionMarker } from '../../../src/models/map.ts';
 
 /** 行き先の設置条件、警告の持続、移動による解除を検証する。@param なし @returns 完了 */
@@ -53,7 +53,7 @@ function directionSnapping(): void {
       [{ x: 4.49, y: 4.1 }, { x: 4.5, y: 4 }],
       [{ x: 4.1, y: 3.9 }, { x: 4, y: 4 }],
     ]) {
-      assert.deepEqual(snapDirection(input), expected);
+      assert.deepEqual(snapHalfCell(input), expected);
       assert.equal(moveDirection(doc, marker, input), true);
       assert.deepEqual(position(marker.position, division), expected);
       assert.deepEqual(parseMapModel(JSON.stringify(doc)), doc);

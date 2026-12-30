@@ -118,8 +118,8 @@ async function measureGaps() {
   const ctx = document.createElement('canvas').getContext('2d')!, offsets = [];
   let first = new DOMPoint();
   ctx.fillText = record;
-  /** 文字の中心を描画座標へ変換する。@param text 文字 @param x 横 @param y 縦 @returns なし */
-  function record(text: string, x: number, y: number): void { first = ctx.getTransform().transformPoint({ x, y }); }
+  /** 文字の中心を描画座標へ変換する。@param _text 文字 @param x 横 @param y 縦 @returns なし */
+  function record(_text: string, x: number, y: number): void { first = ctx.getTransform().transformPoint({ x, y }); }
   for (const scale of [16,32,64]) for (const side of ['left','right','top','bottom']) for (const writing of ['horizontal','vertical']) {
     const marker = { name:'旗', showLabel:true, writing, labelSide:side, labelGap:0 };
     drawDirectionName(ctx, marker, scale, 90, 120);

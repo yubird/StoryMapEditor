@@ -289,7 +289,6 @@ async function compassPNG({page}: {page: Page}): Promise<void> {
   ] as const) {
     await selectChoice(page.locator('#north'), direction);
     await page.getByRole('button', {name:'PNG出力', exact:true}).click();
-    const dialog = page.getByRole('dialog', {name:'PNG出力'});
     const settings=await openContent(page);
     const compassSwitch = settings.getByRole('switch', {name:'コンパスを表示する'});
     const footerSwitch = settings.getByRole('switch', {name:'座標概要'});

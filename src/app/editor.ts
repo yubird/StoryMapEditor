@@ -3777,6 +3777,19 @@ export class Editor {
   }
 
   /**
+   * コメント用の層を設定しないままパネルを閉じた場合は配置を解除する。
+   * @param なし
+   * @returns パネルを閉じた後の状態更新の完了
+   */
+  private async configureCommentLayers(): Promise<void> {
+    await this.panels.open('scenario-settings', this.editScenario.bind(this));
+    if (this.commentTool && !this.doc.workComments?.layers.length) {
+      this.commentTool = false;
+      this.update();
+    }
+  }
+
+  /**
    * シナリオ構成を開き、確定結果を図面へ反映する。
    * @param mount 埋め込み先
    * @returns 編集完了
@@ -4089,19 +4102,7 @@ export class Editor {
       return;
     }
     if (!work.layers.length) {
-      void this.panels.open('scenario-settings', this.editScenario.bind(this)).then(
-        /**
-         * 未設定のまま閉じた場合はコメントの配置を解除する。
-         * @param なし
-         * @returns なし
-         */
-        () => {
-          if (this.commentTool && !this.doc.workComments?.layers.length) {
-            this.commentTool = false;
-            this.update();
-          }
-        },
-      );
+      void this.configureCommentLayers();
       return;
     }
     const original = at
@@ -5495,19 +5496,7 @@ export class Editor {
         }
         this.feedback.clearStatus();
         if (!this.doc.workComments.layers.length) {
-          void this.panels.open('scenario-settings', this.editScenario.bind(this)).then(
-            /**
-             * 未設定のまま閉じた場合はコメントの配置を解除する。
-             * @param なし
-             * @returns なし
-             */
-            () => {
-              if (this.commentTool && !this.doc.workComments?.layers.length) {
-                this.commentTool = false;
-                this.update();
-              }
-            },
-          );
+          void this.configureCommentLayers();
         }
         this.lines.reset();
         this.railEditor.reset();
@@ -5957,7 +5946,7 @@ export class Editor {
       refreshEntrances(candidate, this.doc.division);
       Object.assign(item, candidate);
     } else {
-      applyNameRangeCells(item, new Set(cells), this.doc.division, 'map');
+      applyNameRangeCells(item, new Set(cells), this.doc.division);
     }
     this.commit(before);
   }

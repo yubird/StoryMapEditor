@@ -1,3 +1,7 @@
+/**
+ * @file 分割セル座標の換算、範囲と中心の計算を行う。
+ * @see [編集モデル](../../docs/specs/L3/model.document.md)
+ */
 import type { Bounds, Cell, CellKey, GridPoint } from '../models/map.ts';
 
 /**
@@ -115,4 +119,23 @@ export function center(cells: CellKey[], n: number): GridPoint {
   }
   const p = cell(nearest);
   return point(p.x + 0.5, p.y + 0.5, n);
+}
+
+/**
+ * 分割セルの半刻みで、中心・辺中央・交差点へ吸着する。
+ * @param at 分割セル単位のポインタ位置
+ * @returns 最も近い設置位置
+ */
+export function snapHalfCell(at: Cell): Cell {
+  return { x: Math.round(at.x * 2) / 2, y: Math.round(at.y * 2) / 2 };
+}
+
+/**
+ * 同一単位の外接矩形が重なるか、辺や角で接するかを判定する。
+ * @param a 一方の矩形
+ * @param b もう一方の矩形
+ * @returns 境界を含めて共通部分があるか
+ */
+export function boundsIntersect(a: Bounds, b: Bounds): boolean {
+  return a.x <= b.x + b.width && a.x + a.width >= b.x && a.y <= b.y + b.height && a.y + a.height >= b.y;
 }

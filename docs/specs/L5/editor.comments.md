@@ -41,7 +41,7 @@
 | テスト | 地域の削除は地域と全間取りのコメントを削除しワールドを残す | 地域削除とUndoの前後でコメントの内容・所属と間取り目録を照合する | [editor.comments.spec.ts](../../../tests/ST/L5/browser/editor.comments.spec.ts) |
 | 実装 | `scenarioDialog` | 層の追加、削除可否の表示、理由の通知、下書きの更新を行う | [scenario-dialog.ts](../../../src/features/comments/scenario-dialog.ts) |
 | 実装 | `parseScenarioLayers / usedScenarioDepth / trimScenarioItems` | コメントの所属を保護し、構成を確定して不要な項目を取り除く | [editing.ts](../../../src/features/comments/editing.ts) |
-| 実装 | Editor.editLocalComment | 地域と間取りのコメントを編集する | [editor.ts](../../../src/app/editor.ts) |
+| 実装 | Editor.configureCommentLayers / Editor.editLocalComment | 地域と間取りのコメントを編集し、構成を設定せずに閉じた場合は配置を解除する | [editor.ts](../../../src/app/editor.ts) |
 | 実装 | `normalizeCommentText / parseCommentData` | コメントの文字列を正規化し、所属と座標などの保存値を検証する | [model.ts](../../../src/features/comments/model.ts) |
 | 実装 | `parseCommentInput` | コメント入力の層、メモ、補足を検証する | [editing.ts](../../../src/features/comments/editing.ts) |
 | 実装 | `applyComment / pruneUnusedScenarioItems` | 構成への割り当てとコメントがなくなった枝の整理を行う | [editing.ts](../../../src/features/comments/editing.ts)・[model.ts](../../../src/features/comments/model.ts) |

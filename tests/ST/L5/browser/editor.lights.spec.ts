@@ -246,17 +246,23 @@ test('光源プリセットが40件でも行の高さを保ち末尾までスク
   await expect(panel.getByRole('textbox')).toHaveCount(0);
 });
 
-test('光源プリセットは標準の位置を保ち追加分を並べ替え・削除できる', /** 一覧順と保存後の状態を確認する。@param context ブラウザー @returns 完了 */ async ({page}) => {
+test('光源プリセットは標準の位置を保ち追加分を並べ替え・削除できる', /** 選択とフォーカス、一覧順と保存後の状態を確認する。@param page ブラウザー画面 @returns 完了 */ async ({page}) => {
   await startMap(page);
   await addPresets(page,'天井','壁・塀');
   const rail = page.locator('[data-panel=light-presets]'), panel = page.locator('#extension-panel');
   await rail.click();
+  const ceiling = panel.getByRole('button', { name: '天井灯', exact: true });
+  await ceiling.click();
+  await expect(ceiling).toBeFocused();
   await panel.getByRole('button',{name:'壁・塀灯を上へ'}).click();
+  await expect(panel.locator('.fixture-preset-name[aria-pressed=true]')).toHaveText('天井灯');
   const names = panel.locator('.fixture-preset-name');
   await expect(names).toHaveText(['標準的な光源','壁・塀灯','天井灯']);
   await expect(panel.getByRole('button',{name:'壁・塀灯を上へ'})).toBeDisabled();
   await panel.getByRole('button',{name:'壁・塀灯', exact:true}).click();
   await panel.getByRole('button',{name:'編集', exact:true}).click();
+  await expect(ceiling).toBeDisabled();
+  await expect(panel.getByRole('button', { name: '天井灯を削除' })).toBeDisabled();
   await panel.getByRole('textbox',{name:'プリセット名'}).fill('変更した壁灯');
   await panel.getByRole('button',{name:'確定', exact:true}).click();
   await expect(panel.locator('.preset-summary dd')).toContainText(['変更した壁灯', '壁・塀']);

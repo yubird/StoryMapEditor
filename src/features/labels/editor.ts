@@ -1,3 +1,7 @@
+/**
+ * @file 名称範囲のセル編集と表示位置・書式の設定を扱う。
+ * @see [名称範囲](../../../docs/specs/L5/editor.text-settings.md)
+ */
 import type { InputDialog } from '../../components/dialog.ts';
 import type { Cell, CellKey, Division, MapDocument, NameRange } from '../../models/map.ts';
 import { bounds, center, point, position } from '../../utils/grid.ts';
@@ -9,7 +13,7 @@ import { selectedWriting } from './writing.ts';
 import type { PaletteColor, PaletteScope } from '../palette/palette.ts';
 import { nameSettingsFields } from './settings-fields.ts';
 
-export type NameRangeMode = 'world' | 'map' | 'floorplan';
+type NameRangeMode = 'world' | 'map' | 'floorplan';
 
 /**
  * 範囲選択にセルを追加または消去する。
@@ -33,15 +37,9 @@ export function updateNameRangeCells(selection: Set<CellKey>, cells: Iterable<Ce
  * @param label 対象範囲
  * @param selection 編集したセル集合
  * @param division 分割数
- * @param mode 編集モード
  * @returns 成功したか
  */
-export function applyNameRangeCells(
-  label: NameRange,
-  selection: ReadonlySet<CellKey>,
-  division: Division,
-  mode: NameRangeMode,
-): boolean {
+export function applyNameRangeCells(label: NameRange, selection: ReadonlySet<CellKey>, division: Division): boolean {
   if (!selection.size) {
     return false;
   }
@@ -56,43 +54,32 @@ export function applyNameRangeCells(
 /**
  * 操作に応じて名称範囲または名称位置を更新する。
  * @param initial 操作前の範囲
- * @param mode 操作の種類
+ * @param operation 操作の種類
  * @param at 操作位置
  * @param start 開始位置
  * @param grid 寸法と分割数
- * @param targetMode 編集モード
+ * @param mode 編集モード
  * @returns 変更後の範囲
  */
 export function transformNameRange(
   initial: NameRange,
-  mode: 'move' | 'resize' | 'label',
+  operation: 'move' | 'resize' | 'label',
   at: Cell,
   start: Cell,
   grid: Pick<MapDocument, 'cols' | 'rows' | 'division'>,
-  targetMode: NameRangeMode,
+  mode: NameRangeMode,
 ): NameRange {
-  if (mode === 'move') {
-    return moveNameRange(initial, { x: at.x - start.x, y: at.y - start.y }, grid, targetMode !== 'world');
+  if (operation === 'move') {
+    return moveNameRange(initial, { x: at.x - start.x, y: at.y - start.y }, grid, mode !== 'world');
   }
-  if (mode === 'resize') {
+  if (operation === 'resize') {
     return resizeNameRange(initial, at);
   }
   const p = position(initial.label, grid.division);
-  const limit = targetMode === 'floorplan' ? 0.5 : 1;
+  const limit = mode === 'floorplan' ? 0.5 : 1;
   const x = Math.max(0, Math.min(grid.cols * grid.division - limit, p.x + at.x - start.x));
   const y = Math.max(0, Math.min(grid.rows * grid.division - limit, p.y + at.y - start.y));
   return { ...initial, label: point(x, y, grid.division) };
-}
-
-/**
- * モードに応じた名称範囲の中心位置を返す。
- * @param cells 範囲セル
- * @param division 分割数
- * @param mode 編集モード
- * @returns 名称位置
- */
-export function nameRangeCenter(cells: CellKey[], division: Division, mode: NameRangeMode): NameRange['label'] {
-  return center(cells, division);
 }
 
 /**
@@ -167,7 +154,7 @@ export async function editNameRange(
     name,
     cells: [...cells],
     fontSize: Number(values.size),
-    label: existing?.label ?? nameRangeCenter(cells, division, mode),
+    label: existing?.label ?? center(cells, division),
   };
 }
 

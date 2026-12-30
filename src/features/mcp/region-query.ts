@@ -1,5 +1,11 @@
+/**
+ * @file 地域の地形・線路・ルート・トンネルを照会し、行程を集計する。
+ * @see [行程照会](../../../docs/specs/L6/mcp/mcp.get-region-route.md)
+ * @see [地域のレイヤー照会](../../../docs/specs/L6/mcp/mcp.inspect-region-layers.md)
+ */
 import { tileLayer } from '../../models/tile-layer.ts';
-import { routeInArea, routeSpeeds } from './routes.ts';
+import { pathIntersectsArea } from './path-geometry.ts';
+import { routeSpeeds } from './routes.ts';
 import { outsideRoads } from '../routing/station-walk.ts';
 import { facilityCells } from '../placed-assets/facility-cells.ts';
 import type { Ride, StationAction } from '../routing/rail-links.ts';
@@ -15,7 +21,7 @@ import {
 import { tunnelGeometry, tunnelPartsIn } from './tunnel-geometry.ts';
 import { PAINTS, type Bounds, type Cell, type CellKey, type MapDocument, type Paint } from '../../models/map.ts';
 import { cell, key } from '../../utils/grid.ts';
-import { trackPath, trackInCell } from '../track/geometry.ts';
+import { trackPath } from '../track/geometry.ts';
 import { findRegionWalk, regionWalkStop, type RegionWalk } from '../map/route-path.ts';
 import { routeMeters, walkingEstimates } from '../routing/walking.ts';
 import type { RegionArgs, RegionRequest, Stop } from './region.ts';
@@ -47,20 +53,9 @@ function trackPaths(surface: Surface) {
  */
 function tracksIn(tracks: Tracks, rect: Bounds): string[] {
   const ids: string[] = [];
-  /**
-   * 対象矩形を単位セルに変換する。
-   * @param p 元座標
-   * @returns 正規化した座標
-   */
-  function normalized(p: Cell): Cell {
-    return { x: (p.x - rect.x) / rect.width, y: (p.y - rect.y) / rect.height };
-  }
   for (const line of tracks) {
-    for (let i = 1; i < line.path.length; i++) {
-      if (trackInCell(normalized(line.path[i - 1]), normalized(line.path[i]), { x: 0, y: 0 })) {
-        ids.push(line.id);
-        break;
-      }
+    if (pathIntersectsArea(line.path, rect)) {
+      ids.push(line.id);
     }
   }
   return ids;
@@ -242,7 +237,7 @@ function inspectArea(args: RegionArgs, surface: Surface, paint: PaintLayer, trac
           vertexIndices.push(index);
         }
       }
-      if (vertexIndices.length || routeInArea(route.points, area)) {
+      if (vertexIndices.length || pathIntersectsArea(route.points, area)) {
         results.push({ id: route.id, vertexIndices });
       }
     }

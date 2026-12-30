@@ -11,7 +11,7 @@ import { allFloors } from '../floorplan/floors.ts';
 import { parseFloorplan, restoreFloorplan, validateRegionHeights } from '../floorplan/persistence.ts';
 import { preparePalette } from '../palette/palette.ts';
 import { projectJSON, type SavedLayers } from './serialization.ts';
-import { splitPackage, unpackFloor } from './package-schema.ts';
+import { requirePackageObject, splitPackage, unpackFloor } from './package-schema.ts';
 import { createPackageZip } from './package-zip.ts';
 import { PackageStore } from './package-store.ts';
 import { parseMapModelValue, validateFixedDivision } from './files.ts';
@@ -52,8 +52,8 @@ export async function encodePackageFiles(
   const documents = splitPackage(canonical, new Date().toISOString(), ids);
   const files = new Map<string, Uint8Array<ArrayBuffer>>();
   const encoder = new TextEncoder();
-  const manifest = object(documents['manifest.json']);
-  const namesIndex = object(manifest.furnitureNames);
+  const manifest = requirePackageObject(documents['manifest.json']);
+  const namesIndex = requirePackageObject(manifest.furnitureNames);
   const usedNames = new Set<string>();
   for (const facility of doc.facilities) {
     if (facility.floorplan) {
@@ -78,7 +78,7 @@ export async function encodePackageFiles(
         path,
         (await copy?.(facility.floorplanId, origin)) ?? (await origin.floorplanBytes(facility.floorplanId)),
       );
-      const inherited = object(manifest.floorplanPalettes ?? {});
+      const inherited = requirePackageObject(manifest.floorplanPalettes ?? {});
       inherited[facility.floorplanId] = origin.palettesFor(facility.floorplanId);
       manifest.floorplanPalettes = inherited;
     }
@@ -92,7 +92,7 @@ export async function encodePackageFiles(
   for (const name of usedNames) {
     names.add(name);
   }
-  const region = object(documents['region.json']);
+  const region = requirePackageObject(documents['region.json']);
   region.objectNames = { ...doc.objectNames, furniture: [...names] };
   for (const [name, value] of Object.entries(documents)) {
     files.set(name, encoder.encode(JSON.stringify(value)));
@@ -113,18 +113,6 @@ export function unloadPackageFloorplan(facility: Facility): void {
 }
 
 /**
- * JSON オブジェクトを検証する。
- * @param value 入力値
- * @returns オブジェクト
- */
-function object(value: unknown): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error('パッケージ内の JSON 形式が不正です。');
-  }
-  return value as Record<string, unknown>;
-}
-
-/**
  * 間取りを展開せず、地域の文書だけを検証して作る。
  * @param store 保存元パッケージ
  * @param paletteMaximum 標準色を含む上限
@@ -134,9 +122,9 @@ export function packageMapDocument(
   store: PackageStore,
   paletteMaximum: 20 | typeof PRESET_LIMIT = PRESET_LIMIT,
 ): MapDocument {
-  const region = object(store.region);
-  const info = object(region.mapInfo);
-  const drawing = object(region.drawingData);
+  const region = requirePackageObject(store.region);
+  const info = requirePackageObject(region.mapInfo);
+  const drawing = requirePackageObject(region.drawingData);
   const doc = parseMapModelValue(
     {
       ...info,
@@ -218,7 +206,7 @@ export async function loadPackageFloorplan(
   if (!facility.floorplanId) {
     throw new Error('間取り ID がありません。');
   }
-  const saved = object(await store.floorplan(facility.floorplanId, facility.id));
+  const saved = requirePackageObject(await store.floorplan(facility.floorplanId, facility.id));
   const floorplan = restorePackageFloorplan(
     doc,
     saved.floorplan,
@@ -254,13 +242,13 @@ export function restorePackageFloorplan(
   for (const entry of doc.palettes.floorplan) {
     current.add(entry.id);
   }
-  const source = object(sourcePalettes);
+  const source = requirePackageObject(sourcePalettes);
   const original = new Set<string>();
   if (!Array.isArray(source.floorplan)) {
     throw new Error('保存元のパレットが不正です。');
   }
   for (const entry of source.floorplan) {
-    const color = object(entry);
+    const color = requirePackageObject(entry);
     if (typeof color.id === 'string') {
       original.add(color.id);
     }
@@ -287,7 +275,7 @@ export function restorePackageFloorplan(
         continue;
       }
       for (const value of values) {
-        const item = object(value);
+        const item = requirePackageObject(value);
         const id = item.paletteId;
         if (typeof id === 'string' && !current.has(id)) {
           if (!original.has(id)) {
@@ -298,11 +286,11 @@ export function restorePackageFloorplan(
       }
     }
     if (floor.basement) {
-      repairPalette(object(floor.basement));
+      repairPalette(requirePackageObject(floor.basement));
     }
     if (Array.isArray(floor.upperFloors)) {
       for (const upper of floor.upperFloors) {
-        repairPalette(object(upper));
+        repairPalette(requirePackageObject(upper));
       }
     }
   }

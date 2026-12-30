@@ -1,3 +1,7 @@
+/**
+ * @file 間取りの地形画像・輪郭・壁の接合形状を再利用する。
+ * @see [描画キャッシュ](../../../docs/specs/L4/ui.render-cache.md)
+ */
 import { tileLayer } from '../../models/tile-layer.ts';
 import { filteredOpacity } from '../selection-filter/model.ts';
 import { drawingSurface, drawingContext, type CanvasSurface } from '../canvas/surface.ts';
@@ -5,7 +9,7 @@ import { CANVAS_METRICS } from '../canvas/metrics.ts';
 import { retainImage, touchImage, forgetImage, releaseCanvasSurface } from '../canvas/image-budget.ts';
 import { requestRaster } from '../canvas/raster.ts';
 import type { Bounds, Cell, CellKey } from '../../models/map.ts';
-import { bounds, cell, key, position } from '../../utils/grid.ts';
+import { bounds, cell, key, position, boundsIntersect } from '../../utils/grid.ts';
 import { PAINTS } from '../../models/map.ts';
 import { FLOOR_MATERIALS, type Floorplan, type PlanWall } from './model.ts';
 
@@ -268,7 +272,7 @@ export function drawPlanOutline(
   ctx.beginPath();
   const view = canvasView(ctx, step, ox, oy, 2);
   for (const [x, y, ex, ey] of planShape(values).edges) {
-    if (intersects({ x, y, width: ex - x, height: ey - y }, view)) {
+    if (boundsIntersect({ x, y, width: ex - x, height: ey - y }, view)) {
       ctx.moveTo(ox + x * step, oy + y * step);
       ctx.lineTo(ox + ex * step, oy + ey * step);
     }
@@ -296,16 +300,6 @@ export function canvasView(ctx: CanvasRenderingContext2D, step: number, ox: numb
     height: (height + pad * 2) / step,
   };
 }
-/**
- * 二つの外接範囲が接するか調べる。
- * @param a 範囲
- * @param b 範囲
- * @returns 重なるか
- */
-export function intersects(a: Bounds, b: Bounds): boolean {
-  return a.x <= b.x + b.width && a.x + a.width >= b.x && a.y <= b.y + b.height && a.y + a.height >= b.y;
-}
-
 /**
  * 軸の同じ壁だけから端点の接続を求める。
  * @param walls 壁一覧

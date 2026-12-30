@@ -1,10 +1,14 @@
+/**
+ * @file 部屋の構造や光源を場所の照会用にまとめる。
+ * @see [場所の詳細](../../../docs/specs/L6/mcp/mcp.get-place.md)
+ */
 import type { Cell } from '../../models/map.ts';
 import { key, position } from '../../utils/grid.ts';
 import type { Light } from '../lights/model.ts';
 import { FIXTURE_CEILING_HEIGHT_CM } from '../fixture-presets/model.ts';
 import { fixtureOffsets, wallLength } from '../floorplan/document.ts';
 import { shapeMembership } from '../canvas/shape-index.ts';
-import type { Floorplan, PlanWall, PlanFixture } from '../floorplan/model.ts';
+import type { Floorplan, PlanFixture } from '../floorplan/model.ts';
 import { fixtureSummary } from './fixtures.ts';
 import { bearing } from './bearing.ts';
 import type { Place, PlaceData } from './places.ts';

@@ -462,12 +462,12 @@ function onFilterChange(apply: (off: string[], session: number) => void): void {
   ipcRenderer.on('filter-change', receive);
   /**
    * 確定する状態を渡す。
-   * @param event IPC受信
+   * @param _event IPC受信
    * @param off 対象外の全項目
    * @param session 作品の読み込み番号
    * @returns なし
    */
-  function receive(event: Electron.IpcRendererEvent, off: string[], session: number): void {
+  function receive(_event: Electron.IpcRendererEvent, off: string[], session: number): void {
     apply(off, session);
   }
 }

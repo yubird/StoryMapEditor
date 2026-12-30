@@ -1,3 +1,7 @@
+/**
+ * @file 柱の形状と占有セルを求め、配置を検証する。
+ * @see [柱](../../../docs/specs/L5/editor.pillars.md)
+ */
 import { shapeOverlapsBounds } from '../placed-assets/shape-bounds.ts';
 import { shapeMembership } from '../canvas/shape-index.ts';
 import type { Bounds, Cell, CellKey, GridPoint } from '../../models/map.ts';
@@ -33,20 +37,6 @@ export function pillarCells(pillar: PlanPillar, division: number): CellKey[] {
   for (let y = Math.floor(b.y); y < Math.ceil(b.y + b.height); y++) {
     for (let x = Math.floor(b.x); x < Math.ceil(b.x + b.width); x++) {
       result.push(key(x, y));
-    }
-  }
-  return result;
-}
-/**
- * 柱全体の占有セルを返す。
- * @param plan 間取り
- * @returns 占有集合
- */
-export function pillarOccupancy(plan: Floorplan): Set<CellKey> {
-  const result = new Set<CellKey>();
-  for (const pillar of plan.pillars ?? []) {
-    for (const at of pillarCells(pillar, plan.division)) {
-      result.add(at);
     }
   }
   return result;

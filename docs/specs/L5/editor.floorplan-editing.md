@@ -167,6 +167,8 @@ Shiftを押したままクリックすると候補を初期形状として名称
 
 | 種別 | 処理名 | 概要 | リンク |
 | --- | --- | --- | --- |
+| 実装 | `MAP_INITIAL_SIZE` / `MAP_MIN_SIZE` / `MAP_MAX_SIZE` | 地域マップの初期行列数と上下限を定める | [地域の設定](../../../src/modes/region/config.ts) |
+| 実装 | `PLAN_INITIAL_SIZE` / `PLAN_MIN_SIZE` / `PLAN_MAX_SIZE` / `SITE_MAX_METERS` | 間取りの行列数と敷地の引き継ぎ上限を定める | [間取りの設定](../../../src/modes/floorplan/config.ts) |
 | 実装 | `placementCells / drawInitialPlacement` | 3モード共通の初期形状と配置候補の描画 | [initial-placement.ts](../../../src/features/placed-assets/initial-placement.ts) |
 | 実装 | `formatShapeMeasurements` | 占有面積と外接寸法を求める | [area.ts](../../../src/features/canvas/area.ts) |
 | 実装 | `resizeWallFixtures` | 伸縮後の壁に残る建具と除く建具を分ける | [wall-resize.ts](../../../src/features/floorplan/wall-resize.ts) |

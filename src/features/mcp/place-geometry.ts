@@ -3,7 +3,7 @@
  * @see [get_place](../../../docs/specs/L6/mcp/mcp.get-place.md)
  */
 import { trimmedBounds } from '../placed-assets/shape-bounds.ts';
-import { routeInArea } from './routes.ts';
+import { pathIntersectsArea } from './path-geometry.ts';
 import { tunnelPartsIn } from './tunnel-geometry.ts';
 import { pointVerticalContext, roomVerticalContext } from './vertical-context.ts';
 import type { Bounds, Cell } from '../../models/map.ts';
@@ -63,7 +63,7 @@ export function geometry(place: Place, n: number) {
  */
 export function intersects(place: Place, n: number, area: Bounds): boolean {
   if (place.path) {
-    return routeInArea(place.path, area);
+    return pathIntersectsArea(place.path, area);
   }
   if (place.tunnel) {
     return tunnelPartsIn(place.tunnel, area).length > 0;
