@@ -18,7 +18,7 @@ function filling(): void {
   const paint: Partial<Record<CellKey, 'forest' | 'water'>> = {};
   for (let i = 2; i <= 8; i++) { paint[key(i, 2)] = 'forest'; paint[key(i, 8)] = 'forest'; paint[key(2, i)] = 'forest'; paint[key(8, i)] = 'forest'; }
   paint['5,5'] = 'water';
-  const view = { paint, tracks: {} }, boundary = fillBoundary('forest', view);
+  const view = { paint }, boundary = fillBoundary('forest', view);
   assert.equal(enclosedFill({ x: 4, y: 4 }, 16, 16, boundary)!.length, 25);
   assert.equal(enclosedFill({ x: 4, y: 4 }, 16, 16, fillBoundary('water', view)), null);
   assert.deepEqual(enclosedFill({ x: 2, y: 2 }, 16, 16, boundary), []);
@@ -34,7 +34,7 @@ function blankFilling(): void {
   const paint: Partial<Record<CellKey, 'forest' | 'water'>> = {};
   for (let i = 2; i <= 8; i++) { paint[key(i, 2)] = 'forest'; paint[key(i, 8)] = 'water'; paint[key(2, i)] = 'forest'; paint[key(8, i)] = 'water'; }
   paint['5,5'] = 'water';
-  const occupied = new Set<CellKey>(['4,5', '6,5']), view = { paint, tracks: { '5,6': { kind: 'single' as const } } }, boundary = blankFillBoundary(view, occupied);
+  const occupied = new Set<CellKey>(['4,5', '6,5']), view = { paint, trackLines: [line('rail', 5, 5, 5, 6)] }, boundary = blankFillBoundary(view, occupied);
   const result = enclosedFill({ x: 3, y: 3 }, 16, 16, boundary)!;
   assert.equal(result.length, 21);
   for (const value of ['5,5', '4,5', '6,5', '5,6'] as CellKey[]) assert.ok(!result.includes(value));
@@ -49,13 +49,13 @@ test('地図の四隅まで幅1の通路でつながる空白を再利用し、�
     for (let y = 0; y < 64; y++) if (y !== 22) doc.paint[key(9, y)] = 'water';
     doc.labels.push({ id: 'l', name: '境界', fontSize: 12, label: point(12, 0, 4), cells: ['12,0'] });
     addFacility(doc, 1, 1);
-    doc.tracks['21,0'] = { kind: 'single' };
+    doc.trackLines = [line('rail', 21, 0, 22, 0)];
     if (tiled) tileDrawing(doc);
     const fill = new MapFill(doc);
     const area = fill.at({ x: 0, y: 0 }, 'forest')!;
-    assert.equal(area.cells().length, 64 * 64 - 63 - 16 - 2);
+    assert.equal(area.cells().length, 64 * 64 - 63 - 16 - 3);
     for (const x of [0, 63]) for (const y of [0, 63]) assert.equal(fill.at({ x, y }), area);
-    for (const [x, y] of [[12, 0], [4, 4], [21, 0], [9, 0]]) assert.equal(fill.at({ x, y }), null);
+    for (const [x, y] of [[12, 0], [4, 4], [21, 0], [22, 0], [9, 0]]) assert.equal(fill.at({ x, y }), null);
     assert.equal(fill.at({ x: -1, y: 1 }), null);
     doc.paint['9,22'] = 'water';
     assert.equal(new MapFill(doc).at({ x: 0, y: 0 })!.has(63, 63), false);

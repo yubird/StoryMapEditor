@@ -11,8 +11,6 @@ const assets = import.meta.glob<string>('../assets/tabler/*.svg', { query: '?raw
 const badges: Record<string, string> = {
   dig: '掘',
   fill: '埋',
-  'track-double': '2',
-  'track-point': '×',
 };
 const icons: Record<string, string> = {
   region: 'map',
@@ -42,9 +40,7 @@ const icons: Record<string, string> = {
   landscape: 'plant',
   stone: 'border-outer',
   direction: 'arrow-move-up',
-  'track-point': 'track',
   track: 'track',
-  'track-double': 'track',
   stairs: 'baseline-density-small',
   facility: 'building',
   station: 'train',

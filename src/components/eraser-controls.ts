@@ -6,7 +6,6 @@ export type EraseTarget =
   | 'road'
   | 'street'
   | 'tracks'
-  | 'track-points'
   | 'directions'
   | 'stairs'
   | 'site'
@@ -21,7 +20,6 @@ export const ERASE_NAMES: Record<EraseTarget, string> = {
   road: '街道',
   street: 'その他の道',
   tracks: '線路',
-  'track-points': '線路ポイント',
   directions: '行き先',
   stairs: '段差',
   site: '敷地',

@@ -71,7 +71,7 @@ export function mapLinesOccupied(doc: MapDocument, axis: 'x' | 'y', start: numbe
     const index = Math.floor(cell(value)[axis] / n);
     return index >= start && index <= end;
   }
-  for (const field of ['paint', 'tracks', 'stairs'] as const) {
+  for (const field of ['paint', 'stairs'] as const) {
     for (const value of Object.keys(doc[field]) as CellKey[]) {
       if (inside(value)) {
         return true;
@@ -230,7 +230,7 @@ export function deleteMapLines(
     }
     return point(p.x, p.y, n);
   }
-  for (const kind of ['paint', 'stairs', 'tracks'] as const) {
+  for (const kind of ['paint', 'stairs'] as const) {
     const values: Record<string, unknown> = {};
     for (const [value, state] of Object.entries(doc[kind])) {
       const target = moveCell(value as CellKey);

@@ -52,17 +52,17 @@ function transforms(): void {
 /** 旧形式と地形・線路・駅の不正値を検証する。@param なし @returns なし */
 function validation(): void {
   const doc = createDocument(), f = addFacility(doc, 2, 2); f.floorplan = createFloorplan(doc, f, false); const raw = JSON.parse(JSON.stringify(doc));
-  delete raw.facilities[0].floorplan.paint; delete raw.facilities[0].floorplan.tracks; delete raw.facilities[0].floorplan.stations; assert.throws(missingEnvironment);
+  delete raw.facilities[0].floorplan.paint; delete raw.facilities[0].floorplan.stations; assert.throws(missingEnvironment);
   /** 周辺環境項目のない間取りを読む。@param なし @returns なし */
   function missingEnvironment(): void { parseMapModel(JSON.stringify(raw)); }
   const invalid = JSON.parse(JSON.stringify(doc)); invalid.facilities[0].floorplan.paint['9999,0'] = 'water';
   /** 範囲外の地形を読む。@param なし @returns なし */
   function badCell(): void { parseMapModel(JSON.stringify(invalid)); }
   assert.throws(badCell, /不正/);
-  invalid.facilities[0].floorplan.paint = {}; invalid.facilities[0].floorplan.tracks['28,8'] = { kind: 'triple' };
-  /** 不正な線路種別を読む。@param なし @returns なし */
+  invalid.facilities[0].floorplan.paint = {}; invalid.facilities[0].floorplan.tracks = { '28,8': { kind: 'double', point: true } };
+  /** 旧セル式線路を読む。@param なし @returns なし */
   function badTrack(): void { parseMapModel(JSON.stringify(invalid)); }
-  assert.throws(badTrack, /線路/);
+  assert.throws(badTrack, /旧方式の線路/);
 }
 test('地形ブラシを共有し線分線路と土間を区別', sharedBrushes);
 test('間取りの駅は線路・敷地外に設置でき衝突を拒否', stations);

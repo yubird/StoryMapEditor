@@ -115,7 +115,7 @@ test('部屋を移動・コピーすると家具も一緒に移動・複製す�
 /** 旧フラグの値と有無を無視し、施設・間取り駅・設置物の次回保存から除去する。@param なし @returns なし */
 function ignoreLegacyBrushFlag(): void {
   const { doc, plan } = setup(); plan.objects.push(makeObject('furniture',2,2,4));
-  const station = structuredClone(doc.facilities[0]); delete station.floorplan; station.id = 'legacy-station'; station.kind = 'station'; station.entrances = []; station.origin = point(24,24,4); station.label = point(25,25,4); plan.cols = 20; plan.rows = 20; plan.stations = [station]; plan.tracks['24,24'] = { kind: 'single' };
+  const station = structuredClone(doc.facilities[0]); delete station.floorplan; station.id = 'legacy-station'; station.kind = 'station'; station.entrances = []; station.origin = point(24,24,4); station.label = point(25,25,4); plan.cols = 20; plan.rows = 20; plan.stations = [station];
   const raw = JSON.parse(JSON.stringify(doc));
   raw.facilities[0].brushed = true;
   raw.facilities[0].floorplan.objects[0].brushed = false;

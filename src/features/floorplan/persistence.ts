@@ -7,7 +7,7 @@ import { cellCeiling, fixtureHeightIssues } from './buildings.ts';
 import { candidate, lightPointer } from '../lights/model.ts';
 import { ceilingHeight } from '../fixture-presets/model.ts';
 import { parseTunnels } from '../tunnel/persistence.ts';
-import { parseTrackLines, validateTrackLines } from '../track/persistence.ts';
+import { parseTrackLines, rejectLegacyTracks, validateTrackLines } from '../track/persistence.ts';
 import { supportsStairs } from '../brush/terrain-brush.ts';
 import { MIN_FONT_SIZE } from '../labels/defaults.ts';
 import { validatePillars } from './pillars.ts';
@@ -188,7 +188,6 @@ function buildFloorplan(value: unknown, underground: boolean | number, validate:
     division: raw.division as Division,
     site: [],
     paint: {},
-    tracks: {},
     stations: [],
     objects: [],
     floors: {},
@@ -198,6 +197,7 @@ function buildFloorplan(value: unknown, underground: boolean | number, validate:
     entrances: [],
     inherited: raw.inherited,
   };
+  rejectLegacyTracks(raw);
   plan.trackLines = parseTrackLines(raw.trackLines, plan);
   const max = plan.cols * plan.rows * plan.division ** 2;
   for (const item of array(raw.site, max)) {
@@ -286,19 +286,6 @@ function buildFloorplan(value: unknown, underground: boolean | number, validate:
       throw new Error('段差の向き・下地が不正です。');
     }
     plan.stairs![at] = direction;
-  }
-  for (const [value, state] of Object.entries(object(raw.tracks ?? {}))) {
-    const track = object(state);
-    if (track.kind !== 'single' && track.kind !== 'double') {
-      throw new Error('線路の設定が不正です。');
-    }
-    if (track.point !== undefined && typeof track.point !== 'boolean') {
-      throw new Error('線路ポイントの設定が不正です。');
-    }
-    plan.tracks[readCell(value, plan)] = {
-      kind: track.kind,
-      ...(track.point === undefined ? {} : { point: track.point }),
-    };
   }
   const ids = new Set<string>();
   for (const item of array(raw.walls, 100000)) {

@@ -55,7 +55,6 @@ export function structureContents(
     m.labels = [];
     m.pillars = [];
     m.paint = {};
-    m.tracks = {};
     m.trackLines = [];
     m.stations = [];
     m.entrances = [];

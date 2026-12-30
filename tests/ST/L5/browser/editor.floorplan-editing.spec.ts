@@ -186,7 +186,7 @@ async function environmentWorkflow({ page }: { page: Page }): Promise<void> {
   await page.getByRole('button', { name: '戻す', exact: true }).click(); expect((await saved(page)).facilities[0].floorplan).toEqual(beforeErase);
   await page.screenshot({ path: pngPath('floorplan-environment.png') });
   const savedWork = await downloadWork(page);
-  const doc = await readSavedModel(savedWork); expect(doc.paint).toEqual(parent.paint); expect(doc.tracks).toEqual(parent.tracks); expect(doc.facilities).toHaveLength(1);
+  const doc = await readSavedModel(savedWork); expect(doc.paint).toEqual(parent.paint); expect(doc.trackLines).toEqual(parent.trackLines); expect(doc).not.toHaveProperty('tracks'); expect(doc.facilities[0].floorplan).not.toHaveProperty('tracks'); expect(doc.facilities).toHaveLength(1);
   await openSavedWork(page, savedWork, 'landscape.smepkg');
   await enterRegionFromWorld(page); await expect(page.locator('#loading-dialog')).toBeHidden(); expect(await saved(page)).toEqual(doc);
 }

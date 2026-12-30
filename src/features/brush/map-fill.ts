@@ -2,7 +2,7 @@
  * @file ワールド・地域の地形と地域の初期配置で、次の編集まで境界と直前の連続範囲を再利用する。
  * @see [塗りつぶし](../../../docs/specs/L5/editor.brush-fill-and-palettes.md)
  */
-import type { Cell, CellKey, MapDrawing, Paint } from '../../models/map.ts';
+import type { Cell, MapDrawing, Paint } from '../../models/map.ts';
 import { paintTerrainAt } from './terrain-brush.ts';
 import { tileLayer } from '../../models/tile-layer.ts';
 import { cell, key, position } from '../../utils/grid.ts';
@@ -48,10 +48,6 @@ function occupiedCells(view: MapDrawing, cols: number, rows: number): Uint8Array
       const p = cell(value);
       mark(origin.x + p.x, origin.y + p.y);
     }
-  }
-  for (const value of Object.keys(view.tracks)) {
-    const p = cell(value as CellKey);
-    mark(p.x, p.y);
   }
   for (const line of view.trackLines ?? []) {
     for (const { start, end } of trackParts(view, line)) {

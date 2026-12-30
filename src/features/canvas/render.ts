@@ -23,8 +23,8 @@ import { drawDirectionName } from '../directions/appearance.ts';
 import { SUBTITLE_SCALE } from '../labels/defaults.ts';
 import { retainImage, touchImage, forgetImage, clearImageBudget, releaseCanvasSurface } from './image-budget.ts';
 import { cancelRasterWork, requestRaster } from './raster.ts';
-import { drawStairs, drawTerrainCells, drawTracks } from './terrain-paint.ts';
-export { drawStairs, drawTracks } from './terrain-paint.ts';
+import { drawStairs, drawTerrainCells } from './terrain-paint.ts';
+export { drawStairs } from './terrain-paint.ts';
 import { shapePaths, facilityFillPath, trimmedPath } from './shape-paths.ts';
 import { shapeBounds } from '../placed-assets/shape-bounds.ts';
 import { drawNameRanges } from '../labels/appearance.ts';
@@ -44,7 +44,6 @@ import {
   type Cell,
 } from '../../models/map.ts';
 import { cell, columnName, key, position } from '../../utils/grid.ts';
-import { facilityCells } from '../map/document.ts';
 
 const HIGHLIGHTED_STATION_COLOR = '#41e2ff';
 
@@ -440,8 +439,8 @@ export function drawDocument(
 ): void {
   const content = typeof display === 'boolean' ? undefined : display;
   const grid = content?.includeGrid ?? display === true;
-  if (content && !content.includeTracks && (doc.trackLines?.length || Object.keys(doc.tracks).length)) {
-    doc = { ...doc, tracks: {}, trackLines: [] };
+  if (content && !content.includeTracks && doc.trackLines?.length) {
+    doc = { ...doc, trackLines: [] };
   }
   ctx.fillStyle = '#fffef9';
   ctx.fillRect(ox, oy, doc.cols * scale, doc.rows * scale);
@@ -684,7 +683,7 @@ function facilityOpacity(item: Facility, filter?: ReadonlySet<string>): number {
  */
 export function drawPlacedAssets(
   ctx: CanvasRenderingContext2D,
-  doc: Pick<Landscape, 'division' | 'facilities'> & Partial<Pick<Landscape, 'tracks' | 'paint'>>,
+  doc: Pick<Landscape, 'division' | 'facilities'>,
   scale: number,
   ox: number,
   oy: number,
@@ -708,15 +707,6 @@ export function drawPlacedAssets(
         : (facility.fillColor ?? '#fff');
     ctx.fill(overview ? shapePaths(facility.cells).fill : facilityFillPath(facility.cells, step));
     ctx.restore();
-    if (facility.kind === 'station' && doc.tracks) {
-      const tracks: MapDrawing['tracks'] = {};
-      for (const at of facilityCells(facility, doc.division)) {
-        if (doc.tracks[at]?.point) {
-          tracks[at] = doc.tracks[at];
-        }
-      }
-      drawTracks(ctx, { division: doc.division, tracks, paint: doc.paint ?? {} }, scale, ox, oy, true);
-    }
     if (highlighted) {
       outlineShape(ctx, facility, doc.division, step, ox, oy, overview ? HIGHLIGHTED_STATION_COLOR : '#00546c');
     } else {
@@ -771,7 +761,6 @@ interface OverviewImage {
   assets: string;
   shapes: Facility['cells'][];
   paint: MapDrawing['paint'];
-  tracks: MapDrawing['tracks'];
   stairs: MapDrawing['stairs'];
 }
 /** 文書ごとの縮小画像。最大2048²画素（16MiB）で、文書解放時に破棄する。 */
@@ -845,7 +834,6 @@ function drawOverview(
     image.assets !== assets ||
     image.shapes.length !== allShapes.length ||
     image.paint !== doc.paint ||
-    image.tracks !== doc.tracks ||
     image.stairs !== doc.stairs;
   const changed = new Set<MapBlock>();
   if (image) {
@@ -915,7 +903,6 @@ function drawOverview(
       assets,
       shapes,
       paint: doc.paint,
-      tracks: doc.tracks,
       stairs: doc.stairs,
     };
     overviews.set(doc, image);
@@ -1026,7 +1013,6 @@ function drawMapBlock(
             y: block.y,
             division,
             paint: block.paint,
-            tracks: block.tracks,
             stairs: block.stairs,
           },
           complete,
@@ -1118,7 +1104,6 @@ function paintBlock(
   drawTerrainCells(ctx, block.paint, division, scale, x, y, 0.01);
   const terrain = { ...block, division };
   drawStairs(ctx, terrain, scale, x, y);
-  drawTracks(ctx, terrain, scale, x, y);
 }
 /**
  * 精細画像の変更箇所だけを補修し、隣接範囲を仮解像度へ戻さない。
@@ -1309,7 +1294,7 @@ function filteredBlock(
      * @param id 種類
      * @returns 下地か
      */
-    id => id in PAINTS || id === 'stairs' || id === 'track',
+    id => id in PAINTS || id === 'stairs',
   );
   if (!mask.length) {
     return false;
@@ -1330,8 +1315,6 @@ function filteredBlock(
     const terrain = { ...block, division };
     target.globalAlpha = filter.has('stairs') ? filteredOpacity : 1;
     drawStairs(target, terrain, unit, x, y);
-    target.globalAlpha = filter.has('track') ? filteredOpacity : 1;
-    drawTracks(target, terrain, unit, x, y);
     tile = { signature, revision: block.revision, pixels, canvas };
     filteredTiles.set(block, tile);
     retainImage(

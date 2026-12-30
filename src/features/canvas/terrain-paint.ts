@@ -1,8 +1,7 @@
 import { tileLayer } from '../../models/tile-layer.ts';
 import { filteredOpacity } from '../selection-filter/model.ts';
 import { CANVAS_METRICS, scaledPixels, gridPixels } from './metrics.ts';
-import type { Landscape } from '../brush/environment.ts';
-import { PAINTS, TRACK_COLOR, type MapDocument, type CellKey } from '../../models/map.ts';
+import { PAINTS, type MapDocument, type CellKey } from '../../models/map.ts';
 import { cell } from '../../utils/grid.ts';
 
 /**
@@ -64,71 +63,6 @@ export function drawTerrainCells(
   }
 }
 
-/**
- * 線路を黄色の無地、複線を斜線、ポイントをX模様で描く。
- * @param ctx 描画先
- * @param doc 地図
- * @param scale 基準セル画素
- * @param ox 横原点
- * @param oy 縦原点
- * @param overlay 背景を塗らずポイント模様のみ描くか
- * @returns なし
- */
-export function drawTracks(
-  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
-  doc: Pick<Landscape, 'division' | 'tracks' | 'paint'>,
-  scale: number,
-  ox: number,
-  oy: number,
-  overlay = false,
-): void {
-  const step = gridPixels(scale, doc.division);
-  const spacing = scaledPixels(CANVAS_METRICS.patterns.trackSpacingBasePx, scale);
-  for (const [value, track] of Object.entries(doc.tracks)) {
-    if (!track || (overlay && !track.point)) {
-      continue;
-    }
-    const p = cell(value as CellKey);
-    const x = ox + p.x * step;
-    const y = oy + p.y * step;
-    const road = doc.paint[value as CellKey];
-    const crossing = road === 'road' || road === 'street';
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(x, y, step, step);
-    ctx.clip();
-    if (!overlay) {
-      ctx.fillStyle = TRACK_COLOR;
-      ctx.globalAlpha = crossing ? 0.5 : 1;
-      ctx.fillRect(x, y, step + CANVAS_METRICS.stroke.cellBleedPx, step + CANVAS_METRICS.stroke.cellBleedPx);
-      ctx.globalAlpha = 1;
-    }
-    if (track.kind === 'double' || track.point) {
-      ctx.strokeStyle = '#9a854b';
-      ctx.lineWidth = Math.max(
-        CANVAS_METRICS.stroke.terrainMinPx,
-        scaledPixels(CANVAS_METRICS.patterns.lineBasePx, scale),
-      );
-      ctx.beginPath();
-      const phase = ((p.x + p.y) * step) % spacing;
-      for (let offset = -phase; offset <= step * 2; offset += spacing) {
-        ctx.moveTo(x + offset, y);
-        ctx.lineTo(x + offset - step, y + step);
-      }
-      ctx.stroke();
-      if (track.point) {
-        ctx.beginPath();
-        const reversePhase = ((p.x - p.y) * step) % spacing;
-        for (let offset = -reversePhase - spacing; offset <= step; offset += spacing) {
-          ctx.moveTo(x + offset, y);
-          ctx.lineTo(x + offset + step, y + step);
-        }
-        ctx.stroke();
-      }
-    }
-    ctx.restore();
-  }
-}
 /**
  * 階段の進行方向に直交する段線を下地の色を保って描く。
  * @param ctx 描画先

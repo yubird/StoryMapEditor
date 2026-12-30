@@ -2463,7 +2463,6 @@ export class FloorplanEditor {
       }
       plan.paint = {};
       plan.stairs = {};
-      plan.tracks = {};
       plan.trackLines = [];
       plan.stations = [];
       plan.objects = [];

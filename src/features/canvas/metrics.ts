@@ -52,7 +52,6 @@ export const CANVAS_METRICS = {
   },
   pen: { anchorSizePx: 8, handleRadiusPx: 2.5, closeRadiusPx: 8, closeHitRadiusPx: 10 },
   patterns: {
-    trackSpacingBasePx: 8,
     lineBasePx: 1,
     connectionLineBasePx: 2,
     connectionMinLinePx: 1,

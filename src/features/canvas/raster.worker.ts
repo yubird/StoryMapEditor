@@ -1,6 +1,6 @@
 import { receivedDrawing } from '../../models/tile-layer.ts';
 import type { RasterJob } from './raster-protocol.ts';
-import { drawStairs, drawTerrainCells, drawTracks } from './terrain-paint.ts';
+import { drawStairs, drawTerrainCells } from './terrain-paint.ts';
 const worker = globalThis as unknown as {
   onmessage: (event: MessageEvent<{ id: number; job: RasterJob }>) => void;
   postMessage(message: unknown, transfer?: Transferable[]): void;
@@ -22,7 +22,6 @@ worker.onmessage = function renderRaster(event): void {
       const y = -job.y * job.pixels;
       drawTerrainCells(ctx, job.paint, job.division, scale, x, y, 0.01);
       drawStairs(ctx, job, scale, x, y);
-      drawTracks(ctx, job, scale, x, y);
     } else {
       ctx.setTransform(job.ratio, 0, 0, job.ratio, 0, 0);
       for (const run of job.runs) {

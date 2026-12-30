@@ -67,7 +67,6 @@ export function createFloorplan(
     division,
     site: [],
     paint: {},
-    tracks: {},
     trackLines: [],
     stations: [],
     objects: [],
@@ -285,20 +284,12 @@ function shiftPlan(plan: Floorplan, axis: 'x' | 'y', threshold: number, delta: n
   plan.site = site;
   plan.floors = floors;
   const paint: Floorplan['paint'] = {};
-  const tracks: Floorplan['tracks'] = {};
   for (const [value, state] of Object.entries(plan.paint)) {
     const at = cell(value as CellKey);
     if (at[axis] >= threshold * plan.division) {
       at[axis] += delta * plan.division;
     }
     paint[key(at.x, at.y)] = state;
-  }
-  for (const [value, state] of Object.entries(plan.tracks)) {
-    const at = cell(value as CellKey);
-    if (at[axis] >= threshold * plan.division) {
-      at[axis] += delta * plan.division;
-    }
-    tracks[key(at.x, at.y)] = state;
   }
   const stairs: NonNullable<Floorplan['stairs']> = {};
   for (const [value, state] of Object.entries(plan.stairs ?? {})) {
@@ -309,7 +300,6 @@ function shiftPlan(plan: Floorplan, axis: 'x' | 'y', threshold: number, delta: n
     stairs[key(at.x, at.y)] = state;
   }
   plan.paint = paint;
-  plan.tracks = tracks;
   if (plan.stairs) {
     plan.stairs = stairs;
   }
@@ -441,7 +431,7 @@ function removePlanLine(plan: Floorplan, axis: 'x' | 'y', index: number, trackGr
     if (trackOccupiesAxis(plan, axis, index)) {
       throw new Error('線路があるため削除できません。');
     }
-    const environment = [...Object.keys(plan.paint), ...Object.keys(plan.tracks)] as CellKey[];
+    const environment = Object.keys(plan.paint) as CellKey[];
     for (const station of plan.stations) {
       environment.push(...facilityCells(station, n));
     }

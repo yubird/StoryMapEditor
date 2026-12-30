@@ -4,7 +4,7 @@
  */
 import { hasTrackCell } from '../track/geometry.ts';
 import type { TrackSurface } from '../track/model.ts';
-import type { Cell, CellKey, Paint, Track } from '../../models/map.ts';
+import type { Cell, CellKey, Paint } from '../../models/map.ts';
 import { key } from '../../utils/grid.ts';
 
 /**
@@ -189,7 +189,6 @@ export function fillBoundary(
   tool: string,
   view: {
     paint: Partial<Record<CellKey, Paint>>;
-    tracks: Partial<Record<CellKey, Track>>;
     floors?: Partial<Record<CellKey, string>>;
   },
   cells?: Set<CellKey>,
@@ -206,9 +205,6 @@ export function fillBoundary(
     if (tool.startsWith('floor-')) {
       return view.floors?.[at] === tool.slice(6);
     }
-    if (tool === 'track' || tool === 'track-double') {
-      return view.tracks[at]?.kind === (tool === 'track' ? 'single' : 'double');
-    }
     return view.paint[at] === tool;
   }
   return matches;
@@ -220,7 +216,7 @@ export function fillBoundary(
  * @returns 境界判定
  */
 export function blankFillBoundary(
-  view: Partial<TrackSurface> & { paint: Partial<Record<CellKey, Paint>>; tracks: Partial<Record<CellKey, Track>> },
+  view: Partial<TrackSurface> & { paint: Partial<Record<CellKey, Paint>> },
   occupied: ReadonlySet<CellKey>,
 ): (at: CellKey) => boolean {
   /**
@@ -231,7 +227,6 @@ export function blankFillBoundary(
   function blocked(at: CellKey): boolean {
     return (
       view.paint[at] !== undefined ||
-      view.tracks[at] !== undefined ||
       (!!view.trackLines?.length &&
         hasTrackCell({ ...view, cols: view.cols ?? 0, rows: view.rows ?? 0, division: view.division ?? 4 }, at)) ||
       occupied.has(at)

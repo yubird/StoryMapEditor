@@ -1423,7 +1423,7 @@ export class Editor {
     }
     const source = this.tool === 'name-brush' ? this.nameCells : undefined;
     let boundary = fillBoundary(this.tool, this.doc, source);
-    if (this.tool === 'name-brush' && !this.doc.paint[key(at.x, at.y)] && !this.doc.tracks[key(at.x, at.y)]) {
+    if (this.tool === 'name-brush' && !this.doc.paint[key(at.x, at.y)]) {
       const occupied = new Set(source);
       for (const facility of this.doc.facilities) {
         for (const value of facilityCells(facility, this.doc.division)) {
@@ -1532,7 +1532,8 @@ export class Editor {
     const supportsCellSets =
       floorShape ||
       Object.hasOwn(PAINTS, tool) ||
-      ['track', 'track-double', 'site', 'name-brush'].includes(tool) ||
+      tool === 'site' ||
+      tool === 'name-brush' ||
       (tool.startsWith('floor-') && tool !== 'floor-erase');
     const rectangle =
       !floorShape &&
@@ -6022,7 +6023,6 @@ export class Editor {
       );
     } else if (this.selection.kind === 'all') {
       this.doc.paint = {};
-      this.doc.tracks = {};
       this.doc.stairs = {};
       this.doc.facilities = this.doc.facilities.filter(
         /**

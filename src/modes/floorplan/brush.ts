@@ -14,7 +14,6 @@ import { floorConnections, syncUpperSites } from '../../features/floorplan/floor
 import { initialExcavation, validateLevels } from '../../features/floorplan/levels.ts';
 import type { EraseTarget } from '../../components/eraser-controls.ts';
 import { eraseEnvironment, isEnvironmentTool, paintEnvironment } from '../../features/brush/environment.ts';
-import { eraseTrackPoint } from '../../features/brush/tracks.ts';
 import { stationsError } from '../../features/placed-assets/facility-placement.ts';
 import { landscape } from '../../features/floorplan/environment.ts';
 import { roomMatches } from '../../features/floorplan/rooms.ts';
@@ -300,10 +299,6 @@ export function applyFloorplanStroke(view: BrushContext, at: Cell): void {
         }
         if (view.eraseTargets.has('tracks')) {
           eraseTrackCell(plan, { x, y });
-          delete plan.tracks[value];
-        }
-        if (view.eraseTargets.has('track-points')) {
-          eraseTrackPoint(plan, value);
         }
         if (view.eraseTargets.has('floors') && plan.floors[value] !== 'hole') {
           delete plan.floors[value];

@@ -325,6 +325,25 @@ test('地域検証Workerはv15.1の線路の共有点の欠落と旧線分の混
     }
   });
 
+test('地域検証Workerは地域の基本情報・描画データと間取りに混入した旧セル式線路を拒否する',
+  /** 読み込み経路により旧セルを取り込んだり捨てたりしないことを確認する。@param fixture ブラウザ @returns 完了 */
+  async ({ page }) => {
+    await page.goto('/');
+    const work = await WorkPackage.open(new Blob([new Uint8Array(await sample())]));
+    const id = work.regions[0].id;
+    for (const field of ['mapInfo', 'drawingData', 'floorplan']) {
+      const files = await work.copyFiles();
+      const file = field === 'floorplan' ? 'floorplans/' + work.floorplans.get(id)![0] + '.json' : 'region.json';
+      const path = 'regions/' + id + '/' + file;
+      const data = JSON.parse(new TextDecoder().decode(files.get(path)));
+      data[field].tracks = { '2,2': { kind: 'double', point: true } };
+      files.set(path, new TextEncoder().encode(JSON.stringify(data)));
+      const result = await validateRegion(page, new Uint8Array(await (await createPackageZip(files)).arrayBuffer()));
+      expect(result.status, field).toBe('error');
+      expect(result.error, field).toContain('旧方式の線路');
+    }
+  });
+
 test('地域検証Workerは地域と間取りの草をv15.1で受理し、v15.0では拒否する',
   /** 地域と間取りの目録を一つずつ差し替える。@param fixture ブラウザ @returns 完了 */
   async ({ page }) => {

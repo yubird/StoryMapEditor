@@ -3,6 +3,7 @@
  * @see [保存と読み込み](../../../docs/specs/L1/io.package-file.md)
  * @see [共有色の使用箇所](../../../docs/specs/L5/editor.brush-fill-and-palettes.md)
  */
+import { rejectLegacyTracks } from '../track/persistence.ts';
 import { savedPaletteReferences, type SavedPaletteReference } from '../palette/saved-references.ts';
 import { unpackEntry } from './work-compression.ts';
 import { floorDrawings } from './work-tiles.ts';
@@ -252,9 +253,8 @@ export class PackageStore {
   ): PackageStore {
     const region = requirePackageObject(value);
     const drawing = requirePackageObject(region.drawingData);
-    if ('tracks' in drawing) {
-      throw new Error('旧方式の線路データには対応していません。');
-    }
+    rejectLegacyTracks(region.mapInfo);
+    rejectLegacyTracks(drawing);
     if (!Array.isArray(drawing.facilities)) {
       throw new Error('施設一覧が不正です。');
     }

@@ -6,7 +6,7 @@ import type { Light } from '../lights/model.ts';
 import type { PlanPillar } from './pillars.ts';
 import type { PlanObject } from '../placed-assets/objects.ts';
 import type { FixtureMaterialId } from './fixture-materials.ts';
-import type { CellKey, Division, Edge, GridPoint, Facility, Paint, Track, NameRange } from '../../models/map.ts';
+import type { CellKey, Division, Edge, GridPoint, Facility, Paint, NameRange } from '../../models/map.ts';
 
 export type FloorMaterial = 'wood' | 'tatami' | 'earth' | 'stone';
 export interface LevelConnection {
@@ -82,7 +82,6 @@ export interface Floorplan {
   division: Division;
   site: CellKey[];
   paint: Partial<Record<CellKey, Paint>>;
-  tracks: Partial<Record<CellKey, Track>>;
   trackLines?: import('../track/model.ts').TrackSegment[];
   /** 地形に重ねた段差。旧データでは省略される。 */
   stairs?: import('../../models/map.ts').MapDocument['stairs'];

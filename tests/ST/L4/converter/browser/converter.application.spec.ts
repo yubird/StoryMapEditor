@@ -8,6 +8,7 @@ import { createPackageZip } from '../../../../../src/features/persistence/packag
 import { test, expect } from '@playwright/test';
 import { officialSamplePath } from '../../../../../scripts/official-sample.ts';
 import { selectChoice } from '../../../../helpers/dropdown.ts';
+import { sampleFiles } from '../../../../helpers/package-sample.ts';
 import { encodeV130 } from '../../../../helpers/converter-work.ts';
 import { worldState } from '../../../../../src/features/world/editing.ts';
 
@@ -46,6 +47,33 @@ test('形式の表示、検査のみ、入力の切替と不正入力後の復�
   await expect(switches.first()).toHaveJSProperty('disabled', false);
   await expect(run).toHaveJSProperty('disabled', false);
 });
+
+test('検査で旧セル式線路と間取りの通行指定を検出し、自動修復の候補に含めない',
+  /** 地域と間取りの旧項目を一つずつ混入する。@param fixtures ブラウザ @returns 完了 */
+  async ({ page }) => {
+    await page.goto('/src/app/converter/');
+    const source = await openForConversion(await createPackageZip(sampleFiles()));
+    const id = source.regions[0].id;
+    for (const field of ['mapInfo', 'drawingData', 'floorplan', 'walkable']) {
+      const files = await source.copyFiles();
+      const file = field === 'floorplan' || field === 'walkable' ? 'floorplans/' + source.floorplans.get(id)![0] + '.json' : 'region.json';
+      const path = 'regions/' + id + '/' + file;
+      const data = JSON.parse(new TextDecoder().decode(files.get(path)));
+      if (field === 'walkable') data.floorplan.walkable = ['2,2'];
+      else data[field].tracks = { '2,2': { kind: 'double', point: true } };
+      files.set(path, new TextEncoder().encode(JSON.stringify(data)));
+      const bytes = new Uint8Array(await (await createPackageZip(files)).arrayBuffer());
+      const result = await page.evaluate(/** 画像の検証を含めて作品を診断する。@param input 作品バイト列 @returns 診断結果 */
+        async input => {
+          const modulePath = '/src/features/format-converter/package-file.ts';
+          const { checkForRepairs } = await import(modulePath);
+          return checkForRepairs(new Blob([new Uint8Array(input)]));
+        }, [...bytes]);
+      expect(result.errors, field).toHaveLength(1);
+      expect(result.errors[0], field).toContain(field === 'walkable' ? '通行可能域' : '旧方式の線路');
+      expect(result.repairs, field).toEqual([]);
+    }
+  });
 
 test('広域の承認は縮尺切替と再読込で解除される', /** 生成した作品で上限を確認する。@param fixtures ブラウザ @returns 完了 */ async ({ page }) => {
   await page.goto('/src/app/converter/');

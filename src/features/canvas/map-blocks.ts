@@ -14,7 +14,6 @@ export interface MapBlock {
   changes: Map<CellKey, number>;
   paint: MapDrawing['paint'];
   stairs: MapDrawing['stairs'];
-  tracks: MapDrawing['tracks'];
 }
 interface AssetEntry {
   textStyle: string;
@@ -38,7 +37,6 @@ export class MapBlocks {
   private entries = new Map<string, AssetEntry>();
   private paint: MapDrawing['paint'];
   private stairs: MapDrawing['stairs'];
-  private tracks: MapDrawing['tracks'];
   private division: number;
   /**
    * 文書の塗りセルを一度だけブロックへ所属させる。
@@ -51,7 +49,6 @@ export class MapBlocks {
     this.size = size;
     this.paint = doc.paint;
     this.stairs = doc.stairs;
-    this.tracks = doc.tracks;
     this.division = doc.division;
     this.rebuild();
   }
@@ -66,12 +63,11 @@ export class MapBlocks {
     this.entries.clear();
     this.paint = this.doc.paint;
     this.stairs = this.doc.stairs;
-    this.tracks = this.doc.tracks;
     this.division = this.doc.division;
     const terrain = tileLayer(this.paint);
     const stairs = tileLayer(this.stairs);
     if (!terrain || !stairs) {
-      for (const layer of [this.paint, this.stairs, this.tracks]) {
+      for (const layer of [this.paint, this.stairs]) {
         for (const value in layer) {
           this.updateCell(value as CellKey);
         }
@@ -104,7 +100,6 @@ export class MapBlocks {
                 revision: 0,
                 paint: terrain.crop(area) as MapBlock['paint'],
                 stairs: stairs.crop(area) as MapBlock['stairs'],
-                tracks: {},
                 changes: new Map(),
               };
               this.blocks.set(k, current);
@@ -116,9 +111,6 @@ export class MapBlocks {
         },
       );
     }
-    for (const value in this.tracks) {
-      this.updateCell(value as CellKey);
-    }
   }
   /**
    * 辞書の差し替え時だけ再構築する。
@@ -126,12 +118,7 @@ export class MapBlocks {
    * @returns なし
    */
   sync(): void {
-    if (
-      this.paint !== this.doc.paint ||
-      this.stairs !== this.doc.stairs ||
-      this.tracks !== this.doc.tracks ||
-      this.division !== this.doc.division
-    ) {
+    if (this.paint !== this.doc.paint || this.stairs !== this.doc.stairs || this.division !== this.doc.division) {
       this.rebuild();
     }
   }
@@ -149,8 +136,7 @@ export class MapBlocks {
     let block = this.blocks.get(id);
     const paint = this.doc.paint[value];
     const stairs = this.doc.stairs[value];
-    const tracks = this.doc.tracks[value];
-    if (!block && !paint && !stairs && !tracks) {
+    if (!block && !paint && !stairs) {
       return;
     }
     if (!block) {
@@ -162,11 +148,10 @@ export class MapBlocks {
         changes: new Map(),
         paint: tileLayer(this.paint) ? tiledMaterials({}) : {},
         stairs: tileLayer(this.stairs) ? tiledMaterials({}) : {},
-        tracks: {},
       };
       this.blocks.set(id, block);
     }
-    const occupied = !!(block.paint[value] || block.stairs[value] || block.tracks[value]);
+    const occupied = !!(block.paint[value] || block.stairs[value]);
     if (paint) {
       block.paint[value] = paint;
     } else {
@@ -177,12 +162,7 @@ export class MapBlocks {
     } else {
       delete block.stairs[value];
     }
-    if (tracks) {
-      block.tracks[value] = tracks;
-    } else {
-      delete block.tracks[value];
-    }
-    block.count += Number(!!(paint || stairs || tracks)) - Number(occupied);
+    block.count += Number(!!(paint || stairs)) - Number(occupied);
     block.revision++;
     block.changes.set(value, block.revision);
     if (!block.count) {
@@ -378,7 +358,6 @@ export function reuseMapBlocks(before: MapDrawing, after: MapDrawing): boolean {
     'north',
     'paint',
     'stairs',
-    'tracks',
     'labels',
     'directions',
   ] as const) {

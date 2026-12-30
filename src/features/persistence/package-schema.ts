@@ -2,6 +2,7 @@
  * @file 地域モデルと分割保存した各ファイルを相互に変換する。
  * @see [関連仕様](../../../docs/specs/L1/io.package-file.md)
  */
+import { rejectLegacyTracks } from '../track/persistence.ts';
 import { readLights, saveLight } from '../lights/persistence.ts';
 import type { Light } from '../lights/model.ts';
 import { PACKAGE_FORMAT, requirePackageFormat } from './package-format.ts';
@@ -65,8 +66,8 @@ export function requirePackageObject(value: unknown): Record<string, unknown> {
  * @returns 変換済みの階
  */
 function packFloor(plan: Record<string, unknown>): Record<string, unknown> {
-  const { tracks: _tracks, ...data } = plan;
-  const result: Record<string, unknown> = { ...data, trackLines: plan.trackLines ?? [], floorId: floorId(plan.level) };
+  rejectLegacyTracks(plan);
+  const result: Record<string, unknown> = { ...plan, trackLines: plan.trackLines ?? [], floorId: floorId(plan.level) };
   if (!Array.isArray(plan.objects)) {
     throw new Error('間取りの設置物が不正です。');
   }
@@ -144,6 +145,7 @@ export function splitPackage(
   savedTimestamp: string,
   existingIds: ReadonlyMap<string, string> = new Map(),
 ): PackageDocuments {
+  rejectLegacyTracks(raw);
   const {
     palettes,
     name,
@@ -155,7 +157,6 @@ export function splitPackage(
     viewport,
     paint,
     stairs,
-    tracks,
     trackLines,
     routes,
     railRoutes,
@@ -264,11 +265,8 @@ function unpackObject(value: unknown): Record<string, unknown> {
  */
 export function unpackFloor(value: unknown): Record<string, unknown> {
   const plan = requirePackageObject(value);
+  rejectLegacyTracks(plan);
   const { floorId: savedFloorId, ...result } = plan;
-  if ('tracks' in plan) {
-    throw new Error('旧方式の線路データには対応していません。');
-  }
-  result.tracks = {};
   if (plan.lights !== undefined) {
     result.lights = readLights(plan.lights, plan);
   }
@@ -312,9 +310,8 @@ export function joinPackage(files: PackageDocuments): Record<string, unknown> {
   const region = requirePackageObject(files['region.json']);
   const map = requirePackageObject(region.mapInfo);
   const drawing = requirePackageObject(region.drawingData);
-  if ('tracks' in drawing) {
-    throw new Error('旧方式の線路データには対応していません。');
-  }
+  rejectLegacyTracks(map);
+  rejectLegacyTracks(drawing);
   if (!Array.isArray(drawing.facilities)) {
     throw new Error('施設一覧が不正です。');
   }
@@ -371,7 +368,6 @@ export function joinPackage(files: PackageDocuments): Record<string, unknown> {
     objectNames: region.objectNames,
     ...drawing,
     ...(drawing.lights === undefined ? {} : { lights: readLights(drawing.lights, map) }),
-    tracks: {},
     facilities,
   };
 }
