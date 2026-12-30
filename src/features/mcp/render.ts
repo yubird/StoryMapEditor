@@ -213,7 +213,6 @@ function croppedLayer<T>(
 function snapshot(data: RenderData, area: Bounds): RenderData {
   const doc = data.mode === 'floorplan' ? data.plan : data.drawing;
   const paint = croppedLayer(doc.paint, area, doc);
-  const tracks = croppedLayer(doc.tracks, area, doc);
   const stairs = croppedLayer(doc.stairs ?? {}, area, doc);
   if (data.mode === 'floorplan') {
     const levels = data.levels.map(
@@ -227,7 +226,7 @@ function snapshot(data: RenderData, area: Bounds): RenderData {
     return {
       ...data,
       levels,
-      plan: { ...data.plan, paint, tracks, stairs, floors: croppedLayer(data.plan.floors, area, doc) },
+      plan: { ...data.plan, paint, stairs, floors: croppedLayer(data.plan.floors, area, doc) },
     };
   }
   const { name, cols, rows, cellMeters, division, north, trackLines, directions, labels, tunnels, routes, facilities } =
@@ -248,7 +247,6 @@ function snapshot(data: RenderData, area: Bounds): RenderData {
       routes,
       paint,
       stairs,
-      tracks,
       ...(data.mode === 'region' && { lights: data.drawing.lights }),
       facilities: facilities.map(drawnFacility),
     },

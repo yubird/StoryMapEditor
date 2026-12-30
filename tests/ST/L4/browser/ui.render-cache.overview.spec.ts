@@ -176,11 +176,18 @@ async function stationHighlight({page}:{page:Page}):Promise<void>{
         }
       }
       const entry=mapLegend({frame,data,layers,modes:[],comments:[]},{id:station.id}).entries[0];
-      return {colors,color:entry.color,palette:entry.palette};
+      const { point } = await import(grid);
+      doc.trackLines = [{ id: 'line', start: point(2, 2, 4), end: point(6, 2, 4) }];
+      const visible = mapLegend({ frame, data, layers, modes: [], comments: [] }, {});
+      const hidden = mapLegend({ frame, data, layers: renderLayers({ includeTracks: false }, data), modes: [], comments: [] }, {});
+      return {colors,color:entry.color,palette:entry.palette,visible:visible.entries,hidden:hidden.entries};
     });
   const yellow=[255,192,0],cyan=[65,226,255];
   expect(result.colors).toEqual([yellow,cyan,yellow,yellow,yellow,cyan,yellow,yellow]);
   expect(result.color).toBe('#ffc000');
   expect(result.palette).toBeUndefined();
+  expect(result.visible).toContainEqual(expect.objectContaining({ kind: 'track', id: 'line' }));
+  expect(result.visible).not.toContainEqual(expect.objectContaining({ kind: 'trackCells' }));
+  expect(result.hidden).not.toContainEqual(expect.objectContaining({ kind: 'track' }));
 }
 test('駅の強調色は選択中だけ使い、概観・詳細の解除後と画像出力・凡例は標準色に戻る',stationHighlight);

@@ -94,7 +94,11 @@ async function nativeTunnel():Promise<void>{
     const beforeDeletion = await savedNativeDocument(application, path);
     expect(parseMapModel(JSON.stringify(beforeDeletion)).tunnels).toEqual([tunnel]);
     expect(beforeDeletion.tunnels![0].controls).toHaveLength(3); expect(beforeDeletion.paint['23,26']).toBe('mountain');
-    await page.getByRole('button',{name:'トンネルを削除',exact:true}).click();
+    // ファイル更新後も画面の保存処理が続くため、操作が再開してから削除する。
+    await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');
+    const deleteButton = page.getByRole('button', {name: 'トンネルを削除', exact: true});
+    await deleteButton.click();
+    await expect(deleteButton).toBeHidden();
     const afterDeletion = await savedNativeDocument(application, path);
     expect(afterDeletion.tunnels === undefined ? [] : afterDeletion.tunnels).toEqual([]);
     await expect(page.locator('#status')).toContainText('保存ファイルを書き出しました');

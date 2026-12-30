@@ -1,8 +1,12 @@
+/**
+ * @file ルート探索中の仮線と待機表示を管理する。
+ * @see [ルート探索](../../../docs/specs/L5/editor.route-search.md)
+ */
 import type { Cell, CellKey } from '../../models/map.ts';
 import { cell } from '../../utils/grid.ts';
 import { CANVAS_METRICS } from '../canvas/metrics.ts';
 
-/** 図面の再描画や探索を要求せずに、到着点の仮線と探索中表示を更新する。 */
+/** 図面の再描画や探索を要求せずに、末尾からの仮線と探索中表示を更新する。 */
 export class RouteFeedback {
   private readonly guide = document.createElement('div');
   private readonly status = document.createElement('div');
@@ -31,15 +35,21 @@ export class RouteFeedback {
 
   /**
    * 初回描画前のポインタ移動も受け付ける。
-   * @param at 出発点
+   * @param at 末尾の地点
    * @returns なし
    */
-  begin(at: CellKey): void {
+  begin(at?: CellKey): void {
+    if (!at) {
+      this.resetGuide();
+      return;
+    }
+    this.start = undefined;
+    this.guide.hidden = true;
     this.origin = cell(at);
   }
 
   /**
-   * スクロールや倍率変更後の出発点と図面範囲を受け取る。
+   * スクロールや倍率変更後の末尾の地点と図面範囲を受け取る。
    * @param x 原点横
    * @param y 原点縦
    * @param step 分割セル幅
@@ -86,7 +96,7 @@ export class RouteFeedback {
   }
 
   /**
-   * 到着点待ちを終了する。
+   * 次の地点の入力待ちを終了する。
    * @param なし
    * @returns なし
    */
@@ -97,7 +107,7 @@ export class RouteFeedback {
   }
 
   /**
-   * 出発マーカーの縁からカーソルまでの直線を配置する。
+   * 末尾のマーカーの縁からカーソルまでの直線を配置する。
    * @param なし
    * @returns なし
    */

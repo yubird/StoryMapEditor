@@ -68,7 +68,7 @@
 | テスト | 既存の並行線や複数候補から最短経路を選び、到達不能の場合だけ削除候補にする | 短絡と到達不能を区別する | [model.rail-routes.test.ts](../../../tests/UT/L3/model.rail-routes.test.ts) |
 | テスト | 線路の再接続は分割セルの半幅までを含み、斜線を固定して枝の先だけを補正する | 距離の境界と接続先の位置を確認する | [model.track-segments.reconnect.test.ts](../../../tests/UT/L3/model.track-segments.reconnect.test.ts) |
 | テスト | 再接続で単なる交差と複数候補を除外し、T字を残して直線だけを統合する | 曖昧な接続先と直線統合の扱いを確認する | [model.track-segments.reconnect.test.ts](../../../tests/UT/L3/model.track-segments.reconnect.test.ts) |
-| 実装 | `eraseTrackPoint / roadPassable` | 線路のポイントを消去し、道の通行可否を判定する | [tracks.ts](../../../src/features/brush/tracks.ts) |
+| 実装 | `roadPassable` | 街道・その他の道の通行可否を判定する | [tracks.ts](../../../src/features/brush/tracks.ts) |
 | 実装 | `regionReconnection` | 未接続端の補正と直線統合を下書きで検証する | [reconnect.ts](../../../src/features/track/reconnect.ts) |
 | 実装 | `buildTrackGraph` | 線路の両端と分岐を共有する接続点を作る | [graph.ts](../../../src/features/track/graph.ts) |
 | 実装 | `TrackMenu` | 地域の線路の作図と消去を切り替える | [track-edit.ts](../../../src/app/track-edit.ts) |

@@ -199,13 +199,7 @@ export function validateLevels(root: Floorplan): void {
           throw new Error('地下または上層が1階の敷地外です。');
         }
       }
-      if (
-        Object.keys(plan.paint).length ||
-        Object.keys(plan.tracks).length ||
-        plan.trackLines?.length ||
-        plan.stations.length ||
-        plan.entrances.length
-      ) {
+      if (Object.keys(plan.paint).length || plan.trackLines?.length || plan.stations.length || plan.entrances.length) {
         throw new Error('地下・上層では地形・線路・駅・出入り口を使用できません。');
       }
       const ownSite = new Set(plan.site);

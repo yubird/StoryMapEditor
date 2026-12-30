@@ -78,7 +78,6 @@ export function emptyFloor(root: Floorplan, level: number): Floorplan {
     inherited: false,
     site: level === 0 ? [] : [...root.site],
     paint: {},
-    tracks: {},
     trackLines: [],
     stations: [],
     objects: [],

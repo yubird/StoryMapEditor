@@ -295,22 +295,6 @@ export function mapLegend(
         add({ kind: 'terrainStairs', direction, subcells }, 'stairs');
       }
     }
-    if (rail) {
-      const types = new Map<string, number>();
-      for (const [k, track] of Object.entries(drawing.tracks)) {
-        const p = cell(k as CellKey);
-        if (!track || !overlaps(area, { x: p.x / n, y: p.y / n, width: 1 / n, height: 1 / n })) {
-          continue;
-        }
-        const type = track.kind + (track.point ? '-point' : '');
-        types.set(type, (types.get(type) ?? 0) + 1);
-      }
-      for (const [type, subcells] of types) {
-        if (show('includeTracks', true)) {
-          add({ kind: 'trackCells', type, subcells, color: TRACK_COLOR }, 'track');
-        }
-      }
-    }
     if (!notifyOnly) {
       for (const [brush, subcells] of counts(drawing.paint)) {
         add({ kind: 'terrain', brush, ...PAINTS[brush], subcells }, brush);

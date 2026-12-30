@@ -46,7 +46,6 @@ export function createDocument(cols = MAP_INITIAL_SIZE, rows = MAP_INITIAL_SIZE,
     north: 'top',
     paint: {},
     stairs: {},
-    tracks: {},
     trackLines: [],
     routes: [],
     facilities: [],
@@ -201,15 +200,6 @@ function shiftDocument(doc: MapDocument, axis: 'x' | 'y', threshold: number, del
   doc.paint = next;
   shiftTrackLines(doc, axis, threshold, delta);
   shiftTunnels(doc, axis, threshold * doc.division, delta * doc.division);
-  const tracks: MapDocument['tracks'] = {};
-  for (const [value, state] of Object.entries(doc.tracks)) {
-    const p = cell(value as CellKey);
-    if (p[axis] >= threshold * doc.division) {
-      p[axis] += delta * doc.division;
-    }
-    tracks[key(p.x, p.y)] = state;
-  }
-  doc.tracks = tracks;
   const stairs: MapDocument['stairs'] = {};
   for (const [value, direction] of Object.entries(doc.stairs)) {
     const p = cell(value as CellKey);
@@ -286,7 +276,7 @@ export function deleteLine(doc: MapDocument, axis: 'x' | 'y', index: number): vo
   if (trackOccupiesAxis(doc, axis, index)) {
     throw new Error('線路があるため削除できません。');
   }
-  const occupied = [...Object.keys(doc.paint), ...Object.keys(doc.tracks), ...Object.keys(doc.stairs)] as CellKey[];
+  const occupied = [...Object.keys(doc.paint), ...Object.keys(doc.stairs)] as CellKey[];
   for (const light of doc.lights ?? []) {
     occupied.push(key(light.cell.x, light.cell.y));
   }

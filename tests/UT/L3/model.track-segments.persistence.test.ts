@@ -101,13 +101,13 @@ test('駅側の自動接続は地域・間取りで保存再読込できる', st
 /** モデルの項目省略と線路・駅の不正値拒否を検証する。@param なし @returns なし */
 function trackPersistence(): void {
   const doc = createDocument(); addFacility(doc, 2, 2);
-  const raw = JSON.parse(JSON.stringify(doc)); delete raw.tracks; delete raw.facilities[0].kind;
+  const raw = JSON.parse(JSON.stringify(doc)); delete raw.facilities[0].kind;
   assert.throws(badTrack); raw.facilities[0].kind = 'facility';
   raw.tracks = { '8,8': { kind: 'single', axis: 'y' } };
-  assert.deepEqual(parseMapModel(JSON.stringify(raw)).tracks, { '8,8': { kind: 'single' } });
-  raw.tracks = { '8,8': { kind: 'triple' } }; assert.throws(badTrack, /線路/);
-  /** 不正な線路種別を読み込む。@param なし @returns なし */
+  assert.throws(badTrack, /旧方式の線路/);
+  raw.tracks = {}; assert.throws(badTrack, /旧方式の線路/);
+  /** 不正な駅や旧線路を読み込む。@param なし @returns なし */
   function badTrack(): void { parseMapModel(JSON.stringify(raw)); }
-  raw.tracks = {}; raw.facilities[0].kind = 'station'; assert.equal(parseMapModel(JSON.stringify(raw)).facilities[0].kind, 'station');
+  delete raw.tracks; raw.facilities[0].kind = 'station'; assert.equal(parseMapModel(JSON.stringify(raw)).facilities[0].kind, 'station');
 }
 test('線路・駅の保存検証と項目省略の拒否', trackPersistence);

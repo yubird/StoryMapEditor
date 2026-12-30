@@ -11,7 +11,7 @@ import { parseMapModel } from '../../../src/features/persistence/map-reader.ts';
 import { History } from '../../../src/features/history/history.ts';
 import { encodePackage } from '../../../src/features/persistence/package-file.ts';
 import { readPackageModel } from '../../helpers/package.ts';
-import { key, point, position, rectangle, snapHalfCell } from '../../../src/utils/grid.ts';
+import { point, position, rectangle, snapHalfCell } from '../../../src/utils/grid.ts';
 import { type DirectionMarker } from '../../../src/models/map.ts';
 
 /** 行き先の設置条件、警告の持続、移動による解除を検証する。@param なし @returns 完了 */
@@ -104,6 +104,5 @@ async function directionPersistence(): Promise<void> {
   assert.throws(readInvalid);
   raw.directions = [{ ...doc.directions[0], position: point(1000, 0, 4) }]; assert.throws(readInvalid);
   raw.directions = [doc.directions[0], doc.directions[0]]; assert.throws(readInvalid);
-  raw.directions = []; raw.tracks[key(0, 0)] = { kind: 'single', point: 'yes' }; assert.throws(readInvalid);
 }
 test('行き先の行列追従・Undo/Redo・保存往復・省略時と不正値の検証', directionPersistence);

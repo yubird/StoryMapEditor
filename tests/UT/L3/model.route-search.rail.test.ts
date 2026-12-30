@@ -359,3 +359,43 @@ test('連続する経由駅の間は軌道で移動し、道路を挟んだ場�
       }
     }
   });
+
+test('連続駅の優先は徒歩を許し、同じ移動手段の別路線と実時間を変えない',
+  /** 直通2路線と並行道路で駅前を含む短絡、逆方向と疎な索引も照合する。@param なし @returns なし */
+  ()=>{
+    const {doc,options,ids,local,rapid}=railJourney();
+    options.regionSpan=doc.cols*doc.division;
+    const selected={routeId:local.id,fromStopIndex:1,toStopIndex:2};
+    for(const sparse of [false,true])for(const reverse of [false,true]){
+      const map=roads('....................................',...Array(19).fill('....................................'),'.........###########################');
+      if(sparse)map.add('100000,100000');
+      const stops:CellKey[]=['9,20','9,17','33,17','35,20'];
+      options.stopStationIds=[undefined,ids[0],ids[2],undefined];
+      if(reverse){stops.reverse();options.stopStationIds.reverse()}
+      options.priority='distance';
+      options.preferredRoutes=[];
+      const neutral=findRegionWalk(map,stops,[],[],[],options)!;
+      assert.equal(neutral.distance,26);
+      assert.equal(neutral.legEnds!.length,3);
+      options.preferredRoutes=[selected];
+      const chosen=findRegionWalk(map,stops,[],[],[],options)!;
+      assert.ok(chosen.distance>26);
+      assert.ok(chosen.edges.some(/** 選んだ普通列車を確認する。@param e 辺 @returns 普通か */e=>e.ride?.id===local.id));
+      assert.ok(!chosen.edges.some(/** 同じ手段の快速を確認する。@param e 辺 @returns 快速か */e=>e.ride?.id===rapid.id));
+      assert.ok(travelMinutes(chosen.edges,options.meters,{routes:[],modes:options.modes})[1]>=4);
+      options.priority='time';
+      const timed=findRegionWalk(map,stops,[],[],[],options)!;
+      assert.ok(!timed.edges.some(/** 停車時間は割引しない。@param e 辺 @returns 普通か */e=>e.ride?.id===local.id));
+      options.preferredRoutes=[{fromStopIndex:1,toStopIndex:2,automatic:true}];
+      options.railRoutes=[local,rapid];
+      for(const priority of ['distance','time'] as const){
+        options.priority=priority;
+        const automatic=findRegionWalk(map,stops,[],[],[],options)!;
+        assert.ok(automatic.edges.some(/** 停車時間が短い後発候補を選ぶ。@param e 辺 @returns 快速か */e=>e.ride?.id===rapid.id));
+      }
+      options.preferredRoutes=[];
+      map.delete('24,20');
+      const only=findRegionWalk(map,stops,[],[],[],options)!;
+      assert.ok(only.edges.some(/** 唯一の軌道を許す。@param e 辺 @returns 軌道か */e=>!!e.ride));
+    }
+  });

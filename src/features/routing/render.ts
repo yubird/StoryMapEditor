@@ -4,10 +4,10 @@
  */
 import { tunnelPortal } from '../tunnel/portal.ts';
 import type { Tunnel } from '../tunnel/model.ts';
-import type { WalkEdge } from '../map/region-route-search.ts';
 import { CANVAS_METRICS } from '../canvas/metrics.ts';
 import type { Cell, CellKey, MapDrawing } from '../../models/map.ts';
 import { routeMarkers, type LineRoute } from './network.ts';
+import type { RouteSession } from './session.ts';
 import { cell } from '../../utils/grid.ts';
 export const ROUTE_COLOR = '#b74518';
 
@@ -118,29 +118,26 @@ function drawRouteMarkers(
 /**
  * 一時経路と出発・経由・到着の目印を描く。
  * @param ctx 描画先
- * @param path 経路
- * @param stops 通過点
+ * @param route 入力中の地点と探索結果
  * @param step 分割セル画素
  * @param ox 原点横
  * @param oy 原点縦
- * @param edges 探索した区間
  * @param tunnels 坑口を描くトンネル
  * @param lines 地域で経由点を示す通常ルート
- * @param hovered 強調する経由点
  * @returns なし
  */
 export function drawRoute(
   ctx: CanvasRenderingContext2D,
-  path: CellKey[],
-  stops: CellKey[],
+  route: RouteSession,
   step: number,
   ox: number,
   oy: number,
-  edges: readonly WalkEdge[],
   tunnels: readonly Tunnel[],
   lines?: LineRoute[],
-  hovered?: Cell,
 ): void {
+  const { stops, hovered, walk, editing } = route;
+  const path = walk?.roads ?? [];
+  const edges = walk?.edges ?? [];
   ctx.save();
   ctx.fillStyle = '#128de780';
   for (const value of path) {
@@ -203,14 +200,48 @@ export function drawRoute(
   }
   ctx.stroke();
   ctx.restore();
+  if (hovered?.line && !hovered.marker) {
+    ctx.save();
+    ctx.translate(ox, oy);
+    drawRouteStroke(ctx, hovered.line.points, step, '#128de7', true);
+    ctx.restore();
+  }
   if (lines?.length) {
-    drawRouteMarkers(ctx, lines, hovered, step, ox, oy);
+    drawRouteMarkers(ctx, lines, hovered?.marker, step, ox, oy);
+  }
+  if (hovered && !hovered.marker && !hovered.station) {
+    const p = cell(hovered.at);
+    ctx.beginPath();
+    ctx.arc(ox + (p.x + 0.5) * step, oy + (p.y + 0.5) * step, 5, 0, 2 * Math.PI);
+    ctx.fillStyle = '#128de7';
+    ctx.fill();
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+  if (editing && stops.length > 1) {
+    ctx.save();
+    ctx.translate(ox, oy);
+    const points = stops.map(
+      /**
+       * 入力順にマーカーの中心を結ぶ。
+       * @param at 地点の探索座標
+       * @returns 図面座標
+       */
+      at => {
+        const p = cell(at);
+        return { x: p.x + 0.5, y: p.y + 0.5 };
+      },
+    );
+    drawRouteStroke(ctx, points, step, '#216b41', false, true);
+    ctx.restore();
   }
   for (let i = 0; i < stops.length; i++) {
     const p = cell(stops[i]);
     const x = ox + (p.x + 0.5) * step;
     const y = oy + (p.y + 0.5) * step;
-    ctx.fillStyle = i === 0 ? '#216b41' : i === stops.length - 1 ? '#b74829' : '#225ea4';
+    const arrival = !editing && i === stops.length - 1;
+    ctx.fillStyle = i === 0 ? '#216b41' : arrival ? '#b74829' : '#225ea4';
     ctx.beginPath();
     ctx.arc(x, y, CANVAS_METRICS.route.radiusPx, 0, Math.PI * 2);
     ctx.fill();
@@ -221,7 +252,7 @@ export function drawRoute(
     ctx.font = `bold ${CANVAS_METRICS.route.fontPx}px system-ui`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(i === 0 ? '発' : i === stops.length - 1 ? '着' : String(i), x, y);
+    ctx.fillText(i === 0 ? '発' : arrival ? '着' : String(i), x, y);
   }
   ctx.restore();
 }

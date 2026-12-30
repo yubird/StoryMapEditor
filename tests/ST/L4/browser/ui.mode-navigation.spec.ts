@@ -287,6 +287,7 @@ test('地域からワールドを経て再入場すると探索・計測・ブ�
     if(name==='ルート探索'){
       await canvas.click({position:{x:36,y:68}});
       await canvas.click({position:{x:132,y:68}});
+      await page.keyboard.press('Enter');
       await expect(info).toContainText('行程 24m');
     }
     await page.locator('[data-action=world-back]').click();

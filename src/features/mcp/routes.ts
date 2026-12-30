@@ -2,10 +2,23 @@
  * @file 設定ルートの頂点・速度・詳細を場所の照会用に変換する。
  * @see [場所の詳細](../../../docs/specs/L6/mcp/mcp.get-place.md)
  */
-import type { Cell, MapDrawing } from '../../models/map.ts';
+import type { Cell, CellKey, MapDrawing } from '../../models/map.ts';
 import { key } from '../../utils/grid.ts';
-import { lengthOf, travelMinutes, routeKey, type LineRoute } from '../routing/network.ts';
+import { lengthOf, travelMinutes, routeKey, routeMarkers, type LineRoute } from '../routing/network.ts';
 import { levels, type TravelMode } from '../routing/travel-mode.ts';
+
+/**
+ * 地域の経路照会と頂点の詳細に、画面で丸印を描く地点を使う。
+ * @param lines 地域の通常ルート
+ * @returns 丸印の探索座標
+ */
+export function routeWaypointKeys(lines: LineRoute[]): Set<CellKey> {
+  const keys = new Set<CellKey>();
+  for (const marker of routeMarkers(lines)) {
+    keys.add(routeKey(marker.at));
+  }
+  return keys;
+}
 
 /**
  * 頂点をMCPの基準セル座標へ変換する。
@@ -60,15 +73,16 @@ function vertexKind(line: LineRoute, index: number) {
  * @param line 対象
  * @param doc 図面
  * @param modes 移動手段
- * @param names 接続地点名
+ * @param worldNames ワールドの接続地点名。地域では省略
  * @returns 全体と登録区間
  */
 export function routeDetails(
   line: LineRoute,
   doc: MapDrawing,
   modes: TravelMode[],
-  names?: ReadonlyMap<string, string>,
+  worldNames?: ReadonlyMap<string, string>,
 ) {
+  const waypoints = worldNames ? undefined : routeWaypointKeys(doc.routes ?? []);
   const shared = new Map<string, { routeId: string; vertexIndex: number; kind: string }[]>();
   for (const other of doc.routes ?? []) {
     if (other.id === line.id) {
@@ -97,10 +111,11 @@ export function routeDetails(
         index,
         kind: vertexKind(line, index),
         point: path[index],
+        canUseAsWaypoint: waypoints?.has(routeKey(p)),
         connections,
         regionId: p.regionId,
         landmarkId: p.landmarkId,
-        objectName: names?.get(p.regionId ?? p.landmarkId ?? ''),
+        objectName: worldNames?.get(p.regionId ?? p.landmarkId ?? ''),
         roadConnected: paint === 'road' || paint === 'street',
         connectedRouteIds: connections.map(
           /**

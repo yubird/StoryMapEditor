@@ -3,6 +3,7 @@
  * @see [get_region_route](../../../docs/specs/L6/mcp/mcp.get-region-route.md)
  */
 import { workerDrawing } from '../../models/tile-layer.ts';
+import type { JourneyPreference } from '../routing/preferences.ts';
 import type { RouteBook } from '../routing/network.ts';
 import type { Bounds, Cell, CellKey, Facility, MapDocument, MapDrawing } from '../../models/map.ts';
 import { waitForQuery } from './worker-query.ts';
@@ -14,12 +15,14 @@ import type { TrackSurface } from '../track/model.ts';
 
 export type Stop =
   | Cell
+  | { routeId: string; vertexIndex: number }
   | { stationId: string }
   | { facilityId: string; entrance?: number }
   | { regionId: string }
   | { landmarkId: string };
 export interface RegionArgs {
   stops?: Stop[];
+  preferredRoutes?: JourneyPreference[];
   priority?: 'distance' | 'time';
   point?: Cell;
   area?: Bounds;
@@ -33,6 +36,7 @@ export interface RegionRequest {
     RouteBook & { cellMeters: number; facilities: Facility[]; railRoutes?: MapDocument['railRoutes'] };
   current: {
     priority?: RegionArgs['priority'];
+    preferredRoutes?: JourneyPreference[];
     stopStationIds?: (string | undefined)[];
     stops: CellKey[];
     walk: RegionWalk | null;
@@ -108,6 +112,7 @@ export async function readRouteOrLayers(
       : {
           priority: route.priority,
           stopStationIds: route.stopStationIds,
+          preferredRoutes: route.preferredRoutes,
           stops: route.stops,
           walk: route.walk,
           busy: route.busy,

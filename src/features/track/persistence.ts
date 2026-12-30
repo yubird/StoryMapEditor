@@ -4,6 +4,17 @@ import type { TrackConnection, TrackSegment, TrackSurface } from './model.ts';
 import { activeTrackConnection, trackSegmentValidator } from './geometry.ts';
 
 /**
+ * 線分と併用できない旧セル式線路を、空の辞書も含めて拒否する。
+ * @param value 地域の基本情報・描画データ、間取りの各階、または編集用モデル
+ * @returns なし
+ */
+export function rejectLegacyTracks(value: unknown): void {
+  if (value && typeof value === 'object' && 'tracks' in value) {
+    throw new Error('旧方式の線路データには対応していません。');
+  }
+}
+
+/**
  * 線路のオブジェクト値を検証する。
  * @param value 入力
  * @returns オブジェクト

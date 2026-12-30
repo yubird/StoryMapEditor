@@ -58,7 +58,6 @@ export function editSnapshot(doc: MapDocument, floorplanId?: string, targetId?: 
   if (!targetId) {
     before.paint = cloneDrawing(doc.paint);
     before.stairs = cloneDrawing(doc.stairs);
-    before.tracks = structuredClone(doc.tracks);
   }
   return before;
 }

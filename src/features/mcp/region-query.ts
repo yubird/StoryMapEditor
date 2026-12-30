@@ -5,12 +5,21 @@
  */
 import { tileLayer } from '../../models/tile-layer.ts';
 import { pathIntersectsArea } from './path-geometry.ts';
-import { routeSpeeds } from './routes.ts';
+import { routeSpeeds, routeWaypointKeys } from './routes.ts';
 import { outsideRoads } from '../routing/station-walk.ts';
 import { facilityCells } from '../placed-assets/facility-cells.ts';
 import type { Ride, StationAction } from '../routing/rail-links.ts';
-import { edgeLength, nearLine, nearRouteMarker, routeKey, travelMinutes, type LineRoute } from '../routing/network.ts';
-import { levels } from '../routing/travel-mode.ts';
+import {
+  edgeLength,
+  journeyClock,
+  roundMinutes,
+  nearLine,
+  nearRouteMarker,
+  routeKey,
+  travelMinutes,
+  type LineRoute,
+} from '../routing/network.ts';
+import { levels, walking } from '../routing/travel-mode.ts';
 import { tunnelGeometry, tunnelPartsIn } from './tunnel-geometry.ts';
 import { PAINTS, type Bounds, type Cell, type CellKey, type MapDocument, type Paint } from '../../models/map.ts';
 import { cell, key } from '../../utils/grid.ts';
@@ -89,23 +98,60 @@ function center(at: CellKey, n: number): Cell {
   return { x: (p.x + 0.5) / n, y: (p.y + 0.5) / n };
 }
 /**
- * 施設の入口・接続済みマーカー・図面座標を探索地点に直す。
+ * 施設の入口・通常ルートの頂点・接続済みマーカー・図面座標を探索地点に直す。
  * @param stop 入力
  * @param surface 図面
  * @param roads 道路集合
  * @param world ワールドか
  * @param waypoint 地域の経由地か
+ * @param markers 通常ルートの頂点指定に使える座標
  * @returns 探索候補
  */
-function candidates(stop: Stop, surface: Surface, roads: Set<CellKey>, world: boolean, waypoint: boolean) {
+function candidates(
+  stop: Stop,
+  surface: Surface,
+  roads: Set<CellKey>,
+  world: boolean,
+  waypoint: boolean,
+  markers?: ReadonlySet<CellKey>,
+) {
   const options: {
     at: CellKey;
     routeId?: string;
+    vertexIndex?: number;
     facilityId?: string;
     name?: string;
     entrance?: number;
     stationId?: string;
   }[] = [];
+  if ('routeId' in stop || 'vertexIndex' in stop) {
+    if (world || !('routeId' in stop) || !('vertexIndex' in stop) || Object.keys(stop).length !== 2) {
+      throw new Error('地域の通常ルートの頂点は routeId と vertexIndex の組だけで指定してください。');
+    }
+    const { routeId, vertexIndex } = stop;
+    const line = surface.routes.find(
+      /**
+       * 現在の図面の通常ルートだけを対象にする。
+       * @param route 登録ルート
+       * @returns 指定IDと一致するか
+       */
+      route => route.id === routeId,
+    );
+    if (!line) {
+      throw new Error('この地域に指定した通常ルートが見つかりません。');
+    }
+    if (!Number.isSafeInteger(vertexIndex) || vertexIndex < 0 || vertexIndex >= line.points.length) {
+      throw new Error('vertexIndex は現在の通常ルートにある0始まりの頂点番号で指定してください。');
+    }
+    const at = routeKey(line.points[vertexIndex]);
+    if (!markers?.has(at)) {
+      throw new Error(
+        '通常ルートの頂点指定には get_place で canUseAsWaypoint が true の端点か共有頂点を選んでください。',
+      );
+    }
+    options.push({ at, routeId, vertexIndex });
+    return options;
+  }
   if ('stationId' in stop) {
     if (world || Object.keys(stop).length !== 1) {
       throw new Error('駅IDは地域の経由地に単独で指定してください。');
@@ -324,6 +370,8 @@ function journeySummary(walk: RegionWalk, surface: Surface) {
     stopMinutes: 0,
     transferMinutes: 0,
     transferCount: 0,
+    rideCount: 0,
+    reboardCount: 0,
     rides,
   };
   let riding: (typeof rides)[number] | undefined;
@@ -343,6 +391,7 @@ function journeySummary(walk: RegionWalk, surface: Surface) {
           to: ride.toName,
         };
         rides.push(riding);
+        summary.rideCount++;
       } else {
         riding.toStationId = ride.toStationId;
         riding.to = ride.toName;
@@ -352,6 +401,9 @@ function journeySummary(walk: RegionWalk, surface: Surface) {
     riding = undefined;
     if (edge.station) {
       summary.stationWalkingMeters += meters;
+      if (edge.station.kind === 'board' && rides.length) {
+        summary.reboardCount++;
+      }
       if (edge.station.kind === 'transfer') {
         summary.transferCount++;
         summary.transferMinutes += edge.waitMinutes ?? 0;
@@ -367,6 +419,63 @@ function journeySummary(walk: RegionWalk, surface: Surface) {
     }
   }
   return summary;
+}
+
+/**
+ * 採用した一行程を経由順で集計し、出発から各地点までの標準時間を最後に丸める。
+ * @param walk 探索結果
+ * @param surface 地域の移動設定
+ * @param stopStationIds 経由駅の指定順
+ * @returns 区間別の距離、移動手段、累積距離と標準時間
+ */
+function journeyLegs(walk: RegionWalk, surface: Surface, stopStationIds: (string | undefined)[]) {
+  const clock = journeyClock(surface, routeMeters(1, surface));
+  const routes = new Map<string, string>();
+  const modes = new Map<string, string>([[walking.id, walking.name]]);
+  for (const mode of surface.modes) {
+    modes.set(mode.id, mode.name);
+  }
+  for (const line of surface.routes) {
+    routes.set(line.id, line.travelModeId);
+  }
+  const legs = [];
+  let index = 0;
+  let total = 0;
+  let minutes = 0;
+  for (const [fromStopIndex, reached] of (walk.legEnds ?? []).entries()) {
+    // 停車必須の探索では乗車地点で駅を経由済みにする。集計は駅前で区切り、
+    // 乗車の構内徒歩を次の区間に含める。列車で着いた駅は停車時点のまま。
+    const action = walk.edges[reached - 1]?.station;
+    const end =
+      action?.kind === 'board' && action.stationId === stopStationIds[fromStopIndex + 1] ? reached - 1 : reached;
+    const before = total;
+    const travelModes = new Set<string>();
+    const routeIds = new Set<string>();
+    for (; index < end; index++) {
+      const edge = walk.edges[index];
+      const length = edgeLength(edge);
+      total += length;
+      minutes += clock(edge, length, 1);
+      const id = edge.ride?.id ?? edge.routeId;
+      if (id) {
+        routeIds.add(id);
+      }
+      const mode = edge.ride?.travelModeId ?? (edge.routeId ? routes.get(edge.routeId) : undefined) ?? walking.id;
+      if (length || id) {
+        travelModes.add(modes.get(mode) ?? mode);
+      }
+    }
+    legs.push({
+      fromStopIndex,
+      toStopIndex: fromStopIndex + 1,
+      distanceMeters: routeMeters(total - before, surface),
+      cumulativeDistanceMeters: routeMeters(total, surface),
+      cumulativeMinutes: roundMinutes(minutes),
+      travelModes: [...travelModes],
+      routeIds: [...routeIds],
+    });
+  }
+  return legs;
 }
 /**
  * 道路・地下・設定ルートと接続区間を通過順に並べてからページを切る。
@@ -565,6 +674,9 @@ export function queryRegion(
   paint: PaintLayer,
 ): Record<string, unknown> {
   const n = surface.division;
+  if (args.preferredRoutes !== undefined && (name === 'get_world_route' || !args.stops)) {
+    throw new Error('優先ルートは地域のstopsと一緒に指定してください。');
+  }
   const tracks = trackPaths(surface);
   if (name === 'inspect_region_layers' && (args.point || args.area)) {
     return inspectArea(args, surface, paint, tracks);
@@ -612,13 +724,23 @@ export function queryRegion(
         }
       }
     }
+    const roadChoices: {
+      stopIndex: number;
+      options: { point: Cell; name?: string; entrance?: number; facilityId?: string }[];
+    }[] = [];
     const used: CellKey[] = [];
     const stopRouteIds: (string | undefined)[] = [];
     stops = [];
     const unique = new Set<string>();
+    let markers: Set<CellKey> | undefined;
     for (const stop of args.stops) {
+      if ('routeId' in stop) {
+        markers ??= routeWaypointKeys(surface.routes);
+      }
       if ('stationId' in stop && (!used.length || used.length === args.stops.length - 1)) {
-        throw new Error('駅IDは経由地にだけ指定できます。');
+        throw new Error(
+          '駅IDは経由地にだけ指定できます。駅前を発着点にする場合は {facilityId: 駅ID} で指定してください。',
+        );
       }
       const choices = candidates(
         stop,
@@ -626,8 +748,24 @@ export function queryRegion(
         roads,
         world,
         !world && used.length > 0 && used.length < args.stops.length - 1,
+        markers,
       );
       if (!choices.length) {
+        if (!world && used.length > 0 && used.length < args.stops.length - 1 && 'x' in stop && 'y' in stop) {
+          const hit = nearLine(surface.routes, { x: stop.x * n, y: stop.y * n }, 0.55);
+          if (hit) {
+            return {
+              source,
+              status: 'noRoad',
+              reason: 'route_interior_waypoint',
+              routeId: hit.line.id,
+              stopIndex: used.length,
+              requestedStop: stop,
+              message:
+                '通常ルートの途中は出発・到着専用です。経由地には get_place で canUseAsWaypoint が true の端点か共有頂点を指定してください。',
+            };
+          }
+        }
         return {
           source,
           status: world ? 'noRoute' : 'noRoad',
@@ -644,16 +782,14 @@ export function queryRegion(
          * @param candidate 道路候補
          * @returns 地点
          */
-        ({ at, routeId, ...info }) => ({ ...info, point: center(at, n) }),
+        ({ at, routeId, ...info }) => ({
+          ...info,
+          ...(info.vertexIndex !== undefined ? { routeId } : {}),
+          point: center(at, n),
+        }),
       );
       if (choices.length > 1) {
-        return {
-          source,
-          status: 'chooseRoad',
-          stopIndex: used.length,
-          options,
-          message: '使用する入口または候補のpointを指定してください。',
-        };
+        roadChoices.push({ stopIndex: used.length, options });
       }
       unique.add(choices[0].stationId ? 'station:' + choices[0].stationId : choices[0].at);
       stopStationIds.push(choices[0].stationId);
@@ -661,8 +797,18 @@ export function queryRegion(
       stopRouteIds.push(choices[0].routeId);
       stops.push(options[0]);
     }
+    if (roadChoices.length) {
+      return {
+        source,
+        status: 'chooseRoad',
+        ...roadChoices[0],
+        roadChoices,
+        message:
+          'roadChoices の各 stopIndex（出発が0）を候補の point（x,y）に置き換えてください。同じ入口に複数の候補がある場合、入口番号だけでは選べません。',
+      };
+    }
     if (unique.size !== used.length) {
-      throw new Error('同じ位置を複数の地点に指定できません。');
+      throw new Error('同じ位置を複数の地点に指定できません。往復は往路と復路に分けて照会してください。');
     }
     if (stopStationIds.some(Boolean)) {
       const served = new Set<string>();
@@ -674,6 +820,9 @@ export function queryRegion(
         }
       }
       for (const [stopIndex, stationId] of stopStationIds.entries()) {
+        if (args.preferredRoutes && (stopStationIds[stopIndex - 1] || stopStationIds[stopIndex + 1])) {
+          continue;
+        }
         if (stationId && !served.has(stationId)) {
           const station = stops[stopIndex];
           return {
@@ -699,6 +848,8 @@ export function queryRegion(
         : {
             priority,
             stopStationIds,
+            regionSpan: Math.max(surface.cols, surface.rows) * surface.division,
+            preferredRoutes: args.preferredRoutes,
             meters: surface.cellMeters / n,
             division: n,
             modes: surface.modes,
@@ -720,6 +871,9 @@ export function queryRegion(
   const distanceMeters = routeMeters(walk.distance, surface);
   const minutes = travelMinutes(walk.edges, routeMeters(1, surface), surface);
   const travelReference = {
+    ...(!world && {
+      assumption: '登録速度による移動と設定上の停車・乗り換え加算を含む。運行待ち、切符購入、滞在時間は含まない。',
+    }),
     estimates: levels.map(
       /**
        * 各速度の行程合計を返す。
@@ -738,13 +892,17 @@ export function queryRegion(
       : {
           priority,
           ...journeySummary(walk, surface),
+          legs: journeyLegs(walk, surface, stopStationIds),
+          ...(settings.preferredRoutes !== undefined && { preferredRoutes: settings.preferredRoutes }),
         }),
     stops,
     distanceMeters,
     travelReference,
     walkingReference: {
       source: 'StoryMapEditor',
-      assumption: '行程をアプリが仮定した一定速度で歩く場合の参考値。待ち時間・滞在時間を含まない。',
+      assumption: world
+        ? '行程をアプリが仮定した一定速度で歩く場合の参考値。待ち時間・滞在時間を含まない。'
+        : '採用した行程の総距離をすべて徒歩に換算した参考値。徒歩専用の経路は再探索していない。待ち時間・滞在時間を含まない。',
       estimates: walkingEstimates(distanceMeters),
     },
     ...sections(walk, paint, tracks, surface, args),

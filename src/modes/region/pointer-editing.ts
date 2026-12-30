@@ -19,7 +19,7 @@ import { rectangularName } from '../../features/labels/resize.ts';
 import { directionAt, directionCell, moveDirection } from '../../features/directions/markers.ts';
 import { invalidateMapCell } from '../../features/canvas/map-blocks.ts';
 import { type EraseTarget } from '../../components/eraser-controls.ts';
-import { eraseEnvironment, isEnvironmentTool, paintEnvironment } from '../../features/brush/environment.ts';
+import { eraseEnvironment } from '../../features/brush/environment.ts';
 import { RegionEditor } from '../../modes/region/editor.ts';
 import {
   PAINTS,
@@ -36,7 +36,6 @@ import { bounds, columnName, key, point, position, rectangle } from '../../utils
 import { connectedPaint, facilityCells } from '../../features/map/document.ts';
 import { nearestEntrance } from '../../features/placed-assets/entrances.ts';
 import { paintStairs, paintTerrainAt } from '../../features/brush/terrain-brush.ts';
-import { eraseTrackPoint } from '../../features/brush/tracks.ts';
 import {
   stationsError,
   createPlacementCheck,
@@ -211,9 +210,6 @@ export class RegionPointerEditing {
           updateNameRangeCells(this.host.nameCells, [value], g.erase);
         } else if (this.host.tool === 'erase') {
           eraseEnvironment(this.host.doc, value, this.host.eraseTargets);
-          if (this.host.eraseTargets.has('track-points')) {
-            eraseTrackPoint(this.host.doc, value);
-          }
           if (this.host.eraseTargets.has('directions')) {
             const remaining = [];
             for (const marker of this.host.doc.directions) {
@@ -226,8 +222,6 @@ export class RegionPointerEditing {
           if (this.host.eraseTargets.has('stairs')) {
             delete this.host.doc.stairs[value];
           }
-        } else if (isEnvironmentTool(this.host.tool)) {
-          paintEnvironment(this.host.doc, value, this.host.tool);
         }
         if (this.host.tool === 'stairs') {
           paintStairs(
@@ -264,10 +258,10 @@ export class RegionPointerEditing {
       if (localX >= CANVAS_METRICS.rulerPx && localY >= CANVAS_METRICS.rulerPx && this.host.inside(p)) {
         this.host.route.click(
           this.host.doc,
-          key(p.x, p.y),
-          this.host.update,
           this.host.pointerPosition(event),
           Math.min(0.8, (6 * this.host.doc.division) / this.host.scale()),
+          this.host.update,
+          event,
         );
       }
       return;
@@ -335,9 +329,7 @@ export class RegionPointerEditing {
     }
     const erasingMarker = marker && this.host.tool === 'erase' && this.host.eraseTargets.has('directions');
     const entrance =
-      !erasingMarker && this.host.tool !== 'track-point' && !event.metaKey && !event.ctrlKey
-        ? this.host.region.entranceAt(event)
-        : undefined;
+      !erasingMarker && !event.metaKey && !event.ctrlKey ? this.host.region.entranceAt(event) : undefined;
     if (entrance) {
       this.host.selection = { kind: 'facility', id: entrance.facility.id };
       this.host.tool = 'select';

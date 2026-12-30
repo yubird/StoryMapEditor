@@ -14,7 +14,6 @@ export type RasterJob =
       y: number;
       division: Division;
       paint: MapDocument['paint'];
-      tracks: MapDocument['tracks'];
       stairs: MapDocument['stairs'];
     }
   | { kind: 'runs'; pixels: number; ratio: number; step: number; x: number; y: number; runs: RasterRun[] };

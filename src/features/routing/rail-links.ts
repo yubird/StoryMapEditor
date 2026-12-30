@@ -10,6 +10,10 @@ import { outsideRoads, StationWalk } from './station-walk.ts';
 
 export type Station = Facility;
 export interface JourneyOptions {
+  /** 地域の長辺の分割セル数。 */
+  regionSpan?: number;
+  /** 指定時は連続した経由駅・通常ルートの頂点を徒歩でも結べる。空配列は無補正。 */
+  preferredRoutes?: import('./preferences.ts').JourneyPreference[];
   priority: 'distance' | 'time';
   modes: TravelMode[];
   meters: number;
@@ -53,12 +57,10 @@ interface Port {
 export function railSurface(doc: Pick<MapDocument, 'facilities' | 'railRoutes'>) {
   const stations: Station[] = [];
   const railRoutes = doc.railRoutes ?? [];
-  if (railRoutes.length) {
-    for (const item of doc.facilities) {
-      if (item.kind === 'station') {
-        const { floorplan, floorplanFurnitureNames, ...station } = item;
-        stations.push(station);
-      }
+  for (const item of doc.facilities) {
+    if (item.kind === 'station') {
+      const { floorplan, floorplanFurnitureNames, ...station } = item;
+      stations.push(station);
     }
   }
   return { stations, railRoutes };
@@ -71,7 +73,7 @@ export function railSurface(doc: Pick<MapDocument, 'facilities' | 'railRoutes'>)
  * @param vertices 通常ルートの共有頂点
  * @param lines 通常ルート
  * @param options 地域の軌道ルートと駅
- * @returns なし
+ * @returns 駅ごとの外部接続点
  */
 export function connectRail(
   links: Links,
@@ -79,7 +81,8 @@ export function connectRail(
   vertices: Map<CellKey, WalkNode>,
   lines: LineRoute[],
   options: JourneyOptions,
-): void {
+): Map<string, Set<WalkNode>> {
+  const entrances = new Map<string, Set<WalkNode>>();
   const stations = new Map<string, { station: Station; arrivals: Port[]; departures: Port[] }>();
   for (const station of options.stations) {
     if (station.kind === 'station') {
@@ -182,9 +185,11 @@ export function connectRail(
     }
   }
   for (const { station, arrivals, departures } of stations.values()) {
-    if (!arrivals.length && !departures.length) {
+    if (!arrivals.length && !departures.length && !options.stopStationIds.includes(station.id)) {
       continue;
     }
+    const outside = new Set<WalkNode>();
+    entrances.set(station.id, outside);
     const walk = new StationWalk(station, options.division);
     /**
      * 構内徒歩と、出入り口から道路中心までの短い距離を行程に含める。
@@ -232,6 +237,7 @@ export function connectRail(
         sources.push(vertex);
       }
       for (const source of sources) {
+        outside.add(source);
         reachable = true;
         for (const d of departures) {
           access(source, d.node, walk.path(at, d.point), 'board', 0, i + 1);
@@ -258,4 +264,5 @@ export function connectRail(
       }
     }
   }
+  return entrances;
 }

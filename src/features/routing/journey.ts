@@ -16,6 +16,7 @@ import {
   type WalkNode,
   type Links,
 } from './network.ts';
+import { preferenceGroups, preferenceIds, type PreferredLeg } from './preferences.ts';
 import { walking } from './travel-mode.ts';
 import type { JourneyOptions } from './rail-links.ts';
 
@@ -29,6 +30,7 @@ interface Candidate {
   minutes: number;
   transfers: number;
   mustRide?: boolean;
+  deviated?: boolean;
   cost: number;
   estimate: number;
   exited?: string;
@@ -45,6 +47,8 @@ interface Candidate {
  * @param stopRouteIds 通常ルート上の指定地点
  * @param options 探索条件
  * @param visible 道路上の直進可否
+ * @param entrances 駅で徒歩経由できる接続点
+ * @param legEnds 採用した行程の区間境界の出力先
  * @returns 経路または到達不能
  */
 export function findJourney(
@@ -55,7 +59,45 @@ export function findJourney(
   stopRouteIds: (string | undefined)[],
   options: JourneyOptions,
   visible: (a: RoadCell, b: RoadCell) => boolean,
+  entrances: Map<string, Set<WalkNode>>,
+  legEnds: number[],
 ): WalkEdge[] | null {
+  const stations = options.stopStationIds;
+  const viaOutside: (Set<WalkNode> | undefined)[] = [];
+  const flexible = new Set<number>();
+  const neutral = new Set<number>();
+  let selected: (PreferredLeg | undefined)[] = [];
+  if (options.preferredRoutes) {
+    if (options.preferredRoutes.length) {
+      if (!options.regionSpan) {
+        throw new Error('優先ルートの比較には地域の広さが必要です。');
+      }
+      const points = nodes.map(
+        /**
+         * 画面と同じ地点情報で指定範囲を検証する。
+         * @param node 探索点
+         * @param i 指定順
+         * @returns 地点
+         */
+        (node, i) => ({ at: coordinate(node), stationId: stations[i], routeId: stopRouteIds[i] }),
+      );
+      const groups = preferenceGroups(points, options.railRoutes, lines, options.modes);
+      selected = preferenceIds(options.preferredRoutes, groups, points, options.stations);
+    }
+    for (let i = 1; i < nodes.length; i++) {
+      if ((stations[i - 1] && stations[i]) || (stopRouteIds[i - 1] && stopRouteIds[i])) {
+        neutral.add(i);
+        flexible.add(i - 1);
+        flexible.add(i);
+      }
+    }
+    for (const i of flexible) {
+      const id = stations[i];
+      if (id) {
+        viaOutside[i] = entrances.get(id);
+      }
+    }
+  }
   const time = options.priority === 'time';
   const minutes = journeyClock({ routes: lines, modes: options.modes }, options.meters);
   const lineModes = new Map<string, string>();
@@ -66,14 +108,22 @@ export function findJourney(
   const preferred: Set<string>[] = [];
   const railOnly: boolean[] = [];
   const walkCost = time ? minutes({}, 1, 1) : 1;
+  // 選択区間を外れる費用は地域の長辺の半分。時間優先では標準徒歩の分数に換算する。
+  // 選択していない場合の従来の重みと重複させず、実際の距離・所要時間にも含めない。
+  const deviationCost = (walkCost * (options.regionSpan ?? 0)) / 2;
   const roadCosts: number[] = [];
   for (let next = 1; next < nodes.length; next++) {
     const modes = new Set<string>();
     const station = options.stopStationIds[next - 1];
+    if (neutral.has(next)) {
+      preferred[next] = modes;
+      roadCosts[next] = walkCost;
+      continue;
+    }
     railOnly[next] = !!station && !!options.stopStationIds[next];
     if (next < nodes.length - 1 && !options.stopStationIds[next] && !stopRouteIds[next]) {
       modes.add(walking.id);
-    } else if (next > 1) {
+    } else if (next > 1 && !flexible.has(next - 1)) {
       if (station) {
         for (const route of options.railRoutes) {
           for (const stop of route.stops) {
@@ -106,7 +156,7 @@ export function findJourney(
       }
     }
   }
-  if (nodes.length > 2) {
+  if (nodes.length > 2 || selected.length) {
     minimum *= preferredWeight;
   }
   /**
@@ -130,13 +180,18 @@ export function findJourney(
   }
   const best: Map<WalkNode, Candidate[]>[] = [];
   const boarding: Map<WalkNode, Candidate[]>[] = [];
+  const alternatives: Map<WalkNode, Candidate[]>[] = [];
   /**
    * 道路から通常ルートの経由点に着いた候補は、次にそのルートに乗るまで分ける。
    * @param next 次の経由地
    * @param mustRide 接続ルートの利用が必要か
+   * @param deviated この区間で優先ルートを既に外れたか
    * @returns その状態での候補表
    */
-  function labels(next: number, mustRide?: boolean): Map<WalkNode, Candidate[]> {
+  function labels(next: number, mustRide?: boolean, deviated?: boolean): Map<WalkNode, Candidate[]> {
+    if (deviated) {
+      return (alternatives[next] ??= new Map());
+    }
     return mustRide ? (boarding[next] ??= new Map()) : best[next];
   }
   for (const node of nodes) {
@@ -150,13 +205,41 @@ export function findJourney(
     best.push(new Map());
   }
   best.push(new Map());
-  const start: Candidate = { node: nodes[0], next: 1, distance: 0, minutes: 0, transfers: 0, cost: 0, estimate: 0 };
+  /**
+   * 同じ駅前に出発点や到着点を置いたときも、引き返さず経由済みにする。
+   * @param node 現在位置
+   * @param next 次の指定順
+   * @returns 未到達の地点番号
+   */
+  function advance(node: WalkNode, next: number): number {
+    while (next < nodes.length) {
+      const station = stations[next];
+      if (
+        station
+          ? (typeof node === 'string' || node.stationId !== station) && !viaOutside[next]?.has(node)
+          : node !== nodes[next]
+      ) {
+        break;
+      }
+      next++;
+    }
+    return next;
+  }
+  const start: Candidate = {
+    node: nodes[0],
+    next: advance(nodes[0], 1),
+    distance: 0,
+    minutes: 0,
+    transfers: 0,
+    cost: 0,
+    estimate: 0,
+  };
   const goal = cell(coordinate(nodes.at(-1)!));
-  const lower = journeyBounds(grid, links, nodes, options.stopStationIds, roadCosts, price);
-  if (lower?.(1, start.node) === Infinity) {
+  const lower = journeyBounds(grid, links, nodes, options.stopStationIds, roadCosts, price, viaOutside);
+  if (lower?.(start.next, start.node) === Infinity) {
     return null;
   }
-  best[1].set(start.node, [start]);
+  best[start.next].set(start.node, [start]);
   const heap = [start];
   const epsilon = 1e-9;
   let result: Candidate | undefined;
@@ -178,7 +261,7 @@ export function findJourney(
     if (result && current.estimate > result.estimate + epsilon) {
       break;
     }
-    if (!labels(current.next, current.mustRide).get(current.node)?.includes(current)) {
+    if (!labels(current.next, current.mustRide, current.deviated).get(current.node)?.includes(current)) {
       continue;
     }
     // 地上の経由地では降車駅の制約が消える。接続ルートの利用も済んだ候補があれば、
@@ -208,10 +291,8 @@ export function findJourney(
         return;
       }
       const stationId = options.stopStationIds[current.next];
-      const reached = stationId
-        ? typeof node !== 'string' && node.stationId === stationId
-        : node === nodes[current.next];
-      const next = current.next + Number(reached);
+      const next = advance(node, current.next);
+      const reached = next !== current.next;
       // 地上の経由地まで実際に出向いた場合は、同じ駅からの再乗車も許す。
       const exited =
         action?.kind === 'board' || (reached && !stationId)
@@ -225,13 +306,28 @@ export function findJourney(
       const distance = current.distance + length;
       const elapsed = minutes(edge, length, 1);
       const duration = current.minutes + elapsed;
-      const mustRide = reached && next < nodes.length && !!stopRouteIds[current.next] && !edge.routeId;
+      const mustRide =
+        reached && next < nodes.length && !!stopRouteIds[next - 1] && !flexible.has(next - 1) && !edge.routeId;
       const transfers = current.transfers + Number(action?.kind === 'transfer');
-      const cost = current.cost + price(edge, length, current.next, elapsed);
+      // 始点駅での乗車・乗り換えは優先ルートへの接続。途中で外れたらこの区間で一度だけ加算する。
+      const target = selected[current.next];
+      const boardingAtStart = action && action.stationId === stations[current.next - 1] && action.kind !== 'alight';
+      const routeId = edge.ride?.id ?? edge.routeId;
+      // 登録徒歩で乗り場に向かう間と降り場から先は、同じ側にいる限り優先を保つ。
+      const side = target?.approaches?.get(from);
+      const approach =
+        side !== undefined &&
+        edge.routeId &&
+        lineModes.get(edge.routeId) === walking.id &&
+        target?.approaches?.get(to) === side;
+      const leaves =
+        !!target && !current.deviated && !boardingAtStart && !approach && (!routeId || !target.ids.has(routeId));
+      const deviated = !reached && (current.deviated || leaves);
+      const cost = current.cost + price(edge, length, current.next, elapsed) + (leaves ? deviationCost : 0);
       if (cost === Infinity || (result && cost > result.cost + epsilon)) {
         return;
       }
-      const table = labels(next, mustRide);
+      const table = labels(next, mustRide, deviated);
       const saved = table.get(node) ?? [];
       // 道路の見通し検査と履歴の生成を、改善し得る候補だけに絞る。
       const first = saved[0];
@@ -252,6 +348,7 @@ export function findJourney(
         distance,
         minutes: duration,
         mustRide,
+        deviated,
         transfers,
         cost,
         estimate,
@@ -326,7 +423,13 @@ export function findJourney(
   }
   const path: WalkEdge[] = [];
   for (let step: Candidate | undefined = result; step?.edge; step = step.previous) {
+    for (let i = step.previous!.next; i < step.next; i++) {
+      legEnds[i - 1] = path.length;
+    }
     path.push(step.edge);
+  }
+  for (let i = 0; i < nodes.length - 1; i++) {
+    legEnds[i] = i < start.next - 1 ? 0 : path.length - legEnds[i];
   }
   return path.reverse();
 }

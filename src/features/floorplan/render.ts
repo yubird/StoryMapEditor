@@ -27,14 +27,7 @@ import type { LevelConnection } from './model.ts';
 import { facilityCells } from '../map/document.ts';
 import { drawTerrainCells } from '../canvas/terrain-paint.ts';
 import { landscape } from './environment.ts';
-import {
-  drawGrid,
-  drawEntranceMarker,
-  drawStairs,
-  drawTracks,
-  drawPlacedAssets,
-  drawPlacedLabels,
-} from '../canvas/render.ts';
+import { drawGrid, drawEntranceMarker, drawStairs, drawPlacedAssets, drawPlacedLabels } from '../canvas/render.ts';
 import type { CellKey } from '../../models/map.ts';
 import { bounds, cell, position, boundsIntersect } from '../../utils/grid.ts';
 import { drawSelectionCorner, outline, outlineShape, drawShapeOutline } from '../canvas/render.ts';
@@ -147,10 +140,7 @@ export function drawFloorplan(
     );
   }
   opacity('track');
-  if (content?.includeTracks === false) {
-    environment.tracks = {};
-  } else {
-    drawTracks(ctx, environment, scale, ox, oy);
+  if (content?.includeTracks !== false) {
     drawTrackLines(ctx, plan, scale, ox, oy);
   }
   opacity('station');

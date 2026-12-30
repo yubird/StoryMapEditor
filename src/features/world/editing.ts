@@ -88,7 +88,6 @@ export function worldState(info: WorldDocument): WorldState {
       division: 1,
       paint: {},
       stairs: {},
-      tracks: {},
       trackLines: [],
       routes: [],
       facilities: [],

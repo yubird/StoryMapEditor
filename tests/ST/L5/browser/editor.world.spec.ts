@@ -382,7 +382,15 @@ test('ワールドの共通ブラシで直線・ペン曲線・閉塞塗りつ�
   await expect.poll(/** 閉じた内側の塗りを確認する。@param なし @returns RGBA */ () => worldPixel(page, 15, 9)).toEqual([210, 230, 157, 255]);
   await page.getByRole('button', { name: '戻す', exact: true }).click();
   await expect.poll(/** 境界を残して内部の塗りだけ戻す。@param なし @returns RGBA */ () => worldPixel(page, 15, 9)).toEqual([255, 254, 249, 255]);
-  await clickWorld(page, 1, 20); await expect(page.locator('.world-status')).toContainText('閉じた範囲がありません');
+  await clickWorld(page, 1, 20);
+  await expect.poll(/** 端まで塗る。@param なし @returns RGBA */ () => worldPixel(page, 0, 0)).toEqual([210, 230, 157, 255]);
+  await worldBrushMode(page, '森林', '塗りつぶし');
+  await clickWorld(page, 1, 20);
+  await expect.poll(/** 連続した草だけを塗り替える。@param なし @returns RGBA */ () => worldPixel(page, 0, 0)).toEqual([145, 197, 143, 255]);
+  await page.getByRole('button', { name: '戻す', exact: true }).click();
+  await expect.poll(/** 草に戻る。@param なし @returns RGBA */ () => worldPixel(page, 0, 0)).toEqual([210, 230, 157, 255]);
+  await page.getByRole('button', { name: '戻す', exact: true }).click();
+  await expect.poll(/** 外側の塗りだけ戻す。@param なし @returns RGBA */ () => worldPixel(page, 0, 0)).toEqual([255, 254, 249, 255]);
   await page.getByRole('button', { name: '名称範囲', exact: true }).click();
   const inside = await worldCell(page, 15, 9);
   await page.mouse.move(inside.x, inside.y);
@@ -621,6 +629,7 @@ test('1kmの交点にルートを接続し地域と目印の移動後も交点�
   await page.locator('.world-pen-actions').getByRole('button', { name: '確定', exact: true }).click();
   await tools.locator('[data-world-tool=route]').click();
   await clickWorld(page, 3.5, 3.5); await clickWorld(page, 11.5, 3.5);
+  await page.keyboard.press('Enter');
   await expect(page.locator('.world-selection')).toContainText('行程 8km');
   await expect(page.locator('.world-selection')).toContainText('標準：約2時間');
   await page.getByRole('button', { name: '計測', exact: true }).click();

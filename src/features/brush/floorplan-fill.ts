@@ -37,11 +37,7 @@ export function floorplanFill(plan: Floorplan, start: Cell, tool: string, allowO
    * @returns 素材または未塗装
    */
   function material(value: CellKey): string | undefined {
-    return tool.startsWith('floor-')
-      ? plan.floors[value]
-      : tool === 'track' || tool === 'track-double'
-        ? plan.tracks[value]?.kind
-        : plan.paint[value];
+    return tool.startsWith('floor-') ? plan.floors[value] : plan.paint[value];
   }
   const seed = key(start.x, start.y);
   const original = material(seed);

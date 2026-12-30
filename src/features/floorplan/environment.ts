@@ -12,7 +12,6 @@ export function landscape(plan: Floorplan): Landscape {
     rows: plan.rows,
     division: plan.division,
     paint: plan.paint,
-    tracks: plan.tracks,
     trackLines: plan.trackLines,
     facilities: plan.stations,
   };

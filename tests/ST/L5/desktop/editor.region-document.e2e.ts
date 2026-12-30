@@ -177,6 +177,7 @@ test('パッケージ版でワールドを作成して表示する', /** 出力�
     await expect(page.locator('.world-tools [data-world-tool=set-route]')).toHaveClass(/active/);
     await page.locator('.world-tools [data-world-tool=route]').click();
     await canvas.click({position:{x:120,y:120}});await canvas.click({position:{x:360,y:184}});
+    await page.keyboard.press('Enter');
     const result=page.locator('.world-selection');
     await expect(result).toContainText('行程 31.05km');
     await expect(result).toContainText('低速：約10時間20分');

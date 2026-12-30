@@ -15,10 +15,6 @@ export interface GridPoint {
 export type CellKey = `${number},${number}`;
 export type Paint = 'road' | 'street' | 'water' | 'grass' | 'forest' | 'mountain' | 'earth' | 'stone' | 'gravel';
 export type StairDirection = 'horizontal' | 'vertical';
-export interface Track {
-  kind: 'single' | 'double';
-  point?: boolean;
-}
 export interface DirectionMarker {
   labelGap?: number;
   writing?: Writing;
@@ -94,7 +90,6 @@ export interface MapDrawing {
   north: Edge;
   paint: Partial<Record<CellKey, Paint>>;
   stairs: Partial<Record<CellKey, StairDirection>>;
-  tracks: Partial<Record<CellKey, Track>>;
   trackLines?: import('../features/track/model.ts').TrackSegment[];
   facilities: Facility[];
   labels: NameRange[];
@@ -135,9 +130,6 @@ export type Tool =
   | 'facility'
   | 'station'
   | 'track'
-  | 'track-double'
-  | 'track-erase'
-  | 'track-point'
   | 'direction'
   | 'stairs'
   | 'stairs-erase'

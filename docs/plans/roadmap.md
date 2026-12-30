@@ -70,6 +70,7 @@
 | 1.11.0 ワールド地形生成・空白地域と仮ルート（[#43](https://github.com/yubird/StoryMapEditor/issues/43)）、草ブラシ（[#42](https://github.com/yubird/StoryMapEditor/issues/42)）　2026年12月29日マージ・公開 | [計画と完了記録](../history/1.11.0/README.md#完了記録)・[パラメータの検討](../history/1.11.0/terrain-parameters.md)・[GitHub Releases v1.11.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.11.0) | [ワールド地形生成](../specs/L5/editor.world-terrain.md)・[地形ブラシ](../specs/L5/editor.terrain.md)・[保存](../specs/L1/io.package-file.md)・[変換](../specs/L1/converter/converter.format-migration.md) |
 | 1.11.1 内海・大湖・半島・大陸と半島の岸の修正、受け入れ確認と全体試験の手順整備　2026年12月29日マージ・公開 | [計画と完了記録](../history/1.11.1/README.md#完了記録)・[GitHub Releases v1.11.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.11.1) | [ワールド地形生成](../specs/L5/editor.world-terrain.md)・[受け入れ確認](../test-and-specification.md#見た目操作感の受け入れ確認)・[全体試験](../test-and-specification.md#計画完了時とmainマージ前の全体試験) |
 | ソースコードと試験の整理、実装ファイルの命名指針（2026年12月30日マージ） | [計画と完了記録](../history/work_20261230_source-refactor/README.md#完了記録) | [全体設計](../specs/architecture.md)・[コーディング規約](../coding-standards.md#実装ファイルの命名) |
+| 1.12.0 塗りつぶしの改善（[#45](https://github.com/yubird/StoryMapEditor/issues/45)）とルート探索の操作変更（[#46](https://github.com/yubird/StoryMapEditor/issues/46)）　2026年12月30日マージ | [計画と完了記録](../history/1.12.0/README.md#完了記録) | [塗りつぶし](../specs/L5/editor.brush-fill-and-palettes.md#塗りつぶし)・[ルート探索](../specs/L5/editor.route-search.md) |
 
 公式サンプルは保存形式12.0から各版の定義と一緒に管理する。作成・更新時は保存仕様の[形式変更の検証](../specs/L1/io.package-file.md#形式変更の検証)に従う。
 
@@ -83,3 +84,5 @@
 - [#30 地域のルート探索をさらに高速化し、経由地が多い場合のMCPタイムアウトを減らせるか検討する](https://github.com/yubird/StoryMapEditor/issues/30)
 - [#40 軌道ルート探索で乗降駅・利用路線・継続乗車を任意指定できるようにする案を検討する](https://github.com/yubird/StoryMapEditor/issues/40)
 - [#41 MCPの地域ルート探索結果に移動手段の優先補正条件を含める](https://github.com/yubird/StoryMapEditor/issues/41)
+- [#47 地域のルート探索で徒歩優先・徒歩限定を指定できるようにする案を検討する](https://github.com/yubird/StoryMapEditor/issues/47)
+- [#48 MCPで道路の実通行経路・方向転換点・区間距離を任意取得できるようにする案を検討する](https://github.com/yubird/StoryMapEditor/issues/48)

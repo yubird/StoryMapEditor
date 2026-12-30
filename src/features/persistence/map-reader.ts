@@ -10,7 +10,7 @@ import { integer, object, text, readPoint, readCells } from './map-values.ts';
 import { parseTunnels } from '../tunnel/persistence.ts';
 import { readRailRoutes } from '../routing/rail-persistence.ts';
 import { supportsRailRoutes, type PackageFormat } from './package-format.ts';
-import { parseTrackLines, validateTrackLines } from '../track/persistence.ts';
+import { parseTrackLines, rejectLegacyTracks, validateTrackLines } from '../track/persistence.ts';
 import { readMapViewport } from './viewport.ts';
 import { readDirectionAppearance } from '../directions/appearance.ts';
 import { preparePalette } from '../palette/palette.ts';
@@ -77,13 +77,13 @@ export function parseMapModelValue(
     north: north as Edge,
     paint: {},
     stairs: {},
-    tracks: {},
     facilities: [],
     labels: [],
     directions: [],
     objectNames: { furniture: [], landscape: [] },
     objectColors: [],
   };
+  rejectLegacyTracks(raw);
   doc.trackLines = parseTrackLines(raw.trackLines, doc);
   const names = object(raw.objectNames);
   for (const kind of ['furniture', 'landscape'] as const) {
@@ -130,17 +130,6 @@ export function parseMapModelValue(
       }
       doc.paint[at] = material as keyof typeof PAINTS;
     }
-  }
-  for (const [value, state] of Object.entries(object(raw.tracks ?? {}))) {
-    const at = readCells([value], doc)[0];
-    const track = object(state);
-    if (track.kind !== 'single' && track.kind !== 'double') {
-      throw new Error('線路の設定が不正です。');
-    }
-    if (track.point !== undefined && typeof track.point !== 'boolean') {
-      throw new Error('線路ポイントの設定が不正です。');
-    }
-    doc.tracks[at] = { kind: track.kind, ...(track.point === undefined ? {} : { point: track.point }) };
   }
   for (const [value, direction] of Object.entries(object(raw.stairs))) {
     const at = readCells([value], doc)[0];

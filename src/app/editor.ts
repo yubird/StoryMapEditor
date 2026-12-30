@@ -39,7 +39,8 @@ import { editorViewport } from '../features/mcp/context.ts';
 import { refreshEntrances } from '../features/placed-assets/entrances.ts';
 import {
   drawInitialPlacement,
-  placementCells,
+  initialNameCells,
+  type PlacementGuide,
   nameFacilityPlacement,
   placedGuide,
 } from '../features/placed-assets/initial-placement.ts';
@@ -124,7 +125,8 @@ import { editSnapshot } from '../features/history/edit-snapshot.ts';
 import { PaletteEditor, type PaletteEditResult } from '../features/palette/editor.ts';
 import { FixturePresetEditor } from '../features/fixture-presets/editor.ts';
 import type { PresetCollection } from '../features/fixture-presets/model.ts';
-import { enclosedFill, fillBoundary, blankFillBoundary } from '../features/brush/fill.ts';
+import { MapFill, paintFill } from '../features/brush/map-fill.ts';
+import { FillArea, enclosedFill, fillBoundary, blankFillBoundary } from '../features/brush/fill.ts';
 import { canChooseColor, renderPalette } from '../features/palette/panel.ts';
 import { applyPalette, replacePalette, paletteField, type ColoredItem } from '../features/palette/palette.ts';
 import { BrushLineTool, type LineBrushContext } from '../features/brush/drawing-tool.ts';
@@ -145,6 +147,7 @@ import { renderRegionInspector } from '../modes/region/inspector.ts';
 import { InputDialog } from '../components/dialog.ts';
 import {
   PAINTS,
+  type Paint,
   type Cell,
   type CellKey,
   type Edge,
@@ -255,6 +258,7 @@ export class Editor {
   });
   private regionHost = this.createRegionHost();
   private region = new RegionEditor(this.regionHost);
+  private mapFill?: MapFill;
   private lineBrush = new BrushLineTool(
     this.canvas,
     this.lineBrushContext.bind(this),
@@ -527,6 +531,7 @@ export class Editor {
     document.addEventListener('click', this.click.bind(this));
     document.addEventListener('keydown', this.keyboard.bind(this));
     this.route.feedback = new RouteFeedback(this.canvas);
+    this.route.connectPreferences(this.dialog, this.canvas);
     this.canvas.addEventListener('pointerdown', this.down.bind(this));
     this.canvas.addEventListener('pointermove', this.move.bind(this));
     this.canvas.addEventListener('pointerleave', this.regionPointer.hideDirectionTooltip.bind(this.regionPointer));
@@ -1410,17 +1415,16 @@ export class Editor {
    * @param at 内側のセル
    * @returns 予定範囲、未閉塞ならnull
    */
-  private fillCells(at: Cell): CellKey[] | null {
+  private fillCells(at: Cell): CellKey[] | FillArea | null {
     if (this.floorplan.plan()) {
       return this.floorplan.fillCells(at);
     }
+    if (Object.hasOwn(PAINTS, this.tool)) {
+      return (this.mapFill ??= new MapFill(this.doc)).at(at, this.tool as Paint) ?? [];
+    }
     const source = this.tool === 'name-brush' ? this.nameCells : undefined;
     let boundary = fillBoundary(this.tool, this.doc, source);
-    if (
-      (this.tool === 'name-brush' || isEnvironmentTool(this.tool)) &&
-      !this.doc.paint[key(at.x, at.y)] &&
-      !this.doc.tracks[key(at.x, at.y)]
-    ) {
+    if (this.tool === 'name-brush' && !this.doc.paint[key(at.x, at.y)]) {
       const occupied = new Set(source);
       for (const facility of this.doc.facilities) {
         for (const value of facilityCells(facility, this.doc.division)) {
@@ -1442,13 +1446,18 @@ export class Editor {
    * @param cells 塗り範囲
    * @returns なし
    */
-  private applyPen(cells: CellKey[]): void {
-    if (this.floorplan.plan()) {
+  private applyPen(cells: CellKey[] | FillArea): void {
+    if (!(cells instanceof FillArea) && this.floorplan.plan()) {
       this.floorplan.applyBrushCells(cells);
       return;
     }
     try {
       const before = cloneDrawing(this.doc);
+      if (cells instanceof FillArea) {
+        paintFill(this.doc, cells, this.tool as Paint);
+        this.commit(before);
+        return;
+      }
       if (this.tool === 'name-brush') {
         updateNameRangeCells(this.nameCells, cells, false);
       } else if (isEnvironmentTool(this.tool)) {
@@ -1524,7 +1533,8 @@ export class Editor {
     const supportsCellSets =
       floorShape ||
       Object.hasOwn(PAINTS, tool) ||
-      ['track', 'track-double', 'site', 'name-brush'].includes(tool) ||
+      tool === 'site' ||
+      tool === 'name-brush' ||
       (tool.startsWith('floor-') && tool !== 'floor-erase');
     const rectangle =
       !floorShape &&
@@ -1545,6 +1555,7 @@ export class Editor {
           ? '#cf4e4e'
           : (PAINTS[tool as keyof typeof PAINTS]?.color ?? '#479663'),
       aligned,
+      applyTerrain: this.applyPen.bind(this),
       apply: supportsCellSets ? this.applyPen.bind(this) : undefined,
       fill: supportsCellSets ? this.fillCells.bind(this) : undefined,
       fillNotice: this.shapeIssue.bind(this),
@@ -3399,6 +3410,7 @@ export class Editor {
    */
   private update(): void {
     this.lineBrush.invalidateFill();
+    this.mapFill = undefined;
     this.restoreReviewControls();
     this.regionPointer.hideDirectionTooltip();
     this.floorplan.reconcile();
@@ -5779,9 +5791,12 @@ export class Editor {
         return;
       }
       const action = button.dataset.action;
-      if (action === 'route-waypoint') {
-        this.route.toggleWaypoints();
-        this.update();
+      if (action === 'route-confirm' || action === 'route-edit') {
+        if (action === 'route-confirm') {
+          this.route.confirm(this.doc, this.update.bind(this));
+        } else {
+          this.route.edit(this.update.bind(this));
+        }
         focusToolCanvas(this.canvas);
         return;
       }
@@ -6012,7 +6027,6 @@ export class Editor {
       );
     } else if (this.selection.kind === 'all') {
       this.doc.paint = {};
-      this.doc.tracks = {};
       this.doc.stairs = {};
       this.doc.facilities = this.doc.facilities.filter(
         /**
@@ -6216,6 +6230,11 @@ export class Editor {
         if (event.key === 'Delete' || event.key === 'Backspace') {
           event.preventDefault();
         }
+        return;
+      }
+      if (event.key === 'Enter' && event.target === this.canvas && this.tool === 'route' && !this.floorplan.plan()) {
+        event.preventDefault();
+        this.route.confirm(this.doc, this.update.bind(this));
         return;
       }
       if (event.key === 'Enter' && (event.target as Element).closest('button, wa-button')) {
@@ -6714,7 +6733,11 @@ export class Editor {
     if (!this.floorplan.plan() && this.tool === 'route') {
       const point = this.pointerPosition(event);
       if (
-        this.route.hover(this.inside(point) ? point : undefined, Math.min(0.8, (6 * this.doc.division) / this.scale()))
+        this.route.hover(
+          this.inside(point) ? point : undefined,
+          Math.min(0.8, (6 * this.doc.division) / this.scale()),
+          this.doc,
+        )
       ) {
         this.requestRender();
       }
@@ -6902,12 +6925,7 @@ export class Editor {
       event.preventDefault();
       element('#context').hidden = true;
       focusToolCanvas(this.canvas);
-      this.route.removeWaypoint(
-        this.doc,
-        this.pointerPosition(event),
-        this.scale() / this.doc.division,
-        this.update.bind(this),
-      );
+      this.route.removeStop(this.pointerPosition(event), this.scale() / this.doc.division, this.update.bind(this));
       return;
     }
     if (this.railEditor.editing) {
@@ -7067,6 +7085,18 @@ export class Editor {
   }
 
   /**
+   * 地域で初期配置する範囲を求める。Shift配置は確定時まで横区間のまま保つ。
+   * @param at 分割座標
+   * @returns 初期形状の絶対セルまたは空白範囲
+   */
+  private regionPlacement(at: Cell): CellKey[] | FillArea | null {
+    if (!this.placementShift) {
+      return initialNameCells(at, this.doc.division);
+    }
+    return (this.mapFill ??= new MapFill(this.doc)).at(at);
+  }
+
+  /**
    * 地域で基準セルに揃えた施設・駅を仮配置する。
    * @param at 分割座標
    * @param tool 施設または駅
@@ -7086,8 +7116,9 @@ export class Editor {
    */
   private async placeOnRegion(at: Cell, tool: Tool): Promise<void> {
     const doc = this.doc;
-    const cells = placementCells(doc, at, this.placementShift);
-    if (!cells.length) {
+    const area = this.regionPlacement(at);
+    const cells = area instanceof FillArea ? area.cells() : area;
+    if (!cells?.length) {
       return;
     }
     if (tool === 'name-place') {
@@ -7134,16 +7165,27 @@ export class Editor {
     }
     const plan = this.floorplan.plan();
     const view = plan ?? this.doc;
-    let guide = plan ? this.floorplan.placementGuide(at, this.placementShift) : undefined;
-    const cells = plan ? [] : placementCells(view, at, this.placementShift);
-    if (!plan && !cells.length) {
-      return;
-    }
-    if (!plan && this.tool === 'name-place') {
-      guide = { origin: { x: 0, y: 0 }, cells };
-    } else if (!plan && (this.tool === 'facility' || this.tool === 'station')) {
-      const item = this.regionFacilityCandidate(at, this.tool, cells);
-      guide = placedGuide(item, view, createPlacementCheck(this.doc, item)(item));
+    let guide: PlacementGuide | FillArea | undefined;
+    if (plan) {
+      guide = this.floorplan.placementGuide(at, this.placementShift);
+    } else {
+      const area = this.regionPlacement(at);
+      if (!area) {
+        return;
+      }
+      // 空白範囲は図面内で、施設・駅と線路への接触を除いてある。坑口等の検査が必要な場合だけ仮配置も作る。
+      if (area instanceof FillArea && (this.tool === 'name-place' || !this.doc.tunnels?.length)) {
+        guide = area;
+      } else {
+        const cells = area instanceof FillArea ? area.cells() : area;
+        if (this.tool === 'name-place') {
+          guide = { origin: { x: 0, y: 0 }, cells };
+        } else if (this.tool === 'facility' || this.tool === 'station') {
+          const item = this.regionFacilityCandidate(at, this.tool, cells);
+          const issue = createPlacementCheck(this.doc, item)(item);
+          guide = area instanceof FillArea && !issue ? area : placedGuide(item, view, issue);
+        }
+      }
     }
     if (guide) {
       drawInitialPlacement(

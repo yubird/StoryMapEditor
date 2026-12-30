@@ -11,6 +11,7 @@ import { routeIssue } from '../../../src/features/routing/geometry.ts';
 import { createDocument } from '../../../src/features/map/document.ts';
 import type { CellKey } from '../../../src/models/map.ts';
 import { travelMinutes, routeMarkers, nearRouteMarker } from '../../../src/features/routing/network.ts';
+import { preferenceGroups } from '../../../src/features/routing/preferences.ts';
 import { walking } from '../../../src/features/routing/travel-mode.ts';
 import { railJourney } from '../../helpers/rail-journey.ts';
 import { roads } from '../../helpers/route-network.ts';
@@ -258,4 +259,94 @@ test('道路索引の再利用と迂回を含む長距離探索',
     const back:CellKey[]=['63,0','0,0'];
     const sparse=new Set<CellKey>([...map,'100000,100000']);
     assert.ok(Math.abs(findRegionWalk(grid,back)!.distance-findRegionWalk(sparse,back)!.distance)<1e-9);
+  });
+
+test('通常ルートの優先は選択区間だけを補正し、唯一の航路も大迂回時の徒歩も許す',
+  /** 渡し船の両端と並行道路を順逆で比較する。@param なし @returns なし */
+  ()=>{
+    const {options}=railJourney();
+    options.railRoutes=[];
+    options.modes=[{...walking,id:'boat',name:'船'}];
+    const bend={x:5.5,y:4.5};
+    const line={id:'line',travelModeId:'boat',speedPercent:100,points:[{x:2.5,y:.5},bend,{x:8.5,y:.5}]};
+    options.regionSpan=64;
+    const preference={fromStopIndex:1,toStopIndex:2,routeId:'line'};
+    for(const priority of ['distance','time'] as const)for(const reverse of [false,true]){
+      options.priority=priority;
+      const stops:CellKey[]=['0,0','2,0','8,0','10,0'];
+      if(reverse)stops.reverse();
+      const markers=[undefined,'line','line',undefined];
+      const map=roads('###########');
+      bend.y=4.5;
+      options.preferredRoutes=[];
+      assert.equal(findRegionWalk(map,stops,[],[line],markers,options)!.distance,10);
+      options.preferredRoutes=[preference];
+      const preferred=findRegionWalk(map,stops,[],[line],markers,options)!;
+      assert.equal(preferred.distance,14);
+      assert.equal(preferred.legEnds?.length,3);
+      const direct={...line,id:'short',points:[line.points[0],{x:5.5,y:2.5},line.points[2]]};
+      options.preferredRoutes=[{fromStopIndex:1,toStopIndex:2,automatic:true}];
+      const automatic=findRegionWalk(map,stops,[],[line,direct],markers,options)!;
+      assert.ok(automatic.edges.some(/** 後から登録した短い航路を選ぶ。@param e 辺 @returns 短い航路か */e=>e.routeId===direct.id));
+      assert.ok(automatic.distance>10 && automatic.distance<14);
+      options.preferredRoutes=[preference];
+      // 航路は徒歩6セルの5倍超。余分な距離が地域の半分（32セル）未満なら利用する。
+      bend.y=18.5;
+      assert.ok(findRegionWalk(map,stops,[],[line],markers,options)!.distance>40);
+      bend.y=20.5;
+      assert.equal(findRegionWalk(map,stops,[],[line],markers,options)!.distance,10);
+      map.delete('5,0');
+      options.preferredRoutes=[];
+      assert.ok(findRegionWalk(map,stops,[],[line],markers,options)!.distance>40);
+    }
+  });
+
+test('登録徒歩を介した渡し船を優先しても大幅に有利な道路へ切り替えられる',
+  /** 乗降前後の接続と徒歩だけの短絡を順逆・距離・時間で比較する。@param なし @returns なし */
+  ()=>{
+    const {options}=railJourney();
+    options.railRoutes=[];
+    options.modes=[{...walking,id:'boat',name:'船'}];
+    options.regionSpan=64;
+    const a={x:2.5,y:.5},b={x:4.5,y:.5},c={x:10.5,y:.5},d={x:12.5,y:.5};
+    const bend={x:7.5,y:4.5};
+    const left={id:'left',travelModeId:walking.id,speedPercent:100,points:[a,b]};
+    const right={...left,id:'right',points:[d,c]};
+    const ship={...left,id:'ship',travelModeId:'boat',points:[b,bend,c]};
+    const shortcut={...left,id:'path',points:[b,c]};
+    for(const priority of ['distance','time'] as const)for(const reverse of [false,true]){
+      options.priority=priority;
+      const stops:CellKey[]=['0,0','2,0','12,0','14,0'];
+      const markers=[undefined,left.id,right.id,undefined];
+      if(reverse){stops.reverse();markers.reverse();}
+      const map=roads('###############');
+      const lines=[left,right,ship];
+      bend.y=4.5;
+      options.preferredRoutes=[];
+      assert.equal(findRegionWalk(map,stops,[],lines,markers,options)!.distance,14);
+      options.preferredRoutes=[{fromStopIndex:1,toStopIndex:2,automatic:true}];
+      assert.equal(findRegionWalk(map,stops,[],lines,markers,options)!.distance,18);
+      assert.equal(findRegionWalk(map,stops,[],[...lines,shortcut],markers,options)!.distance,18);
+      bend.y=24.5;
+      assert.equal(findRegionWalk(map,stops,[],lines,markers,options)!.distance,14);
+      map.delete('7,0');
+      for(const preferredRoutes of [options.preferredRoutes,[]]){
+        const only=findRegionWalk(map,stops,[],lines,markers,{...options,preferredRoutes})!;
+        assert.ok(only.edges.some(/** 分断された道路を渡る。@param e 区間 @returns 船か */e=>e.routeId===ship.id));
+      }
+    }
+  });
+
+test('徒歩接続の候補は共有頂点をたどり、交差だけの線や徒歩だけの区間を含めない',
+  /** 片側のみ複数の徒歩ルートを経て乗船する。@param なし @returns なし */
+  ()=>{
+    const points=[{at:'2,0' as const,routeId:'first'},{at:'12,0' as const,routeId:'ship'}];
+    const first={id:'first',travelModeId:walking.id,speedPercent:100,points:[{x:2.5,y:.5},{x:4.5,y:.5}]};
+    const second={...first,id:'second',points:[{x:4.5,y:.5},{x:8.5,y:.5}]};
+    const ship={...first,id:'ship',travelModeId:'boat',points:[{x:8.5,y:.5},{x:12.5,y:.5}]};
+    const routes=[first,second,ship];
+    assert.equal(preferenceGroups(points,[],routes,[])[0].choices[0].id,ship.id);
+    assert.deepEqual(preferenceGroups(points,[],[first,second,{...ship,travelModeId:walking.id}],[]),[]);
+    second.points[1].x=9.5;
+    assert.deepEqual(preferenceGroups(points,[],routes,[]),[]);
   });
