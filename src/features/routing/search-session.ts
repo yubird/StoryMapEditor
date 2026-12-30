@@ -120,14 +120,20 @@ export class RegionRoute extends RouteSession {
       while (start > 0 && this.points[start - 1].station) {
         start--;
       }
-    } else if (!final && tail && tail.toStopIndex === last) {
-      start = tail.fromStopIndex;
-      for (let i = groups.length - 2; i >= 0; i--) {
-        const group = groups[i];
-        if (!this.continues(group, groups[i + 1])) {
-          break;
+    } else if (!final && this.points[last]?.marker && tail && !tail.rail) {
+      // 降り場の先の徒歩区間も丸印を選んでいる間はまとめ、道路などに出てから尋ねる。
+      while (start > tail.toStopIndex && this.points[start - 1].marker) {
+        start--;
+      }
+      if (start === tail.toStopIndex) {
+        start = tail.fromStopIndex;
+        for (let i = groups.length - 2; i >= 0; i--) {
+          const group = groups[i];
+          if (!this.continues(group, groups[i + 1])) {
+            break;
+          }
+          start = group.fromStopIndex;
         }
-        start = group.fromStopIndex;
       }
     }
     return groups.filter(
@@ -236,6 +242,13 @@ export class RegionRoute extends RouteSession {
        */
       () => {
         const groups = doc && this.points.length > count ? this.pending(doc, false) : [];
+        if (groups.length) {
+          const added = this.points[count];
+          added.reopenOnRemoval = [];
+          for (const group of groups) {
+            added.reopenOnRemoval.push(...this.points.slice(group.fromStopIndex + 1, group.toStopIndex + 1));
+          }
+        }
         this.applyPreference(groups, false);
         changed();
         if (groups.length && this.canvas && event) {

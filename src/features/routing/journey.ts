@@ -16,7 +16,7 @@ import {
   type WalkNode,
   type Links,
 } from './network.ts';
-import { preferenceGroups, preferenceIds } from './preferences.ts';
+import { preferenceGroups, preferenceIds, type PreferredLeg } from './preferences.ts';
 import { walking } from './travel-mode.ts';
 import type { JourneyOptions } from './rail-links.ts';
 
@@ -66,22 +66,24 @@ export function findJourney(
   const viaOutside: (Set<WalkNode> | undefined)[] = [];
   const flexible = new Set<number>();
   const neutral = new Set<number>();
-  let selected: (Set<string> | undefined)[] = [];
+  let selected: (PreferredLeg | undefined)[] = [];
   if (options.preferredRoutes) {
-    if (options.preferredRoutes.length && !options.regionSpan) {
-      throw new Error('優先ルートの比較には地域の広さが必要です。');
+    if (options.preferredRoutes.length) {
+      if (!options.regionSpan) {
+        throw new Error('優先ルートの比較には地域の広さが必要です。');
+      }
+      const points = nodes.map(
+        /**
+         * 画面と同じ地点情報で指定範囲を検証する。
+         * @param node 探索点
+         * @param i 指定順
+         * @returns 地点
+         */
+        (node, i) => ({ at: coordinate(node), stationId: stations[i], routeId: stopRouteIds[i] }),
+      );
+      const groups = preferenceGroups(points, options.railRoutes, lines, options.modes);
+      selected = preferenceIds(options.preferredRoutes, groups, nodes.length);
     }
-    const points = nodes.map(
-      /**
-       * 画面と同じ地点情報で指定範囲を検証する。
-       * @param node 探索点
-       * @param i 指定順
-       * @returns 地点
-       */
-      (node, i) => ({ at: coordinate(node), stationId: stations[i], routeId: stopRouteIds[i] }),
-    );
-    const groups = preferenceGroups(points, options.railRoutes, lines, options.modes);
-    selected = preferenceIds(options.preferredRoutes, groups, nodes.length);
     for (let i = 1; i < nodes.length; i++) {
       if ((stations[i - 1] && stations[i]) || (stopRouteIds[i - 1] && stopRouteIds[i])) {
         neutral.add(i);
@@ -311,7 +313,15 @@ export function findJourney(
       const target = selected[current.next];
       const boardingAtStart = action && action.stationId === stations[current.next - 1] && action.kind !== 'alight';
       const routeId = edge.ride?.id ?? edge.routeId;
-      const leaves = !!target && !current.deviated && !boardingAtStart && (!routeId || !target.has(routeId));
+      // 登録徒歩で乗り場に向かう間と降り場から先は、同じ側にいる限り優先を保つ。
+      const side = target?.approaches?.get(from);
+      const approach =
+        side !== undefined &&
+        edge.routeId &&
+        lineModes.get(edge.routeId) === walking.id &&
+        target?.approaches?.get(to) === side;
+      const leaves =
+        !!target && !current.deviated && !boardingAtStart && !approach && (!routeId || !target.ids.has(routeId));
       const deviated = !reached && (current.deviated || leaves);
       const cost = current.cost + price(edge, length, current.next, elapsed) + (leaves ? deviationCost : 0);
       if (cost === Infinity || (result && cost > result.cost + epsilon)) {

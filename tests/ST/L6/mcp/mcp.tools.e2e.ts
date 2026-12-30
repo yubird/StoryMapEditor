@@ -285,6 +285,20 @@ async function inspectEditor(): Promise<void> {
           const weighted=(await call(name,{...onward,preferredRoutes,limit:1})).structuredContent;
           expect(weighted).toMatchObject({status:'ready',preferredRoutes});
           expect(weighted.legs).toHaveLength(4);
+          const automatic={fromStopIndex:1,toStopIndex:3,automatic:true};
+          const auto=(await call(name,{...onward,preferredRoutes:[automatic],limit:1})).structuredContent;
+          expect(auto).toMatchObject({status:'ready',preferredRoutes:[automatic],transferCount:1,rides:transfer.rides});
+          // 出発点が東駅前なので、駅前を経由できる指定では構内徒歩を次の区間に含める。
+          expect(auto.legs[0]).toMatchObject({distanceMeters:0,travelModes:[]});
+          expect(auto.legs[1]).toMatchObject({travelModes:['徒歩','電車'],routeIds:[transfer.rides[0].routeId]});
+          expect(auto.legs[1].cumulativeDistanceMeters).toBe(transfer.legs[1].cumulativeDistanceMeters);
+          expect(auto.legs.slice(2)).toEqual(transfer.legs.slice(2));
+          expect(auto.distanceMeters).toBe(transfer.distanceMeters);
+          expect(auto.legs).toEqual(weighted.legs);
+          for(const bad of [{...automatic,routeId:branch.id},{...automatic,automatic:false}]){
+            const rejected=await (await request('tools/call',{name,arguments:{...onward,preferredRoutes:[bad]}})).json();
+            expect(rejected.error.code).toBe(-32602);
+          }
           expect(weighted.legs.at(-1).cumulativeMinutes).toBe(weighted.travelReference.estimates[1].minutes);
         }
         const north=(await call('get_region_route',{diagram,priority:'time',stops:[start,{x:5.625,y:2.125}]})).structuredContent;
@@ -334,7 +348,11 @@ async function inspectEditor(): Promise<void> {
           routeId:{type:'string'},vertexIndex:{type:'integer',minimum:0}
         });
         expect(tool.description).toContain('canUseAsWaypoint');
-        expect(tool.inputSchema.properties.preferredRoutes.items.required).toEqual(['fromStopIndex','toStopIndex','routeId']);
+        expect(tool.inputSchema.properties.preferredRoutes.items).toMatchObject({
+          required:['fromStopIndex','toStopIndex'],properties:{automatic:{type:'boolean',const:true},routeId:{type:'string'}},
+          oneOf:[{required:['automatic']},{required:['routeId']}]
+        });
+        expect(tool.description).toContain('automatic:true');
         expect(tool.description).toContain('roadChoices');
       }
       expect(routeTool.description).toContain('find_places');

@@ -110,6 +110,8 @@ interface RouteStop {
   endpointOnly?: boolean;
   /** 直前の点からこの点までの選択。未回答はundefined、優先なしはfalse。 */
   incoming?: boolean;
+  /** この地点を末尾に追加したときに優先を尋ねた区間の終点。途中点の削除で番号がずれても同じ地点を参照する。 */
+  reopenOnRemoval?: RouteStop[];
 }
 
 /** モード別の探索を支える一時表示・経由地・時間表示の共通基盤。 */
@@ -344,9 +346,14 @@ export abstract class RouteSession {
       }
     }
     if (index > 0) {
-      this.points.splice(index, 1);
+      const [removed] = this.points.splice(index, 1);
       if (this.points[index]) {
         this.points[index].incoming = undefined;
+      } else {
+        // 離脱した地点まで戻したときだけ、直前の駅列や通常ルートを入力途中に戻す。
+        for (const stop of removed.reopenOnRemoval ?? []) {
+          stop.incoming = undefined;
+        }
       }
       this.updateInput(changed);
     }

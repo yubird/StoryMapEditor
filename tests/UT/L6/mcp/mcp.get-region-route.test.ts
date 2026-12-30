@@ -5,6 +5,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {branchedRailJourney,parallelRailJourney} from '../../../helpers/rail-journey.ts';
+import {accepts,mcpTools} from '../../../../src/desktop/mcp/tools.ts';
 import {queryRegion} from '../../../../src/features/mcp/region-query.ts';
 import {createDocument} from '../../../../src/features/map/document.ts';
 import {walking} from '../../../../src/features/routing/travel-mode.ts';
@@ -192,7 +193,7 @@ test('駅間の優先指定を省略した停車必須と空配列での再乗�
     const pref={fromStopIndex:1,toStopIndex:2,routeId:local.id};
     for(const name of ['get_region_route','inspect_region_layers']){
       /** 指定の有無を切り替える。@param preferredRoutes 優先する区間 @returns 行程 */
-      function read(preferredRoutes?:typeof pref[]){
+      function read(preferredRoutes?:RegionArgs['preferredRoutes']){
         return queryRegion({name,args:{stops,priority:'time',limit:1,preferredRoutes},surface,current},doc.paint);
       }
       const strict=read(),open=read([]);
@@ -204,9 +205,14 @@ test('駅間の優先指定を省略した停車必須と空配列での再乗�
       assert.equal((open.sections as unknown[]).length,1);
       assert.match((open.travelReference as {assumption:string}).assumption,/運行待ち/);
       assert.match((open.walkingReference as {assumption:string}).assumption,/総距離/);
+      const automatic={fromStopIndex:1,toStopIndex:2,automatic:true as const};
       assert.equal(read([pref]).rideCount,2);
+      assert.equal(read([automatic]).rideCount,2);
       surface.cols=213;
       assert.equal(read([pref]).rideCount,1);
+      assert.equal(read([automatic]).rideCount,1);
+      assert.throws(/** 自動とIDが同一区間を指定した。@param なし @returns 行程 */()=>read([automatic,pref]),/重複/);
+      assert.throws(/** 駅から道路までを優先できない。@param なし @returns 行程 */()=>read([{...automatic,toStopIndex:3}]),/優先区間/);
       surface.cols=doc.cols;
       for(const bad of [[pref,pref],[{...pref,toStopIndex:3}],[{...pref,routeId:'unknown'}],[{...pref,fromStopIndex:2}],[{...pref,toStopIndex:4}]]){
         assert.throws(/** 不正な区間を拒否する。@param なし @returns 行程 */()=>read(bad),/区間/);
@@ -254,5 +260,107 @@ test('通常ルートの途中に道路がなければ経由地専用の診断�
       assert.equal(r.routeId,'path');
       assert.equal(r.stopIndex,1);
       assert.equal(queryRegion(req,{'8,8':'road'}).reason,undefined);
+    }
+  });
+
+
+test('MCPの優先区間はautomaticのtrueとrouteIdのどちらか一方を受け付ける',
+  /** 公開スキーマを照合してからWorkerへ渡す。@param なし @returns なし */
+  ()=>{
+    const bounds={fromStopIndex:1,toStopIndex:2};
+    const automatic={...bounds,automatic:true};
+    const explicit={...bounds,routeId:'local'};
+    const diagram={workId:'work',mode:'region',regionId:'region'};
+    for(const tool of mcpTools){
+      if(!['get_region_route','inspect_region_layers'].includes(tool.name))continue;
+      const args={diagram,stops:[west,{stationId:'a'},{stationId:'b'},east]};
+      for(const preferredRoutes of [[],[explicit],[automatic]]){
+        assert.equal(accepts({...args,preferredRoutes},tool.inputSchema),true);
+      }
+      for(const bad of [bounds,{...automatic,routeId:'local'},{...bounds,automatic:false},{...bounds,automatic:'true'},
+        {automatic:true,toStopIndex:2},{automatic:true,fromStopIndex:1},{...automatic,unknown:1}]){
+        assert.equal(accepts({...args,preferredRoutes:[bad]},tool.inputSchema),false);
+      }
+    }
+  });
+
+test('連続3駅の自動優先は一括と個別で一致し、隣接する別区間には路線IDを指定できる',
+  /** 途中で候補が変わる行程を両ツールで照合する。@param なし @returns なし */
+  ()=>{
+    const {doc,ids,branch,local,options}=fixture();
+    const surface={...doc,routes:doc.routes??[],modes:options.modes};
+    const current={stops:[],walk:null,active:false,busy:false,warning:''};
+    const stops=[east,{stationId:ids[2]},{stationId:ids[1]},{stationId:branch.stops[2].stationId},north];
+    const all={fromStopIndex:1,toStopIndex:3,automatic:true as const};
+    const first={...all,toStopIndex:2},second={...all,fromStopIndex:2};
+    for(const name of ['get_region_route','inspect_region_layers']){
+      /** 自動と明示の区間設定だけを変更する。@param preferredRoutes 優先指定 @returns 行程 */
+      function read(preferredRoutes:RegionArgs['preferredRoutes']){
+        return queryRegion({name,args:{stops,preferredRoutes,limit:1},surface,current},doc.paint);
+      }
+      const auto=read([all]);
+      assert.equal(auto.status,'ready');
+      assert.equal(auto.transferCount,1);
+      assert.deepEqual(auto.preferredRoutes,[all]);
+      const legs=auto.legs as {routeIds:string[]}[];
+      assert.deepEqual(legs[1].routeIds,[local.id]);
+      assert.deepEqual(legs[2].routeIds,[branch.id]);
+      assert.deepEqual(read([first,second]).legs,legs);
+      assert.deepEqual(read([first,{fromStopIndex:2,toStopIndex:3,routeId:branch.id}]).legs,legs);
+      assert.throws(/** 地点なしの自動優先を拒否する。@param なし @returns 行程 */
+        ()=>queryRegion({name,args:{preferredRoutes:[all]},surface,current},doc.paint),/stops/);
+    }
+  });
+
+test('通常ルートの自動優先は指定頂点を共有する航路から選び、特定の航路も指定できる',
+  /** 徒歩の短絡、二つの渡し船と明示指定を比較する。@param なし @returns なし */
+  ()=>{
+    const doc=createDocument(16,16);
+    const boat={...walking,id:'boat',name:'渡し船'};
+    const a={x:8.5,y:8.5},b={x:24.5,y:8.5};
+    const far={id:'far',travelModeId:boat.id,speedPercent:100,points:[a,{x:16.5,y:20.5},b]};
+    const near={...far,id:'near',points:[a,{x:16.5,y:12.5},b]};
+    for(let x=2;x<=30;x++)doc.paint[`${x},8`]='road';
+    const surface={...doc,routes:[far,near],modes:[walking,boat]};
+    const current={stops:[],walk:null,active:false,busy:false,warning:''};
+    const stops=[{x:2.5/4,y:8.5/4},{routeId:far.id,vertexIndex:0},{routeId:far.id,vertexIndex:2},{x:30.5/4,y:8.5/4}];
+    const range={fromStopIndex:1,toStopIndex:2};
+    for(const name of ['get_region_route','inspect_region_layers']){
+      /** 実際に経由区間で使った航路を取得する。@param preferredRoutes 優先指定 @returns 採用ID */
+      function used(preferredRoutes:RegionArgs['preferredRoutes']){
+        const result=queryRegion({name,args:{stops,preferredRoutes},surface,current},doc.paint);
+        assert.equal(result.status,'ready');
+        return (result.legs as {routeIds:string[]}[])[1].routeIds;
+      }
+      assert.deepEqual(used([]),[]);
+      assert.deepEqual(used([{...range,automatic:true}]),[near.id]);
+      assert.deepEqual(used([{...range,routeId:far.id}]),[far.id]);
+    }
+  });
+
+test('渡し船の前後にある徒歩ルートの端点をMCPから自動優先できる',
+  /** 道路側を指定し、個別IDの直接指定と区別する。@param なし @returns なし */
+  ()=>{
+    const doc=createDocument(16,16);
+    const boat={...walking,id:'boat',name:'渡し船'};
+    const a={x:8.5,y:8.5},b={x:24.5,y:8.5};
+    const ship={id:'ship',travelModeId:boat.id,speedPercent:100,points:[a,{x:16.5,y:12.5},b]};
+    const left={...ship,id:'left',travelModeId:walking.id,points:[{x:6.5,y:8.5},a]};
+    const right={...left,id:'right',points:[{x:26.5,y:8.5},b]};
+    for(let x=2;x<=30;x++)doc.paint[`${x},8`]='road';
+    const surface={...doc,routes:[left,ship,right],modes:[walking,boat]};
+    const current={stops:[],walk:null,active:false,busy:false,warning:''};
+    const stops=[{x:2.5/4,y:8.5/4},{routeId:left.id,vertexIndex:0},{routeId:right.id,vertexIndex:0},{x:30.5/4,y:8.5/4}];
+    const range={fromStopIndex:1,toStopIndex:2};
+    for(const name of ['get_region_route','inspect_region_layers']){
+      /** 指定区間で利用した通常ルートを読む。@param preferredRoutes 優先指定 @returns ルートID列 */
+      function used(preferredRoutes:RegionArgs['preferredRoutes']){
+        const result=queryRegion({name,args:{stops,preferredRoutes},surface,current},doc.paint);
+        assert.equal(result.status,'ready');
+        return (result.legs as {routeIds:string[]}[])[1].routeIds;
+      }
+      assert.ok(!used([]).includes(ship.id));
+      assert.deepEqual(used([{...range,automatic:true}]),[left.id,ship.id,right.id]);
+      assert.throws(/** 外側の頂点は航路上にない。@param なし @returns ルートID列 */()=>used([{...range,routeId:ship.id}]),/各頂点/);
     }
   });

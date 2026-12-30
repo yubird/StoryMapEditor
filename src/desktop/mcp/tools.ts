@@ -13,6 +13,8 @@ interface Field {
   maxItems?: number;
   properties?: Record<string, Field>;
   required?: string[];
+  oneOf?: { required: string[] }[];
+  const?: boolean;
   additionalProperties?: boolean;
   enum?: string[];
   minimum?: number;
@@ -109,15 +111,26 @@ const regionSearch: Record<string, Field> = {
     type: 'array',
     maxItems: 31,
     description:
-      'stopsと一緒に指定。省略時は連続駅で停車と駅間の軌道利用を必須とする。配列を渡すと連続駅は駅前の徒歩経由も、連続した通常ルートの頂点は道路経由も許す。空配列は当該区間の補正なし。各要素は出発を0とする昇順の区間と、全駅に停車する軌道ルートまたは各頂点を順に結ぶ徒歩以外の通常ルートのID。区間は重複不可。連続する指定点間で優先ルートを外れる案には地域の長辺の半分（時間優先はその標準徒歩分）を比較時だけ加算。利用を保証しない。',
+      'stopsと一緒に指定。省略時は連続駅で停車と駅間の軌道利用が必須。配列を渡すと連続駅間や通常ルートの連続頂点間は徒歩も可。[]は優先なし。出発を0とする昇順の区間ごとに、automatic:trueかrouteIdの一方を指定。区間の重複は不可。隣り合う指定点間で優先候補を外れる案には地域の長辺の半分（時間優先はその標準徒歩分）を比較時だけ加算。利用を保証しない。',
     items: {
       type: 'object',
       properties: {
         fromStopIndex: { type: 'integer', minimum: 0, maximum: 30 },
         toStopIndex: { type: 'integer', minimum: 1, maximum: 31 },
-        routeId: string,
+        automatic: {
+          type: 'boolean',
+          const: true,
+          description:
+            '画面の「優先する」と同じ。隣り合う各駅に停車する路線、または各頂点を結ぶ徒歩以外の通常ルートから距離や時間で選ぶ。乗降前後に登録徒歩ルートでつながる頂点も可。',
+        },
+        routeId: {
+          ...string,
+          description:
+            '特定の登録ルートを優先。指定区間の全駅に停車する路線、または全頂点を順に結ぶ徒歩以外の通常ルートのID。',
+        },
       },
-      required: ['fromStopIndex', 'toStopIndex', 'routeId'],
+      required: ['fromStopIndex', 'toStopIndex'],
+      oneOf: [{ required: ['automatic'] }, { required: ['routeId'] }],
       additionalProperties: false,
     },
   },
@@ -127,7 +140,9 @@ const stops: Field = { type: 'array', items: stop, minItems: 2, maxItems: 32 };
 const routeState =
   'diagramのみで画面の行程を読む。入力・再編集中は2点以上でも未確定（selecting）、探索中はsearching、警告時はwarning。stopsを指定すると画面を変えずに一括探索する。';
 const routeAdvice =
-  '駅前の発着・道路経由は{facilityId:駅ID}。chooseRoadではroadChoicesの各stopIndexを候補のpointに置換。同一入口に複数候補があれば座標を使う。preferredRoutes:[{fromStopIndex:1,toStopIndex:2,routeId:登録ルートID}]で優先、[]で補正なし。いずれも連続駅間や連続頂点間は徒歩も可。画面の行程でpreferredRoutesのautomaticがtrueなら該当する全候補を優先した区間。照会入力で個別に優先する場合はrouteIdを使う。実際の利用はlegsのrouteIdsで確認。';
+  '駅前の発着・道路経由は{facilityId:駅ID}。chooseRoadではroadChoicesの各stopIndexを候補のpointに置換。同一入口に複数候補がある場合は座標を使う。' +
+  '駅名はfind_placesのkind=stationとqueryで検索し、得たidを経由地のstationIdに使う。路線を任せて軌道を優先する例はstops:[{"x":1,"y":2},{"stationId":"C駅のID"},{"stationId":"D駅のID"},{"stationId":"E駅のID"},{"x":3,"y":4}]、preferredRoutes:[{fromStopIndex:1,toStopIndex:3,automatic:true}]。各駅間で候補を選び、D駅での乗り換えも比較する。渡し船などは乗降地点の頂点か、そこに接続した徒歩ルートの道路側の頂点を2点指定して自動優先できる。' +
+  '特定路線を優先するときだけautomaticの代わりにrouteIdを指定。[]は優先なし。いずれも連続駅間や連続頂点間は徒歩も可。利用は保証されないので、乗車を描写する前にridesとlegsのrouteIdsを確認する。';
 const routeVertex =
   '地域の通常ルートはget_placeのverticesでcanUseAsWaypoint=trueの端点・共有頂点を選び、{routeId,vertexIndex}だけの組で指定する。routeIdには通常ルートのid、vertexIndexには現在のindex（0始まり）を使う。編集後は再取得する。利用ルートは固定されないため、実際の経路はsectionsで確認する。';
 /**
@@ -280,7 +295,7 @@ export const mcpTools = [
       '出発・経由・到着の順に2〜32地点。priorityはstops指定時にdistance（既定）またはtime。座標は0始まりの基準セル{x,y}、施設の出入り口は{facilityId,entrance?}（1始まり）。' +
       routeVertex +
       routeAdvice +
-      '駅名はfind_placesのkind=stationとqueryで検索し、得たidを経由順に使う。C駅、D駅を経由する例は[{"x":1,"y":2},{"stationId":"C駅のID"},{"stationId":"D駅のID"},{"x":3,"y":4}]。preferredRoutes省略時、経由地専用の{stationId}は乗車・降車・継続乗車のいずれかで停車を必須とする。{stationId}を続けて指定すると駅間は軌道のみ（同駅での乗り換え可）。軌道で結べなければunreachable。徒歩を挟むには駅の間に道路の経由地を指定する。停車路線のない駅はunreachable、reason=no_stopping_rail_route、stopIndex（出発が0）を返す。単独の{stationId}は常に停車必須。駅の全路線はget_placeで駅IDとdetails=trueを指定。行程要約のrides[].routeIdまたは乗車区間のsections[].ride.idをget_placeのidに指定すると、利用路線の全駅を確認できる。通常ルートの経由地は端点・共有頂点。出発・到着は線の途中も指定可能。従来の指定では駅・通常ルートの経由地からは対応する手段、道路・坑口・地下の経由地の前後は徒歩を優先。従来の自動優先は移動分を20%で比較し、停車・乗り換えは全分を加算。経由指定時は最短・最速を保証しない。表示値は補正前。要約だけならlimit:1。全ページに地点間のlegs（距離、累積距離、出発からの標準分数cumulativeMinutes、移動手段）、全行程のrides（連続乗車ごとの路線・乗降駅）、railDistanceMeters、roadWalkingMeters、stationWalkingMeters、stopMinutes、transferMinutes、rideCount（乗車回数）、transferCount（同駅構内の乗り換え）、reboardCount（降車後に駅外を経由した再乗車）を返す。道路種別と重なる軌道IDもsectionsにある。地点・範囲の確認はinspect_region_layers。sectionsのkindはroad・portalAccess・tunnel・routeAccess・route・rail（乗車）・stationWalk（構内徒歩）。railとstationWalkはwaitMinutesに停車・乗り換えの加算分を返す。routeはrouteId、direction、実際のpath、distanceMeters、移動手段と速度比率、両端の頂点番号（途中はnull）。travelReferenceは設定した停車・乗り換え加算込み、運行待ちや滞在は除外。walkingReferenceは総距離の徒歩換算で徒歩経路の探索結果とは異なる。',
+      'preferredRoutes省略時、経由地専用の{stationId}は乗車・降車・継続乗車のいずれかで停車を必須とする。{stationId}を続けて指定すると駅間は軌道のみ（同駅での乗り換え可）。軌道で結べなければunreachable。省略時に徒歩を挟むには駅の間に道路の経由地を指定する。停車必須で停車路線のない駅はunreachable、reason=no_stopping_rail_route、stopIndex（出発が0）を返す。単独の{stationId}は常に停車必須。駅の全路線はget_placeで駅IDとdetails=trueを指定。行程要約のrides[].routeIdまたは乗車区間のsections[].ride.idをget_placeのidに指定すると、利用路線の全駅を確認できる。通常ルートの経由地は端点・共有頂点。出発・到着は線の途中も指定可能。preferredRoutes省略時は駅・通常ルートの経由地からは対応する手段、道路・坑口・地下の経由地の前後は徒歩を優先。省略時の補正は移動分を20%で比較し、停車・乗り換えは全分を加算。経由指定時は最短・最速を保証しない。表示値は補正前。要約だけならlimit:1。全ページに地点間のlegs（距離、累積距離、出発からの標準分数cumulativeMinutes、移動手段）、全行程のrides（連続乗車ごとの路線・乗降駅）、railDistanceMeters、roadWalkingMeters、stationWalkingMeters、stopMinutes、transferMinutes、rideCount（乗車回数）、transferCount（同駅構内の乗り換え）、reboardCount（降車後に駅外を経由した再乗車）を返す。道路種別と重なる軌道IDもsectionsにある。地点・範囲の確認はinspect_region_layers。sectionsのkindはroad・portalAccess・tunnel・routeAccess・route・rail（乗車）・stationWalk（構内徒歩）。railとstationWalkはwaitMinutesに停車・乗り換えの加算分を返す。routeはrouteId、direction、実際のpath、distanceMeters、移動手段と速度比率、両端の頂点番号（途中はnull）。travelReferenceは設定した停車・乗り換え加算込み、運行待ちや滞在は除外。walkingReferenceは総距離の徒歩換算で徒歩経路の探索結果とは異なる。',
     { diagram, stops, ...regionSearch, ...paging },
     ['diagram'],
   ),
@@ -367,6 +382,26 @@ export function accepts(value: unknown, field: Field): boolean {
           return false;
         }
       }
+      if (field.oneOf) {
+        let matches = 0;
+        for (const option of field.oneOf) {
+          if (
+            option.required.every(
+              /**
+               * 公開スキーマの排他的な必須キーの組を照合する。
+               * @param key 項目名
+               * @returns 指定済みか
+               */
+              key => Object.hasOwn(value, key),
+            )
+          ) {
+            matches++;
+          }
+        }
+        if (matches !== 1) {
+          return false;
+        }
+      }
       for (const [key, entry] of Object.entries(value)) {
         if (Object.hasOwn(field.properties ?? {}, key)) {
           if (!accepts(entry, field.properties![key])) {
@@ -385,7 +420,7 @@ export function accepts(value: unknown, field: Field): boolean {
         (!field.enum || field.enum.includes(value))
       );
     case 'boolean':
-      return typeof value === 'boolean';
+      return typeof value === 'boolean' && (field.const === undefined || value === field.const);
     default:
       return (
         typeof value === 'number' &&

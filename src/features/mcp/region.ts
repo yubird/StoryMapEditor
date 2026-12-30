@@ -3,7 +3,7 @@
  * @see [get_region_route](../../../docs/specs/L6/mcp/mcp.get-region-route.md)
  */
 import { workerDrawing } from '../../models/tile-layer.ts';
-import type { JourneyPreference, RoutePreference } from '../routing/preferences.ts';
+import type { JourneyPreference } from '../routing/preferences.ts';
 import type { RouteBook } from '../routing/network.ts';
 import type { Bounds, Cell, CellKey, Facility, MapDocument, MapDrawing } from '../../models/map.ts';
 import { waitForQuery } from './worker-query.ts';
@@ -22,7 +22,7 @@ export type Stop =
   | { landmarkId: string };
 export interface RegionArgs {
   stops?: Stop[];
-  preferredRoutes?: RoutePreference[];
+  preferredRoutes?: JourneyPreference[];
   priority?: 'distance' | 'time';
   point?: Cell;
   area?: Bounds;

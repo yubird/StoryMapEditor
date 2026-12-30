@@ -24,6 +24,7 @@ export interface RouteChoice {
   label: string;
   mode: string;
   reverse: boolean;
+  approaches?: ReadonlyMap<CellKey, CellKey>;
 }
 export interface PreferenceGroup {
   fromStopIndex: number;
@@ -33,12 +34,40 @@ export interface PreferenceGroup {
 }
 
 /**
- * 両駅に停車する軌道ルート、または両頂点を持つ通常ルートを列挙する。
+ * 登録徒歩の隣り合う頂点だけを双方向に結ぶ。道路や線の交差は含めない。
+ * @param routes 通常ルート
+ * @returns 徒歩で接続する頂点
+ */
+function walkingLinks(routes: LineRoute[]): Map<CellKey, CellKey[]> {
+  const links = new Map<CellKey, CellKey[]>();
+  for (const line of routes) {
+    if (line.travelModeId !== walking.id) {
+      continue;
+    }
+    let previous: CellKey | undefined;
+    for (const point of line.points) {
+      const at = routeKey(point);
+      if (!links.has(at)) {
+        links.set(at, []);
+      }
+      if (previous !== undefined) {
+        links.get(previous)!.push(at);
+        links.get(at)!.push(previous);
+      }
+      previous = at;
+    }
+  }
+  return links;
+}
+
+/**
+ * 両駅に停車する軌道ルート、または登録徒歩での接続も含めて両頂点を結ぶ通常ルートを列挙する。
  * @param a 区間の始点
  * @param b 区間の終点
  * @param railRoutes 地域の軌道ルート
  * @param routes 地域の通常ルート
  * @param modes 移動手段
+ * @param links 登録徒歩の接続
  * @returns 利用候補
  */
 function choicesBetween(
@@ -47,6 +76,7 @@ function choicesBetween(
   railRoutes: RailRoute[],
   routes: LineRoute[],
   modes: TravelMode[],
+  links?: Map<CellKey, CellKey[]>,
 ): RouteChoice[] {
   const choices: RouteChoice[] = [];
   if (a.stationId && b.stationId) {
@@ -68,19 +98,37 @@ function choicesBetween(
         choices.push({ id: line.id, label: line.name, mode: line.travelModeId, reverse: first > last });
       }
     }
-  } else if (a.routeId && b.routeId) {
+  } else if (a.routeId && b.routeId && links && a.at !== b.at) {
+    // 両端から同時に登録徒歩をたどる。両端が徒歩でもつながる場合は、
+    // 先に到達した側に割り当て、徒歩だけの横断を優先対象にしない。
+    // 同じ段数で届く頂点は、逆順に指定しても同じ側に含める。
+    const sides = new Map<CellKey, CellKey>();
+    for (const at of [a.at, b.at].sort()) {
+      sides.set(at, at);
+    }
+    for (const [at, side] of sides) {
+      for (const near of links.get(at) ?? []) {
+        if (!sides.has(near)) {
+          sides.set(near, side);
+        }
+      }
+    }
     for (const line of routes) {
       if (line.travelModeId === walking.id) {
         continue;
       }
       let first = -1;
       let last = -1;
+      let directStart = false;
+      let directEnd = false;
       for (const [index, p] of line.points.entries()) {
         const key = routeKey(p);
-        if (key === a.at) {
+        if (sides.get(key) === a.at && !directStart) {
+          directStart = key === a.at;
           first = index;
         }
-        if (key === b.at) {
+        if (sides.get(key) === b.at && !directEnd) {
+          directEnd = key === b.at;
           last = index;
         }
       }
@@ -100,6 +148,7 @@ function choicesBetween(
         label: mode?.name ?? '通常ルート',
         mode: line.travelModeId,
         reverse: first > last,
+        approaches: directStart && directEnd ? undefined : sides,
       });
     }
   }
@@ -121,8 +170,12 @@ export function preferenceGroups(
   modes: TravelMode[],
 ): PreferenceGroup[] {
   const groups: PreferenceGroup[] = [];
+  let links: Map<CellKey, CellKey[]> | undefined;
   for (let i = 1; i < points.length; i++) {
-    const choices = choicesBetween(points[i - 1], points[i], railRoutes, routes, modes);
+    if (points[i - 1].routeId && points[i].routeId) {
+      links ??= walkingLinks(routes);
+    }
+    const choices = choicesBetween(points[i - 1], points[i], railRoutes, routes, modes, links);
     if (!choices.length) {
       continue;
     }
@@ -138,7 +191,11 @@ export function preferenceGroups(
          * @param j 候補番号
          * @returns 同じ向きか
          */
-        (option, j) => option.id === last.choices[j].id && option.reverse === last.choices[j].reverse,
+        (option, j) =>
+          !option.approaches &&
+          !last.choices[j].approaches &&
+          option.id === last.choices[j].id &&
+          option.reverse === last.choices[j].reverse,
       )
     ) {
       last.toStopIndex = i;
@@ -149,19 +206,24 @@ export function preferenceGroups(
   return groups;
 }
 
+export interface PreferredLeg {
+  ids: Set<string>;
+  approaches?: ReadonlyMap<CellKey, CellKey>;
+}
+
 /**
  * 重複や途中で使えない路線を拒否し、各区間の終点番号で引けるようにする。
  * @param preferences 照会で指定した優先ルート
  * @param groups 登録ルートの候補
  * @param count 地点数
- * @returns 区間ごとの優先ルートID
+ * @returns 区間ごとの優先ルートIDと乗降前後の登録徒歩
  */
 export function preferenceIds(
   preferences: JourneyPreference[],
   groups: PreferenceGroup[],
   count: number,
-): (Set<string> | undefined)[] {
-  const ids: (Set<string> | undefined)[] = [];
+): (PreferredLeg | undefined)[] {
+  const ids: (PreferredLeg | undefined)[] = [];
   for (const preference of preferences) {
     const { fromStopIndex: from, toStopIndex: to } = preference;
     if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to) || from < 0 || to <= from || to >= count) {
@@ -184,9 +246,10 @@ export function preferenceIds(
         if (!group) {
           throw new Error('優先区間に利用できるルートがありません。');
         }
-        const candidates = new Set<string>();
+        const candidates: PreferredLeg = { ids: new Set() };
         for (const choice of group.choices) {
-          candidates.add(choice.id);
+          candidates.ids.add(choice.id);
+          candidates.approaches ??= choice.approaches;
         }
         ids[i] = candidates;
         continue;
@@ -197,7 +260,7 @@ export function preferenceIds(
          * @param c 候補
          * @returns 一致するか
          */
-        c => c.id === preference.routeId,
+        c => !c.approaches && c.id === preference.routeId,
       );
       if (!choice || (reverse !== undefined && reverse !== choice.reverse)) {
         throw new Error(
@@ -205,7 +268,7 @@ export function preferenceIds(
         );
       }
       reverse = choice.reverse;
-      ids[i] = new Set([choice.id]);
+      ids[i] = { ids: new Set([choice.id]) };
     }
   }
   return ids;
