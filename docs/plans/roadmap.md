@@ -73,6 +73,7 @@
 | 1.12.0 塗りつぶしの改善（[#45](https://github.com/yubird/StoryMapEditor/issues/45)）とルート探索の操作変更（[#46](https://github.com/yubird/StoryMapEditor/issues/46)）　2026年12月30日マージ・公開 | [計画と完了記録](../history/1.12.0/README.md#完了記録)・[GitHub Releases v1.12.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.12.0) | [塗りつぶし](../specs/L5/editor.brush-fill-and-palettes.md#塗りつぶし)・[ルート探索](../specs/L5/editor.route-search.md) |
 | 現行Electron版の性能・メモリ調査（[#50](https://github.com/yubird/StoryMapEditor/issues/50)・[#65](https://github.com/yubird/StoryMapEditor/issues/65)、2026年12月31日マージ） | [測定結果と完了記録](../history/work_20261231_engine-baseline/README.md#完了記録) | [全体設計](../specs/architecture.md)・[描画キャッシュ](../specs/L4/ui.render-cache.md)・[作業領域](../specs/L2/io.workspace.md)・[保存形式](../specs/L1/io.package-file.md) |
 | [#54 StoryMapEditorと共通エンジンの基本設計](https://github.com/yubird/StoryMapEditor/issues/54)（2026年12月31日マージ） | [構成図・機能の棚卸しと完了記録](../history/work_20261231_system-architecture/README.md#完了記録) | [作品の編集と保存](../specs/architecture.md)・[作業領域](../specs/L2/io.workspace.md)・[MCP](../specs/L6/mcp/README.md) |
+| [#49](https://github.com/yubird/StoryMapEditor/issues/49) 共通基盤の責務と呼び出し規則（2026年12月31日マージ） | [IFの許可表・設計案と完了記録](../history/work_20261231_engine-boundaries/README.md#完了記録) | [全体設計](../specs/architecture.md)・[作業領域](../specs/L2/io.workspace.md) |
 
 公式サンプルは保存形式12.0から各版の定義と一緒に管理する。作成・更新時は保存仕様の[形式変更の検証](../specs/L1/io.package-file.md#形式変更の検証)に従う。
 
