@@ -4,6 +4,7 @@
 
 | 進行中の計画・概要 | 計画・進捗 | 対応する現行仕様 |
 | --- | --- | --- |
+| [#49](https://github.com/yubird/StoryMapEditor/issues/49) 共通基盤の責務と呼び出し規則 | [責務と依存方向の設計案](work_20261231_engine-boundaries/README.md) | [全体設計](../specs/architecture.md)・[作業領域](../specs/L2/io.workspace.md) |
 
 リリースはパッチも含めて版ごとに、独立した計画は作業ごとに着手時に登録する。`main` にマージしたら完了欄に移す。[計画と作業フォルダの運用](../specs/application-version.md#文書の役割と保存形式との区別)
 
