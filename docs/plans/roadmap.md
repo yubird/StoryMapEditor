@@ -75,6 +75,7 @@
 | [#54 StoryMapEditorと共通エンジンの基本設計](https://github.com/yubird/StoryMapEditor/issues/54)（2026年12月31日マージ） | [構成図・機能の棚卸しと完了記録](../history/work_20261231_system-architecture/README.md#完了記録) | [作品の編集と保存](../specs/architecture.md)・[作業領域](../specs/L2/io.workspace.md)・[MCP](../specs/L6/mcp/README.md) |
 | [#49](https://github.com/yubird/StoryMapEditor/issues/49) 共通基盤の責務と呼び出し規則（2026年12月31日マージ） | [IFの許可表・設計案と完了記録](../history/work_20261231_engine-boundaries/README.md#完了記録) | [全体設計](../specs/architecture.md)・[作業領域](../specs/L2/io.workspace.md) |
 | [#56 作品データの保持・変更・Undo／Redoの分担](https://github.com/yubird/StoryMapEditor/issues/56) のうち言語に依存しない設計（2026年12月31日マージ） | [内部構造・所有権・管理単位と完了記録](../history/work_20261231_engine-data-model/README.md#完了記録) | [全体設計](../specs/architecture.md)・[編集モデル](../specs/L3/model.document.md)・[作業領域](../specs/L2/io.workspace.md) |
+| [#55 コアのIFと要求の実行管理](https://github.com/yubird/StoryMapEditor/issues/55) のうち言語に依存しない設計（2026年12月31日マージ） | [呼び出し規則・編集トランザクションと完了記録](../history/work_20261231_engine-interface/README.md#完了記録) | [全体設計](../specs/architecture.md)・[作品履歴](../specs/L3/model.work-history.md)・[MCP描画](../specs/L6/mcp/mcp.render-map.md) |
 
 公式サンプルは保存形式12.0から各版の定義と一緒に管理する。作成・更新時は保存仕様の[形式変更の検証](../specs/L1/io.package-file.md#形式変更の検証)に従う。
 
@@ -94,7 +95,7 @@
   - [#51 VS Codeを使ったSwiftの開発・ビルド・テスト環境を検証する](https://github.com/yubird/StoryMapEditor/issues/51)
   - [#52 SwiftとTypeScriptの接続方式を比較検証する](https://github.com/yubird/StoryMapEditor/issues/52)
   - [#53 ルート探索・地形生成などの高負荷計算をSwiftで高速化できるか検証する](https://github.com/yubird/StoryMapEditor/issues/53)
-  - [#55 TypeScriptからSwiftに処理を依頼する共通APIを設計する](https://github.com/yubird/StoryMapEditor/issues/55)
+  - [#55 TypeScriptからSwiftに処理を依頼する共通APIを設計する](https://github.com/yubird/StoryMapEditor/issues/55)（言語別の実装と比較測定は未定）
   - [#56 作品データの保持・変更・Undo／RedoをSwiftとTypeScriptでどう分担するか検討する](https://github.com/yubird/StoryMapEditor/issues/56)（言語別の分担と比較測定は未定）
   - [#57 EditorとConverterの保存・読み込み・形式変換の共通基盤を検討する](https://github.com/yubird/StoryMapEditor/issues/57)
   - [#63 バックエンドの実装言語に応じたライブラリ選定と自前実装の範囲を検討する](https://github.com/yubird/StoryMapEditor/issues/63)
