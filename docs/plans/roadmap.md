@@ -4,6 +4,7 @@
 
 | 進行中の計画・概要 | 計画・進捗 | 対応する現行仕様 |
 | --- | --- | --- |
+| [#50 現行Electron版の処理時間とメモリ消費の基準値を調べる](https://github.com/yubird/StoryMapEditor/issues/50)・[#65 【調査】現行版のメモリ消費の要因を描画要素・データ構造・処理別に切り分ける](https://github.com/yubird/StoryMapEditor/issues/65)・[#62 の評価基準](https://github.com/yubird/StoryMapEditor/issues/62) | [調査計画・進捗](work_20261231_engine-baseline/README.md) | [全体設計](../specs/architecture.md)・[描画キャッシュ](../specs/L4/ui.render-cache.md)・[作業領域](../specs/L2/io.workspace.md) |
 
 リリースはパッチも含めて版ごとに、独立した計画は作業ごとに着手時に登録する。`main` にマージしたら完了欄に移す。[計画と作業フォルダの運用](../specs/application-version.md#文書の役割と保存形式との区別)
 
@@ -87,7 +88,6 @@
 - [#47 地域のルート探索で徒歩優先・徒歩限定を指定できるようにする案を検討する](https://github.com/yubird/StoryMapEditor/issues/47)
 - [#48 MCPで道路の実通行経路・方向転換点・区間距離を任意取得できるようにする案を検討する](https://github.com/yubird/StoryMapEditor/issues/48)
 - [#49 【構想】共通エンジン化と次世代デスクトップ基盤を検討する](https://github.com/yubird/StoryMapEditor/issues/49)
-  - [#50 現行Electron版の処理時間とメモリ消費の基準値を調べる](https://github.com/yubird/StoryMapEditor/issues/50)
   - [#51 VS Codeを使ったSwiftの開発・ビルド・テスト環境を検証する](https://github.com/yubird/StoryMapEditor/issues/51)
   - [#52 SwiftとTypeScriptの接続方式を比較検証する](https://github.com/yubird/StoryMapEditor/issues/52)
   - [#53 ルート探索・地形生成などの高負荷計算をSwiftで高速化できるか検証する](https://github.com/yubird/StoryMapEditor/issues/53)
