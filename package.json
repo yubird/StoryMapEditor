@@ -14,6 +14,8 @@
     "converter:build": "tsc --noEmit && vite build src/app/converter --manifest --base=./ --outDir ../../../dist-format-conv/dist --emptyOutDir && node scripts/build-about.mjs converter && node scripts/build-help.mjs converter && tailwindcss -i src/assets/help/style.css -o dist-format-conv/dist/help/style.css --minify && tsc -p tsconfig.converter.json",
     "converter:start": "npm run converter:build && node src/desktop/start.mjs converter",
     "converter:package": "npm run converter:build && node scripts/package.mjs converter",
+    "converter:prototype": "node src/desktop/converter-prototype/build.mjs",
+    "test:converter:prototype": "node src/desktop/converter-prototype/build.mjs --test",
     "test": "node scripts/run-node-tests.mjs UT",
     "test:editor": "node scripts/run-node-tests.mjs UT --app editor",
     "test:converter": "node scripts/run-node-tests.mjs UT --app converter",

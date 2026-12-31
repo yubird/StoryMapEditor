@@ -14,6 +14,8 @@
 | --- | --- | --- | --- |
 | 実装 | `inspect` / `openForConversion` | 入力形式と概要を読む | [package-file.ts](../../../../src/features/format-converter/package-file.ts) |
 | 実装 | `snapshot` / `saveNew` / `recoverOutputs` | 入力を再照合し、新規確定と一時名の回収を行う | [files.ts](../../../../src/desktop/converter/files.ts) |
+| 試作実装 | `WorkFiles.read` / `save` / `recover` | Swift試作で入力を照合し、新規保存と一時名の回収を行う | [Files.swift](../../../../src/desktop/converter-prototype/Files.swift) |
+| 試作テスト | `ConverterTest.protection` | 原本とリンクの保護、入力変更時の拒否と後片付けを確認する | [converter.prototype.swift](../../../../tests/ST/L4/converter/desktop/converter.prototype.swift) |
 | テスト | 原本、既存ファイル、リンク、外部変更を保護する | 原本保護と保存先の競合を確認する | [converter.package-file.test.ts](../../../../tests/UT/L1/converter/converter.package-file.test.ts) |
 | テスト | 未対応の番号、欠落、壊れた入力を拒否する | 不正入力を拒否する | [converter.package-file.test.ts](../../../../tests/UT/L1/converter/converter.package-file.test.ts) |
 | テスト | 保存確定の前後で終了したプロセスの一時名だけを次回起動時に回収する | 終了時点と所有者を区別し、一時名・回収記録の削除失敗後も保存結果と同名拒否を保つことを確認する | [converter.package-file.test.ts](../../../../tests/UT/L1/converter/converter.package-file.test.ts) |
