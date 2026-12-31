@@ -6,6 +6,7 @@
 
 ## 版・作業ごとの完了記録
 
+- [StoryMapEditorと共通エンジンの基本設計（#54）](work_20261231_system-architecture/README.md#完了記録)
 - [現行Electron版の性能とメモリ消費の調査（#50・#65）](work_20261231_engine-baseline/README.md#完了記録)
 - [1.12.0 塗りつぶしの改善とルート探索の操作変更](1.12.0/README.md#完了記録)
 - [ソースコードと試験の整理、実装ファイルの命名指針](work_20261230_source-refactor/README.md#完了記録)
