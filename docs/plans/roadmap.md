@@ -71,6 +71,7 @@
 | 1.11.1 内海・大湖・半島・大陸と半島の岸の修正、受け入れ確認と全体試験の手順整備　2026年12月29日マージ・公開 | [計画と完了記録](../history/1.11.1/README.md#完了記録)・[GitHub Releases v1.11.1](https://github.com/yubird/StoryMapEditor/releases/tag/v1.11.1) | [ワールド地形生成](../specs/L5/editor.world-terrain.md)・[受け入れ確認](../test-and-specification.md#見た目操作感の受け入れ確認)・[全体試験](../test-and-specification.md#計画完了時とmainマージ前の全体試験) |
 | ソースコードと試験の整理、実装ファイルの命名指針（2026年12月30日マージ） | [計画と完了記録](../history/work_20261230_source-refactor/README.md#完了記録) | [全体設計](../specs/architecture.md)・[コーディング規約](../coding-standards.md#実装ファイルの命名) |
 | 1.12.0 塗りつぶしの改善（[#45](https://github.com/yubird/StoryMapEditor/issues/45)）とルート探索の操作変更（[#46](https://github.com/yubird/StoryMapEditor/issues/46)）　2026年12月30日マージ・公開 | [計画と完了記録](../history/1.12.0/README.md#完了記録)・[GitHub Releases v1.12.0](https://github.com/yubird/StoryMapEditor/releases/tag/v1.12.0) | [塗りつぶし](../specs/L5/editor.brush-fill-and-palettes.md#塗りつぶし)・[ルート探索](../specs/L5/editor.route-search.md) |
+| 現行Electron版の性能・メモリ調査（[#50](https://github.com/yubird/StoryMapEditor/issues/50)・[#65](https://github.com/yubird/StoryMapEditor/issues/65)、2026年12月31日マージ） | [測定結果と完了記録](../history/work_20261231_engine-baseline/README.md#完了記録) | [全体設計](../specs/architecture.md)・[描画キャッシュ](../specs/L4/ui.render-cache.md)・[作業領域](../specs/L2/io.workspace.md)・[保存形式](../specs/L1/io.package-file.md) |
 
 公式サンプルは保存形式12.0から各版の定義と一緒に管理する。作成・更新時は保存仕様の[形式変更の検証](../specs/L1/io.package-file.md#形式変更の検証)に従う。
 
@@ -87,7 +88,6 @@
 - [#47 地域のルート探索で徒歩優先・徒歩限定を指定できるようにする案を検討する](https://github.com/yubird/StoryMapEditor/issues/47)
 - [#48 MCPで道路の実通行経路・方向転換点・区間距離を任意取得できるようにする案を検討する](https://github.com/yubird/StoryMapEditor/issues/48)
 - [#49 【構想】共通エンジン化と次世代デスクトップ基盤を検討する](https://github.com/yubird/StoryMapEditor/issues/49)
-  - [#50 現行Electron版の処理時間とメモリ消費の基準値を調べる](https://github.com/yubird/StoryMapEditor/issues/50)
   - [#51 VS Codeを使ったSwiftの開発・ビルド・テスト環境を検証する](https://github.com/yubird/StoryMapEditor/issues/51)
   - [#52 SwiftとTypeScriptの接続方式を比較検証する](https://github.com/yubird/StoryMapEditor/issues/52)
   - [#53 ルート探索・地形生成などの高負荷計算をSwiftで高速化できるか検証する](https://github.com/yubird/StoryMapEditor/issues/53)
