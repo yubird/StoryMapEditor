@@ -4,6 +4,7 @@
 
 | 進行中の計画・概要 | 計画・進捗 | 対応する現行仕様 |
 | --- | --- | --- |
+| [#56 作品データの保持・変更・Undo／Redoの分担](https://github.com/yubird/StoryMapEditor/issues/56) のうち言語に依存しない設計 | [内部構造・所有権・管理単位](work_20261231_engine-data-model/README.md) | [全体設計](../specs/architecture.md)・[編集モデル](../specs/L3/model.document.md)・[作業領域](../specs/L2/io.workspace.md) |
 
 リリースはパッチも含めて版ごとに、独立した計画は作業ごとに着手時に登録する。`main` にマージしたら完了欄に移す。[計画と作業フォルダの運用](../specs/application-version.md#文書の役割と保存形式との区別)
 
@@ -94,7 +95,7 @@
   - [#52 SwiftとTypeScriptの接続方式を比較検証する](https://github.com/yubird/StoryMapEditor/issues/52)
   - [#53 ルート探索・地形生成などの高負荷計算をSwiftで高速化できるか検証する](https://github.com/yubird/StoryMapEditor/issues/53)
   - [#55 TypeScriptからSwiftに処理を依頼する共通APIを設計する](https://github.com/yubird/StoryMapEditor/issues/55)
-  - [#56 作品データの保持・変更・Undo／RedoをSwiftとTypeScriptでどう分担するか検討する](https://github.com/yubird/StoryMapEditor/issues/56)
+  - [#56 作品データの保持・変更・Undo／RedoをSwiftとTypeScriptでどう分担するか検討する](https://github.com/yubird/StoryMapEditor/issues/56)（言語別の分担と比較測定は未定）
   - [#57 EditorとConverterの保存・読み込み・形式変換の共通基盤を検討する](https://github.com/yubird/StoryMapEditor/issues/57)
   - [#63 バックエンドの実装言語に応じたライブラリ選定と自前実装の範囲を検討する](https://github.com/yubird/StoryMapEditor/issues/63)
   - [#58 Metalによる地図・間取りの2D描画を検証する](https://github.com/yubird/StoryMapEditor/issues/58)
