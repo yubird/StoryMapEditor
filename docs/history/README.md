@@ -6,6 +6,7 @@
 
 ## 版・作業ごとの完了記録
 
+- [作品データの内部構造・所有権・管理単位（#56）](work_20261231_engine-data-model/README.md#完了記録)
 - [共通基盤の責務と呼び出し規則（#49）](work_20261231_engine-boundaries/README.md#完了記録)
 - [StoryMapEditorと共通エンジンの基本設計（#54）](work_20261231_system-architecture/README.md#完了記録)
 - [現行Electron版の性能とメモリ消費の調査（#50・#65）](work_20261231_engine-baseline/README.md#完了記録)
