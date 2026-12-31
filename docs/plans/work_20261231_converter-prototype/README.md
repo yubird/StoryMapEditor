@@ -42,7 +42,7 @@ npm run test:converter:prototype
 npm run test:converter:prototype -- --all
 ```
 
-[接続試験](../../../tests/ST/L4/converter/desktop/converter.prototype.swift)はOSパネルの選択結果だけを固定する。既定はv15.0、全版指定で他の旧形式5版も試す。非表示のWebView単体では描画待ちで止まったため、AppKitのイベントループで入力を取得しないパネルに接続した。試験中は描画のため薄く画面が見えることがある。
+[接続試験](../../../tests/ST/L4/converter/desktop/converter.prototype.swift)はOSパネルの選択結果だけを固定する。既定はv15.0、全版指定で他の旧形式5版も試す。非表示のWebView単体では描画待ちで止まったため、AppKitのイベントループで入力を取得しないパネルに接続した。全6版の再実行でv13.1の読込時に画面が非表示になり、描画待ちがタイムアウトした。試験中だけ非アクティブ時の自動非表示・実行制限とディスプレイの自動スリープを抑え、操作スペースの移動にも追従させる。画面が薄く見えることがある。
 
 | 検証 | 結果 |
 | --- | --- |

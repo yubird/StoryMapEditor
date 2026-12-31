@@ -86,6 +86,14 @@ import WebKit
         let view = try host.makeView(resources: resources)
         // 画面に接続して描画要求を処理し、キーボードとマウスは取得しない。
         let panel = NSPanel(contentRect: view.frame, styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
+        // 別のアプリや操作スペースに移ったときも、進捗画面の描画待ちを継続する。
+        panel.hidesOnDeactivate = false
+        panel.level = .floating
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        view.configuration.preferences.inactiveSchedulingPolicy = .none
+        let activity = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleDisplaySleepDisabled],
+                                                           reason: "ConverterのWebKit描画と保存の往復試験")
+        defer { ProcessInfo.processInfo.endActivity(activity) }
         panel.ignoresMouseEvents = true
         panel.alphaValue = 0.03
         panel.center()
