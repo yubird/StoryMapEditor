@@ -21,11 +21,29 @@ import WebKit
 @main @MainActor struct ConverterTest {
     /** 条件が成立するまで画面とWorkerの応答を待つ。 */
     static func wait(_ view: WKWebView, _ expression: String) async throws {
-        for _ in 0..<600 {
+        // 検査・変換・再検証・保存は別々の処理なので、各段階での停止を検知する。
+        let clock = ContinuousClock()
+        let start = clock.now
+        let deadline = start.advanced(by: .seconds(240))
+        var lastChange = start
+        var previous = ""
+        while clock.now < deadline, lastChange.duration(to: clock.now) < .seconds(90) {
             try await Task.sleep(for: .milliseconds(100))
-            if !view.isLoading, try await view.evaluateJavaScript(expression, in: nil, contentWorld: .page) as? Bool == true { return }
-            let failed = "!document.querySelector('dialog[open]') && !!document.querySelector('#status[data-tone=error]')"
-            if try await view.evaluateJavaScript(failed, in: nil, contentWorld: .page) as? Bool == true { break }
+            if view.isLoading { continue }
+            let query = """
+                (\(expression)) ? 'done' : document.querySelector('dialog[open]')
+                    ? document.querySelector('#progress').textContent
+                    : document.querySelector('#status[data-tone=error]') ? 'failed' : 'waiting'
+                """
+            let stage = try await view.evaluateJavaScript(query, in: nil, contentWorld: .page) as? String ?? ""
+            if stage == "done" { return }
+            if stage == "failed" { break }
+            if stage != previous {
+                previous = stage
+                lastChange = clock.now
+                print(start.duration(to: lastChange), stage)
+                fflush(stdout)
+            }
         }
         let detail = try await view.evaluateJavaScript("[document.visibilityState, window.painted, document.body.innerText]", in: nil, contentWorld: .page)
         throw ConversionError("待機失敗 \(expression) \(detail ?? "")")
