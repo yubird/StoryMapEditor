@@ -4,6 +4,7 @@
 
 | 進行中の計画・概要 | 計画・進捗 | 対応する現行仕様 |
 | --- | --- | --- |
+| [#54 StoryMapEditorと共通エンジンのシステム全体構成・基本設計](https://github.com/yubird/StoryMapEditor/issues/54) | [構成図と検討状況](work_20261231_system-architecture/README.md) | [作品の編集と保存](../specs/architecture.md)・[作業領域](../specs/L2/io.workspace.md)・[MCP](../specs/L6/mcp/README.md) |
 
 リリースはパッチも含めて版ごとに、独立した計画は作業ごとに着手時に登録する。`main` にマージしたら完了欄に移す。[計画と作業フォルダの運用](../specs/application-version.md#文書の役割と保存形式との区別)
 
@@ -91,7 +92,6 @@
   - [#51 VS Codeを使ったSwiftの開発・ビルド・テスト環境を検証する](https://github.com/yubird/StoryMapEditor/issues/51)
   - [#52 SwiftとTypeScriptの接続方式を比較検証する](https://github.com/yubird/StoryMapEditor/issues/52)
   - [#53 ルート探索・地形生成などの高負荷計算をSwiftで高速化できるか検証する](https://github.com/yubird/StoryMapEditor/issues/53)
-  - [#54 StoryMapEngineのモジュール構成とアプリ間の責務分担を検討する](https://github.com/yubird/StoryMapEditor/issues/54)
   - [#55 TypeScriptからSwiftに処理を依頼する共通APIを設計する](https://github.com/yubird/StoryMapEditor/issues/55)
   - [#56 作品データの保持・変更・Undo／RedoをSwiftとTypeScriptでどう分担するか検討する](https://github.com/yubird/StoryMapEditor/issues/56)
   - [#57 EditorとConverterの保存・読み込み・形式変換の共通基盤を検討する](https://github.com/yubird/StoryMapEditor/issues/57)
