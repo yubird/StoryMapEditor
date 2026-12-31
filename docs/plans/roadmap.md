@@ -4,6 +4,7 @@
 
 | 進行中の計画・概要 | 計画・進捗 | 対応する現行仕様 |
 | --- | --- | --- |
+| [#63 共通エンジンの実装言語の比較](https://github.com/yubird/StoryMapEditor/issues/63) | [比較表と進捗](work_20261231_engine-language/README.md) | [全体設計](../specs/architecture.md)・[試験の運用](../test-and-specification.md) |
 
 リリースはパッチも含めて版ごとに、独立した計画は作業ごとに着手時に登録する。`main` にマージしたら完了欄に移す。[計画と作業フォルダの運用](../specs/application-version.md#文書の役割と保存形式との区別)
 
@@ -98,7 +99,7 @@
   - [#55 TypeScriptからSwiftに処理を依頼する共通APIを設計する](https://github.com/yubird/StoryMapEditor/issues/55)（言語別の実装と比較測定は未定）
   - [#56 作品データの保持・変更・Undo／RedoをSwiftとTypeScriptでどう分担するか検討する](https://github.com/yubird/StoryMapEditor/issues/56)（言語別の分担と比較測定は未定）
   - [#57 EditorとConverterの保存・読み込み・形式変換の共通基盤を検討する](https://github.com/yubird/StoryMapEditor/issues/57)
-  - [#63 バックエンドの実装言語に応じたライブラリ選定と自前実装の範囲を検討する](https://github.com/yubird/StoryMapEditor/issues/63)
+  - [#63 共通エンジンの実装言語を比較し、ライブラリ選定と自前実装の範囲を検討する](https://github.com/yubird/StoryMapEditor/issues/63)（個別ライブラリの採否は未定）
   - [#58 Metalによる地図・間取りの2D描画を検証する](https://github.com/yubird/StoryMapEditor/issues/58)
   - [#59 Metalの描画領域とWeb UIを同じウィンドウで扱えるか検証する](https://github.com/yubird/StoryMapEditor/issues/59)
   - [#60 ポインティングした位置から見た間取りの3Dビューを検討する](https://github.com/yubird/StoryMapEditor/issues/60)
