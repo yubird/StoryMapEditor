@@ -76,6 +76,7 @@
 | [#49](https://github.com/yubird/StoryMapEditor/issues/49) 共通基盤の責務と呼び出し規則（2026年12月31日マージ） | [IFの許可表・設計案と完了記録](../history/work_20261231_engine-boundaries/README.md#完了記録) | [全体設計](../specs/architecture.md)・[作業領域](../specs/L2/io.workspace.md) |
 | [#56 作品データの保持・変更・Undo／Redoの分担](https://github.com/yubird/StoryMapEditor/issues/56) のうち言語に依存しない設計（2026年12月31日マージ） | [内部構造・所有権・管理単位と完了記録](../history/work_20261231_engine-data-model/README.md#完了記録) | [全体設計](../specs/architecture.md)・[編集モデル](../specs/L3/model.document.md)・[作業領域](../specs/L2/io.workspace.md) |
 | [#55 コアのIFと要求の実行管理](https://github.com/yubird/StoryMapEditor/issues/55) のうち言語に依存しない設計（2026年12月31日マージ） | [呼び出し規則・編集トランザクションと完了記録](../history/work_20261231_engine-interface/README.md#完了記録) | [全体設計](../specs/architecture.md)・[作品履歴](../specs/L3/model.work-history.md)・[MCP描画](../specs/L6/mcp/mcp.render-map.md) |
+| [#63 共通エンジンの主言語の選定](https://github.com/yubird/StoryMapEditor/issues/63)（2026年12月31日マージ） | [比較とTypeScript資産の再利用、完了記録](../history/work_20261231_engine-language/README.md#完了記録) | [全体設計](../specs/architecture.md)・[試験の運用](../test-and-specification.md) |
 
 公式サンプルは保存形式12.0から各版の定義と一緒に管理する。作成・更新時は保存仕様の[形式変更の検証](../specs/L1/io.package-file.md#形式変更の検証)に従う。
 
@@ -98,7 +99,7 @@
   - [#55 TypeScriptからSwiftに処理を依頼する共通APIを設計する](https://github.com/yubird/StoryMapEditor/issues/55)（言語別の実装と比較測定は未定）
   - [#56 作品データの保持・変更・Undo／RedoをSwiftとTypeScriptでどう分担するか検討する](https://github.com/yubird/StoryMapEditor/issues/56)（言語別の分担と比較測定は未定）
   - [#57 EditorとConverterの保存・読み込み・形式変換の共通基盤を検討する](https://github.com/yubird/StoryMapEditor/issues/57)
-  - [#63 バックエンドの実装言語に応じたライブラリ選定と自前実装の範囲を検討する](https://github.com/yubird/StoryMapEditor/issues/63)
+  - [#63 共通エンジンの実装言語を比較し、ライブラリ選定と自前実装の範囲を検討する](https://github.com/yubird/StoryMapEditor/issues/63)（個別ライブラリの採否は未定）
   - [#58 Metalによる地図・間取りの2D描画を検証する](https://github.com/yubird/StoryMapEditor/issues/58)
   - [#59 Metalの描画領域とWeb UIを同じウィンドウで扱えるか検証する](https://github.com/yubird/StoryMapEditor/issues/59)
   - [#60 ポインティングした位置から見た間取りの3Dビューを検討する](https://github.com/yubird/StoryMapEditor/issues/60)
