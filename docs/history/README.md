@@ -6,6 +6,7 @@
 
 ## 版・作業ごとの完了記録
 
+- [StoryMapConverterのSwift・WKWebView試作（#51・#52）](work_20261231_converter-prototype/README.md#完了記録)
 - [共通エンジンの言語選定とTypeScript資産の再利用（#63）](work_20261231_engine-language/README.md#完了記録)
 - [コアのIF・要求の実行管理と編集トランザクション（#55）](work_20261231_engine-interface/README.md#完了記録)
 - [作品データの内部構造・所有権・管理単位（#56）](work_20261231_engine-data-model/README.md#完了記録)

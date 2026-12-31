@@ -77,6 +77,7 @@
 | [#56 作品データの保持・変更・Undo／Redoの分担](https://github.com/yubird/StoryMapEditor/issues/56) のうち言語に依存しない設計（2026年12月31日マージ） | [内部構造・所有権・管理単位と完了記録](../history/work_20261231_engine-data-model/README.md#完了記録) | [全体設計](../specs/architecture.md)・[編集モデル](../specs/L3/model.document.md)・[作業領域](../specs/L2/io.workspace.md) |
 | [#55 コアのIFと要求の実行管理](https://github.com/yubird/StoryMapEditor/issues/55) のうち言語に依存しない設計（2026年12月31日マージ） | [呼び出し規則・編集トランザクションと完了記録](../history/work_20261231_engine-interface/README.md#完了記録) | [全体設計](../specs/architecture.md)・[作品履歴](../specs/L3/model.work-history.md)・[MCP描画](../specs/L6/mcp/mcp.render-map.md) |
 | [#63 共通エンジンの主言語の選定](https://github.com/yubird/StoryMapEditor/issues/63)（2026年12月31日マージ） | [比較とTypeScript資産の再利用、完了記録](../history/work_20261231_engine-language/README.md#完了記録) | [全体設計](../specs/architecture.md)・[試験の運用](../test-and-specification.md) |
+| [#51](https://github.com/yubird/StoryMapEditor/issues/51)・[#52](https://github.com/yubird/StoryMapEditor/issues/52) ConverterのSwift・WKWebView試作（2026年12月31日マージ） | [試作と完了記録](../history/work_20261231_converter-prototype/README.md#完了記録) | [入力と別名保存](../specs/L1/converter/converter.package-file.md)・[操作](../specs/L4/converter/converter.application.md) |
 
 公式サンプルは保存形式12.0から各版の定義と一緒に管理する。作成・更新時は保存仕様の[形式変更の検証](../specs/L1/io.package-file.md#形式変更の検証)に従う。
 

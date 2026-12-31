@@ -14,6 +14,8 @@ OSメニューは日本語。「StoryMapConverterについて」では[本体と
 | --- | --- | --- | --- |
 | 実装 | `render` / `locked` / `changed` | 条件・承認と処理中の操作を制御する | [main.ts](../../../../src/app/converter/main.ts) |
 | 実装 | `start` / `showAbout` / `showLicenses` | 起動とアプリ版・変換先の表示、ライセンス表示を担当する | [main.ts](../../../../src/desktop/converter/main.ts) |
+| 試作実装 | `ConverterApp` / `ConverterHost` / `open` / `save` | 製品版とは別に、AppKitで同梱の変換画面を開き、選択と保存を接続する | [App.swift](../../../../src/desktop/converter-prototype/App.swift)・[Web.swift](../../../../src/desktop/converter-prototype/Web.swift)・[bridge.js](../../../../src/desktop/converter-prototype/bridge.js) |
+| 試作テスト | `ConverterTest.run` | `npm run test:converter:prototype` で試作を生成し、パネルの選択結果を固定して保存取消・変換・再読込を確認する。全6版は `-- --all` を付ける | [build.mjs](../../../../src/desktop/converter-prototype/build.mjs)・[converter.prototype.swift](../../../../tests/ST/L4/converter/desktop/converter.prototype.swift) |
 | 実装 | `buildAbout` | アプリ版と変換先の形式番号を変換アプリにも同梱する | [build-about.mjs](../../../../scripts/build-about.mjs) |
 | 実装 | `showAboutPanel` | アプリ名と2行のバージョン表示をOSに渡す | [about.ts](../../../../src/desktop/about.ts) |
 | テスト | 形式の表示、検査のみ、入力の切替と不正入力後の復帰 | 入力の切替と検査を確認する | [converter.application.spec.ts](../../../../tests/ST/L4/converter/browser/converter.application.spec.ts) |
